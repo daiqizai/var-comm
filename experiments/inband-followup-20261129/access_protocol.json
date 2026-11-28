@@ -1,0 +1,16 @@
+{
+  "date": "2026-11-29",
+  "parent": "fc38a19812f37e62dec89c161248801492dca62f",
+  "question": "End-to-end quality of each actual weak image, including abstention and misses under frozen activity rules.",
+  "bank": "Regenerate exactly the source pixels, physical waveform, mask bank, power rotation, seeds, batching and 3 hard decisions from 20261128 activity.py. All 125 disjoint quartets × 16 masks × 2 draws × 2 power sets. 250 empty receptions duplicated across powers and compared exactly.",
+  "comparison": [
+    "force_one: frozen 2.8 plus strongest",
+    "allow_empty: frozen 2.8",
+    "calibrated_F: frozen 1.5207518610524755",
+    "oracle_activity: only true mask; otherwise identical noisy receiver"
+  ],
+  "scoring": "Actual active user slots form the image-quality denominator. Return 0.5 native RGB for absent delivery. Decode admitted but physically absent labels as orphan images; report false output rate, never score against untransmitted source. No radio oracle. Report DISTS (lower), PSNR, delivered and missed counts. Weakest active is minimum assigned mean dB across actual active set, independent of reception; registered-weakest is lowest assigned mean dB among all four. Bootstrap disjoint quartet, average repeated observations within quartet before resampling.",
+  "examples": "Before image quality is read, choose the first registered group at nominal spread14 and at edge for draw 1001/mask15, weakest slot. Additionally select, at edge/draw1001/mask15, first distinct group by original group index for each stratum: F delivers although force-one misses, F misses, both deliver. All images shown full-frame. First F false output on an empty frame in seed/group/user order is shown separately and has no transmitted reference.",
+  "max_seconds": 5400,
+  "training_steps": 0
+}
