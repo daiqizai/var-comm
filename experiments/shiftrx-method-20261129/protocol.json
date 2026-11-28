@@ -1,0 +1,73 @@
+{
+  "date": "2026-11-29",
+  "parent": "3fdb6d694b974966d5dc2e3463293b3fccfe16c6",
+  "method_basis": [
+    "10.1109/TWC.2026.3694102",
+    "CN121356630A",
+    "CN121356630B"
+  ],
+  "scope": "Independently implemented method transfer on a single-user benchmark. Evaluate a ShiftRx-style digital receiver, a matched no-shift model and a conventional digital demapper. The underlying frozen Swin codec is a local stand-in for the authors' ShiftViT.",
+  "frame": {
+    "rows": 32,
+    "columns": 384,
+    "complex_symbols": 12288,
+    "mean_energy": 1,
+    "pilot_fraction": 0.2,
+    "pilot": "public balanced BPSK on every coordinate",
+    "qam": "Gray-labelled 64-QAM, uncoded hard-decision trials",
+    "channel": "SISO block-flat across 384 coordinates; correlated across 32 blocks. No physical OFDM guards, multipath or MUI in this test.",
+    "observation": "noisy grid, public pilot and configured receiver noise variance"
+  },
+  "images": {
+    "fit": 192,
+    "validation": 64,
+    "formal": 500,
+    "paired_channels": [
+      281101,
+      281102
+    ],
+    "snr_db": [
+      4,
+      10
+    ],
+    "matched_receivers": [
+      "shift",
+      "no_shift",
+      "analytic"
+    ],
+    "objective": "bitwise BCE",
+    "updates_per_learned_arm": 1200,
+    "select": "validation BCE at fixed checkpoints every 200 steps",
+    "metrics": [
+      "PSNR",
+      "DISTS",
+      "uncoded BER"
+    ],
+    "analysis": "average repeats within source, prior 5000x500 source bank",
+    "large_checkpoints": "PFS user checkpoint directory only"
+  },
+  "adaptation": {
+    "data": "synthetic uniform 64-QAM",
+    "architecture": "same grouped-shift receiver as digital image test",
+    "shared_warmup": 240,
+    "reptile_tasks": 96,
+    "updates_per_task": 3,
+    "pooled_matched_updates": 288,
+    "task_rho_training": [
+      0.35,
+      0.65,
+      0.9,
+      0.98
+    ],
+    "held_rho": [
+      0.4,
+      0.85
+    ],
+    "held_independent_tasks_per_snr_rho": 32,
+    "primary": "Reptile vs pooled Adam with one full known support frame and three inner updates; channel held constant across support/query",
+    "paid_complex_symbols": 24576,
+    "frozen_complex_symbols": 12288,
+    "metric": "query BER, paired across channel tasks; no image claim"
+  },
+  "legacy": "four earlier training arms remain paused"
+}

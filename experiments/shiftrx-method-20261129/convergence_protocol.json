@@ -1,0 +1,25 @@
+{
+  "decision": "Both models chose the last of six checkpoints; the common500 image scores were not inspected when this decision was made. The original 1200-step experiment remains a separately reported result.",
+  "primary_scope": "Translate published receiver mechanism; check sensitivity to training duration without changing model/link",
+  "trigger": {
+    "last_dev_bce": {
+      "shift": 0.5044315848499537,
+      "no_shift": 0.5302309133112431
+    },
+    "penultimate_dev_bce": {
+      "shift": 0.5182485673576593,
+      "no_shift": 0.5372774582356215
+    }
+  },
+  "start": 1200,
+  "additional_updates_per_arm": 3600,
+  "total_per_arm": 4800,
+  "fit": 192,
+  "validation": 64,
+  "optimizer": "matched AdamW with restarted state; learning rate cosine from 0.0007 to 0.0002; otherwise identical training metric and settings",
+  "validation_every": 600,
+  "selection": "development BCE only; retain 1200 fallback; earlier checkpoint wins ties",
+  "test": "same 500 source IDs, 2 SNRs and 2 channel draws; keep conventional digital scores and clean references; exact prior identity required for any reuse",
+  "images": "before inspecting formal outcomes choose indices 0 and 1, first channel draw 281101, both SNRs",
+  "wall_limit_seconds": 5400
+}
