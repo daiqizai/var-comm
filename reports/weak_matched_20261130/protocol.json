@@ -1,0 +1,13 @@
+{
+  "date": "2026-11-30",
+  "question": "At a shared empty-frame false-alarm target and identical air budget, does native three-pass SemSIC recover more useful images of the weakest actual sender than an adapted DeepJSCC-PNOMA receiver?",
+  "systems": ["semsic_native: native TX, frozen late/power three-pass RX", "pnoma_matched: published projection method, locally trained adapter and matched receiver", "pnoma_overlap: same PNOMA TX plus overlap-weighted MMSE previously selected on validation"],
+  "primary_contrast": "semsic_native minus pnoma_matched; the preselected overlap receiver is a second comparison. No test-set method selection.",
+  "inputs": "Use original 125 disjoint common500 quartets, seeds 1001 and 2002 tied to the existing channel and model identities. No new training. Four senders, two receive antennas. Per active sender 32 x 384 complex symbols and normalized frame mean power 1 before the assigned link attenuation.",
+  "access": "Empty and all-four masks only. Shared F(128,256) threshold isf(0.01/4) with empty allowed. Count a frame false alarm when any inactive label is emitted on empty. Validate empty outcomes against the actual parent records. No true mask, true H or nominal user powers at RX.",
+  "populations": "Weakest assigned mean SNR for each quartet and draw, before observing outputs. Primary edge powers -6/-9/-12/-15 dB, nominal check 18/13/8/4 dB. Exactly 250 fully occupied weak-sender opportunities per condition; physical empty frames are duplicated between conditions and count only once.",
+  "endpoints": "Deliveries and misses; primary image-service illustration: admitted AND PSNR >= 20 dB; prespecified sensitivity cutoffs 15 and 25 dB. These are illustrative thresholds, not independently validated human usefulness criteria. Report mean PSNR and DISTS across all 250, using the source-specific measured gray reconstruction on misses. On jointly admitted weak opportunities compare quality as a secondary descriptive analysis.",
+  "inference": "Average the two realizations within each disjoint quartet. Equal quartet weights. Direct paired 95% pointwise percentile intervals with the parent's 5000 x 125 bootstrap bank, seed 291129. Zero observed successes or no variation in a paired statistic is not evidence of population equivalence.",
+  "figures": "First quartet in edge for each registered draw, weakest assigned sender, no selection by method output or quality. Display gray if missed. Raw image arrays and weights remain on PFS.",
+  "scope": "Controlled retest on previously used sources. Compares frozen full systems in a shared local air interface. Does not isolate a single algorithmic change, validate a new blind holdout, or estimate false activations in partial occupancy."
+}
