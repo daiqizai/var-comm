@@ -1,0 +1,12 @@
+{
+  "version": "20261201-first-reliability-diagnostic",
+  "independent_resampling_unit": "unique test image; average its channel repeats first, per condition and arm",
+  "orientation": "comparison minus blind; positive PSNR and negative DISTS favor comparison",
+  "primary": "difference in equal-source mean PSNR (dB)",
+  "secondary_contrasts": [["oracle", "frame_mean"], ["oracle", "shifted"], ["estimated", "oracle"], ["estimated", "pilot4"], ["oracle", "frozen_blind"], ["estimated", "frozen_blind"]],
+  "secondary": "equal-source mean DISTS; 10th percentile PSNR and 90th percentile DISTS; metric bounds are pointwise",
+  "tail": "Also report both methods on exactly the ceil(n_sources/10) test sources with lowest mean blind PSNR in each condition (ties by source ID). This data-selected subset is descriptive, with no selection-adjusted interval. Compare arm-specific quantiles in a paired bootstrap of all sources for inference.",
+  "source_bootstrap": {"replicates": 5000, "seed": 20261201, "generator": "numpy.PCG64", "quantile": "linear", "confidence": 0.95, "same_indices_for_all_arms_and_conditions_with_same_ordered_sources": true},
+  "display": "First three test sources in registered manifest order on first channel repeat, for the runner's two first test SNRs when feasible. Use original full-frame display RGB. Display identities selected without viewing metrics. Report pre-round native scores and share original PNG paths.",
+  "validity": "Each condition, test source and repeat must be paired across all listed arms, including failures where declared. No tuning from test outcomes, no replacement of missing examples and no pooling training replicates into the image denominator."
+}

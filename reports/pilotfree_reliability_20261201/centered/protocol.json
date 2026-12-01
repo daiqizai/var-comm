@@ -1,0 +1,15 @@
+{
+  "purpose": "Check the role of the reproducible mean component of the payload waveform in the tested receiver.",
+  "trigger": "Before observing image results, fix a trigger at 0.10 of transmit power, measured by the real inner product of two 500-source training mean waveforms. Run centered arms only when this threshold is reached.",
+  "tx": "Estimate the public per-coordinate complex mean mu on the same 1000 training images as the original receiver. Subtract it and normalize each resulting frame to unit energy per symbol. All 12288 coordinates remain payload. Sender normalization factor is private.",
+  "rx": "Re-estimate the population template for the centered, normalized waveform using training images only. Supply that template to the same Equalizer as the main experiment. To feed the frozen old image decoder, multiply its output by the training mean scalar RMS(x-mu) and add the fixed training mu in source coordinates. Never supply the current source RMS or h*mu to the receiver.",
+  "arms": ["center_blind","center_oracle"],
+  "oracle": "True nominal-power block SNR |h|^2/N0 only; no channel phase, source-dependent block energy or noise realization.",
+  "training": "Same initial equalizer, 1000 training sources, training IDs and channel seeds as original. Both heads train from scratch for 240 original-symbol MSE steps with batch 24 and 48 pixel MSE steps with batch 4, using the original joint gradient-norm cap 2 on the two active heads. Frozen SwinJSCC modules, Adam settings and learning rates are unchanged.",
+  "selection": "Select latent or pixel checkpoint by mean PSNR averaged over the original disjoint 64 validation sources and the two SNRs, with ties going to the first checkpoint. Do not select on the test set.",
+  "test": "All original common500 sources and repeats 0/1, at 4 and 10 dB, matched original proper complex AR(1) Rayleigh fades and noise arrays. Validate generated per-event fade summaries, all source IDs, repeat and seed against main experiment. Metrics PSNR and DISTS on native tensors.",
+  "power_diagnostic": "Measure cross-half mean energy of raw and centered unit-power test TX waveforms after training freeze; this avoids bias from estimating mu on the same samples used in the check. Negative finite-sample cross estimates are retained.",
+  "analysis": "Within source average repeats. Report paired bootstrap mean contrasts per SNR, including original minus centered per arm, two true-state increments, and their difference. Match the original analysis source order and bootstrap bank. Limit to this fixed trained transceiver and channel.",
+  "example_rule": "First three test sources, both SNRs, repeat 0; identical to main run.",
+  "resources": "One A800 on the same device, after the main run's actual success; 30 minutes wall maximum. Training/test vectors were not persisted by the original worker, so encode each required source once for this different TX. Never rerun original reception."
+}
