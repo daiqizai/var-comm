@@ -1,0 +1,11 @@
+{
+  "scope": "Paired causal retransmission vs a validation-frozen fixed protection policy at identical total link budget; 500 common test sources, nominal 4 and 10 dB. Hold selected policies fixed throughout inference.",
+  "unit": "Within each source, SNR and arm average native PSNR in dB and native DISTS across all registered channel repeats, weighting draws equally. Each source then has equal weight.",
+  "primary": "Adaptive minus fixed in the 10th percentile of source-mean PSNR, reported separately by SNR. Linear quantile. Positive favors adaptive.",
+  "secondary": "Source-mean PSNR/DISTS, 90th percentile of source-mean DISTS and mean of the lowest-scoring 50 source PSNR values in each arm. DISTS is lower better. Jointly resample source IDs and recompute both arms' summaries, including the bottom-50 mean, for each bootstrap replicate. Intervals are pointwise.",
+  "other_fixed_schedule": "When provided, also show adaptive minus the uniformly spread fixed schedule (fixed_spread) as a secondary comparator, using the same paired bank, regardless of test ranking.",
+  "same_fixed_tail": "Also compare both arms on the same 50 sources that rank lowest on fixed-policy source-mean PSNR, separately by SNR. Rank ascending and break ties by source ID. Post-selection description only, no confidence interval or independent-subgroup claim.",
+  "bank": {"generator":"numpy.random.PCG64", "seed":20261202, "replicates":10000, "bounds":[0.025,0.975], "order":"sorted source ID", "indices":"shared across methods and SNRs"},
+  "examples": "Show the first three sources in the original manifest at repeat zero, at both SNRs. Separately show ranks 10, 25 and 40 (one-based) of the ascending fixed-policy source-average PSNR order at each SNR, again at repeat zero. Choose using no adaptive scores. Show the unaltered source, fixed and adaptive reconstruction, with native metrics of that exact display event. Do not replace failures or duplicates across galleries.",
+  "missing_data": "Require the complete registered condition by source by arm by draw Cartesian product and finite metrics. Preserve registered failure outputs in their denominators."
+}
