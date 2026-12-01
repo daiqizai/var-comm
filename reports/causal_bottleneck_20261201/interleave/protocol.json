@@ -1,0 +1,11 @@
+{
+  "question": "Does the lower-tail advantage of asking for one repeat remain when a free fixed time interleaver distributes each source block over all fades?",
+  "physical_order": "At physical block t and column c, send source block (t + floor(c/12)) mod 32, column c. Thus each of 32 source blocks supplies 12 of 384 coordinates to every physical block. No added signals. TX buffers one entire image, as in the image-at-once parent.",
+  "matched_receiver": "Permute the fixed training template and variance with payload. The shared equalizer operates in physical-time order. Invert the permutation before frozen image decoding. Frozen networks, no retraining, no access to h or to future blocks when selecting. All other operations reuse the registered parent implementation.",
+  "policy": "Select both interleaved fixed and interleaved adaptive policies at each SNR with exactly the original candidate menus and 64 validation sources / two draws / PSNR p10. Compare to both parent schedules. Formal source IDs, batch offsets, four seeds, physical-time fades and noise and charged control are matched. Always report both SNRs and all four combinations, including losses. Do not choose a winning mapping on test.",
+  "first_only": "Secondary readout using first-pass wave observations only at the parent event timestamps. Smaller symbol/energy allocation than protected arms.",
+  "primary_readouts": ["interleaved adaptive minus interleaved fixed", "interleaved fixed minus original adaptive", "interleaved fixed minus original fixed", "interleaved adaptive minus original adaptive"],
+  "metrics": "source-average across four repeats, mean PSNR, 10th-percentile PSNR, bottom-decile mean PSNR, mean DISTS, 90th-percentile DISTS; direct paired 95% bootstrap with 10000 draws",
+  "constraint": "One deterministic interleaver, no parameter tuning on common500. One A800 after the oracle task exits, 30 minutes maximum. Conditional simulation, no hardware link. This permutes the source-to-time mapping and is separately attributed from selective repeat.",
+  "examples": "First three common500 sources in manifest order, repeat 0, 4 and 10 dB. Compute native metrics before display rounding."
+}
