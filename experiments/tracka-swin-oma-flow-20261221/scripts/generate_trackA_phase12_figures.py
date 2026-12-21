@@ -317,16 +317,19 @@ def render_figA2(res: dict[str, Any]) -> None:
 
 
 # ==============================================================================
-# Fig A3: Blind Impulse Localization Trace & Held-Out Iso-SNR 10 dB Operator PCA
+# Fig A3: Blind Impulse Trace + 3D Held-Out Linear Discriminant + LD3-LD4 Slice
 # ==============================================================================
 
 def render_figA3(res: dict[str, Any]) -> None:
-    fig = plt.figure(figsize=(IEEE_DBL_W, 2.95))
-    gs = GridSpec(1, 2, figure=fig, width_ratios=[1.15, 1.0], wspace=0.36)
+    from mpl_toolkits.mplot3d import Axes3D  # noqa: F401
+
+    fig = plt.figure(figsize=(IEEE_DBL_W, 2.72))
+    gs = GridSpec(1, 4, figure=fig, width_ratios=[1.06, 1.16, 0.13, 0.94], wspace=0.28)
 
     op_data = res["exp_a9_operator_pca_and_impulse"]
     imp = op_data["impulse_localization"]
 
+    # (a) Symbol-level Middleton-A impulse tracking
     ax1 = fig.add_subplot(gs[0, 0])
     gt_tr = np.array(imp["trace_160_gt_noise_amp"])
     pr_tr = np.array(imp["trace_160_pred_sigma_sym"])
@@ -334,39 +337,80 @@ def render_figA3(res: dict[str, Any]) -> None:
     gt_norm = gt_tr / max(float(gt_tr.max()), 1e-6)
     pr_norm = pr_tr / max(float(pr_tr.max()), 1e-6)
     ax1.fill_between(xs, 0.0, gt_norm, color=PALETTE["green_2"], alpha=0.65, label="True Middleton-A Noise Amp.")
-    ax1.plot(xs, gt_norm, color=PALETTE["green_3"], linewidth=0.95)
-    ax1.plot(xs, pr_norm, color=PALETTE["red_strong"], linewidth=1.20, label="Predicted Error Mag. $\\hat{\\sigma}_{\\mathrm{sym}}$")
+    ax1.plot(xs, gt_norm, color=PALETTE["green_3"], linewidth=0.92)
+    ax1.plot(xs, pr_norm, color=PALETTE["red_strong"], linewidth=1.15, label="Predicted Error Mag. $\\hat{\\sigma}_{\\mathrm{sym}}$")
     style_grid(ax1, "both")
     ax1.set_xlim(0, len(gt_tr) - 1)
     ax1.set_ylim(0.0, 1.25)
-    ax1.set_xlabel("Payload Symbol Index (160-Sym Peak-Var Window, 8 dB)")
+    ax1.set_xlabel("Payload Symbol Index (160-Sym)")
     ax1.set_ylabel("Normalized Magnitude")
     r_raw = imp["pearson_r_trace_160_raw"]
     r_win = imp["pearson_r_trace_160_clipped"]
     r_all = imp["pearson_r_all_4032_syms_clipped"]
-    ax1.set_title(f"(a) Impulse Trace (Raw r={r_raw:.2f}, Clip r={r_win:.2f} / {r_all:.2f})", fontsize=7.25)
-    ax1.legend(loc="upper right", fontsize=6.0)
+    ax1.set_title(f"(a) Impulse Trace (r={r_raw:.2f}/{r_win:.2f}/{r_all:.2f})", fontsize=7.2)
+    ax1.legend(loc="upper right", fontsize=5.45)
 
-    ax2 = fig.add_subplot(gs[0, 1])
     fam_styles = [
-        ("Clean AWGN", PALETTE["blue_main"], "o"),
-        ("3GPP Rapp SSPA (IBO=1dB)", PALETTE["red_strong"], "s"),
-        ("Middleton Class-A (A=0.1)", PALETTE["gold"], "^"),
-        ("RF I/Q Imb. + Phase Noise", PALETTE["violet"], "D"),
-        ("3GPP 16-SB Multipath", PALETTE["teal"], "P"),
+        ("Clean AWGN", "Clean AWGN", PALETTE["blue_main"], "o"),
+        ("3GPP Rapp SSPA (IBO=1dB)", "Rapp (1dB)", PALETTE["red_strong"], "s"),
+        ("Middleton Class-A (A=0.1)", "Middleton-A", PALETTE["gold"], "^"),
+        ("RF I/Q Imb. + Phase Noise", "RF I/Q + PN", PALETTE["violet"], "D"),
+        ("3GPP 16-SB Multipath", "16-SB Fading", PALETTE["teal"], "P"),
     ]
-    pca_dict = op_data.get("pca_2d_points_heldout", op_data.get("pca_2d_points", {}))
-    for fname, fcol, fmk in fam_styles:
-        pts = np.array(pca_dict[fname])
-        ax2.scatter(pts[:, 0], pts[:, 1], s=18, color=fcol, marker=fmk, alpha=0.84, edgecolors=PALETTE["black"], linewidths=0.3, label=fname, zorder=3)
-    ve = op_data["pca_explained_variance_ratio"]
-    acc = op_data["linear_probe_5class_acc_pct"]
-    ax2.set_ylim(-6.8, 9.4)
-    ax2.set_xlabel(f"Held-Out PC 1 ({ve[0]*100:.1f}% var.)")
-    ax2.set_ylabel(f"Held-Out PC 2 ({ve[1]*100:.1f}% var.)")
-    ax2.set_title(f"(b) Iso-SNR 10 dB Held-Out C_op (Acc: {acc:.1f}%)", fontsize=7.6)
-    ax2.legend(loc="upper left", ncol=2, fontsize=5.25, columnspacing=0.55, handletextpad=0.18)
-    style_grid(ax2, "both")
+    lda_dict = op_data["lda_4d_points_heldout"]
+    ld_ratio = op_data["lda_discriminant_power_ratio"]
+    acc_full = op_data["linear_probe_5class_acc_pct"]
+    acc_3d = op_data["lda_3d_nearest_centroid_acc_pct"]
+
+    # (b) 3D Held-Out Regularized Fisher LDA (LD1, LD2, LD3) with floor drop-shadows
+    ax2 = fig.add_subplot(gs[0, 1], projection="3d")
+    z_floor = -4.6
+    for fname, slbl, fcol, fmk in fam_styles:
+        pts = np.array(lda_dict[fname])
+        ax2.scatter(
+            pts[:, 0], pts[:, 1], pts[:, 2],
+            s=14.5, color=fcol, marker=fmk, alpha=0.88,
+            edgecolors=PALETTE["black"], linewidths=0.25, label=slbl, depthshade=True,
+        )
+        ax2.scatter(pts[:, 0], pts[:, 1], np.full(len(pts), z_floor), s=4.5, color=fcol, alpha=0.15, linewidths=0)
+    ax2.set_xlim(-5.6, 8.8)
+    ax2.set_ylim(-5.2, 8.2)
+    ax2.set_zlim(z_floor, 5.4)
+    ax2.set_xticks([-4, 0, 4, 8])
+    ax2.set_yticks([-4, 0, 4, 8])
+    ax2.set_zticks([-4, -2, 0, 2, 4])
+    ax2.view_init(elev=22, azim=-58)
+    ax2.set_box_aspect((1.0, 1.0, 0.84), zoom=0.88)
+    ax2.xaxis.pane.set_facecolor((0.97, 0.98, 0.99, 0.75))
+    ax2.yaxis.pane.set_facecolor((0.95, 0.96, 0.98, 0.75))
+    ax2.zaxis.pane.set_facecolor((0.93, 0.95, 0.97, 0.85))
+    ax2.xaxis._axinfo["grid"]["linewidth"] = 0.4
+    ax2.yaxis._axinfo["grid"]["linewidth"] = 0.4
+    ax2.zaxis._axinfo["grid"]["linewidth"] = 0.4
+    ax2.set_xlabel(f"LD1 ({ld_ratio[0]*100:.0f}%)", fontsize=6.2, labelpad=-6)
+    ax2.set_ylabel(f"LD2 ({ld_ratio[1]*100:.0f}%)", fontsize=6.2, labelpad=-6)
+    ax2.set_zlabel(f"LD3 ({ld_ratio[2]*100:.0f}%)", fontsize=6.2, labelpad=-7)
+    ax2.tick_params(labelsize=5.3, pad=-2)
+    ax2.set_title(f"(b) 3D Held-Out LDA ({acc_3d:.2f}% / {acc_full:.2f}%)", fontsize=7.2, y=1.02)
+
+    # (c) Orthogonal LD3-LD4 plane separating RF I/Q, Clean AWGN, and Middleton-A cleanly on flat paper
+    ax3 = fig.add_subplot(gs[0, 3])
+    for fname, slbl, fcol, fmk in fam_styles:
+        pts = np.array(lda_dict[fname])
+        is_bg = fname in ("3GPP Rapp SSPA (IBO=1dB)", "3GPP 16-SB Multipath")
+        ax3.scatter(
+            pts[:, 2], pts[:, 3],
+            s=11 if is_bg else 18,
+            color=fcol, marker=fmk,
+            alpha=0.22 if is_bg else 0.88,
+            edgecolors="none" if is_bg else PALETTE["black"],
+            linewidths=0.30, label=slbl, zorder=2 if is_bg else 4,
+        )
+    ax3.set_xlabel(f"Held-Out LD3 ({ld_ratio[2]*100:.1f}%, I/Q Axis)")
+    ax3.set_ylabel(f"Held-Out LD4 ({ld_ratio[3]*100:.1f}%, Tail Axis)")
+    ax3.set_title("(c) Orthogonal LD3–LD4 Slice", fontsize=7.2)
+    ax3.legend(loc="lower right", ncol=1, fontsize=5.1, labelspacing=0.18, handletextpad=0.2, frameon=True, facecolor="white", edgecolor="none", framealpha=0.92)
+    style_grid(ax3, "both")
 
     save_pub_figure(fig, "figA3_uncertainty_and_operator_pca")
 

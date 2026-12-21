@@ -41,11 +41,11 @@ sys.dont_write_bytecode = True
 
 FORMAL_ROOT = Path(os.environ.get("TRACKA_ROOT", Path(__file__).resolve().parents[1]))
 ARTIFACT_DIR = FORMAL_ROOT / "figures"
-READONLY_PARENT_CACHE = Path("/root/.liulu-isolated/home/.gemini/antigravity/brain/fff42b23-618f-400a-8815-90b2d4dcf7ec/scratch/formal_arena/cache")
-RUNTIME_LOCAL = Path("/dev/shm/liulu_trackA_eb3a21f4/runtime")
+CONFIG_LOCAL = FORMAL_ROOT / "configs"
 CACHE_LOCAL = FORMAL_ROOT / "cache"
-BPG_CACHE_LOCAL = Path("/dev/shm/liulu_trackA_eb3a21f4/bpg_cache")
-for _d in (FORMAL_ROOT, RUNTIME_LOCAL, CACHE_LOCAL, BPG_CACHE_LOCAL):
+RUNTIME_LOCAL = Path(os.environ.get("TMPDIR", "/tmp")) / "tracka_swin_oma_flow_runtime"
+BPG_CACHE_LOCAL = RUNTIME_LOCAL / "bpg_cache"
+for _d in (FORMAL_ROOT, ARTIFACT_DIR, CONFIG_LOCAL, CACHE_LOCAL, RUNTIME_LOCAL, BPG_CACHE_LOCAL):
     _d.mkdir(parents=True, exist_ok=True)
 
 os.environ.setdefault("TMPDIR", str(RUNTIME_LOCAL))
@@ -443,12 +443,8 @@ def load_imagenet_ext200(count: int = 200) -> tuple[np.ndarray, np.ndarray, list
 
 def load_coco256_val200(count: int = 200) -> tuple[np.ndarray, list[str], list[str]]:
     cache_p = CACHE_LOCAL / f"coco256_val{count}.pt"
-    ro_p = READONLY_PARENT_CACHE / f"coco256_val{count}.pt"
     if cache_p.exists():
         obj = torch.load(cache_p, map_location="cpu", weights_only=False)
-        return obj["images_u8"], obj["captions"], obj["filenames"]
-    if ro_p.exists():
-        obj = torch.load(ro_p, map_location="cpu", weights_only=False)
         return obj["images_u8"], obj["captions"], obj["filenames"]
 
     ann = json.loads(COCO_CAPTIONS_JSON.read_text())
@@ -649,11 +645,9 @@ def get_calibrated_swin_channel_stats(device: torch.device | str = "cuda:0") -> 
     """Computes fixed training-only per-channel mean & std on train_15k[:64] for k in {32, 64, 96}
     so per-channel Gaussian-to-uniform erf quantization is strictly zero-mean unit-variance with zero side-info."""
     cache_p = CACHE_LOCAL / "swin_chan_stats_train64.pt"
-    ro_p = READONLY_PARENT_CACHE / "swin_chan_stats_train64.pt"
-    for _cp in (cache_p, ro_p):
-        if _cp.exists():
-            raw = torch.load(_cp, map_location=device, weights_only=True)
-            return {int(k): {"mean": v["mean"].to(device), "std": v["std"].to(device)} for k, v in raw.items()}
+    if cache_p.exists():
+        raw = torch.load(cache_p, map_location=device, weights_only=True)
+        return {int(k): {"mean": v["mean"].to(device), "std": v["std"].to(device)} for k, v in raw.items()}
     tr_mmap, _ = load_imagenet_train_val()
     xb = torch.from_numpy(np.array(tr_mmap[:64])).to(device, dtype=torch.float32).div_(255.0)
     swin = build_official_swinjscc(pretrained=True, device=device).eval()
@@ -953,9 +947,9 @@ class Authentic5GNRLDPCEngine:
         self.thresholds_db = self._load_or_calibrate_thresholds()
 
     def _load_or_calibrate_thresholds(self) -> dict[int, float]:
+        cfg_th_p = CONFIG_LOCAL / "nr5g_mcs_thresholds.json"
         th_p = CACHE_LOCAL / "nr5g_mcs_thresholds.json"
-        ro_th_p = READONLY_PARENT_CACHE / "nr5g_mcs_thresholds.json"
-        for _tp in (th_p, ro_th_p):
+        for _tp in (cfg_th_p, th_p):
             if _tp.exists():
                 return {int(k): float(v) for k, v in json.loads(_tp.read_text()).items()}
         rng = np.random.default_rng(20261218)
@@ -991,11 +985,9 @@ class Authentic5GNRLDPCEngine:
         """Loads or builds real BPG 0.9.8 ladders (QP in {51, 49, ..., 23}).
         For Kodak24, reads pre-cached BPG files read-only from READONLY_KODAK_BPG without writing outside."""
         pkl_p = CACHE_LOCAL / f"bpg_ladder_{tag}_n{len(images_u8)}.pkl"
-        ro_pkl_p = READONLY_PARENT_CACHE / f"bpg_ladder_{tag}_n{len(images_u8)}.pkl"
-        for _pp in (pkl_p, ro_pkl_p):
-            if _pp.exists():
-                with _pp.open("rb") as fp:
-                    return pickle.load(fp)
+        if pkl_p.exists():
+            with pkl_p.open("rb") as fp:
+                return pickle.load(fp)
 
         qps = list(range(51, 22, -2))
         if tag == "kodak24" and READONLY_KODAK_BPG.exists():

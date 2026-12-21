@@ -48,11 +48,9 @@ import torch.nn.functional as F
 import formal_common as fc
 import oma_v2_models as om
 
-SHM_CKPT_DIR = Path("/dev/shm/liulu_trackA_eb3a21f4/ckpts_v3")
-PERSIST_CKPT_DIR = fc.FORMAL_ROOT / "ckpts_v3"
-CKPT_DIR = SHM_CKPT_DIR
+CKPT_DIR = fc.FORMAL_ROOT / "checkpoints"
 RES_DIR = fc.FORMAL_ROOT / "results"
-for _d in (SHM_CKPT_DIR, PERSIST_CKPT_DIR, RES_DIR):
+for _d in (CKPT_DIR, RES_DIR):
     _d.mkdir(parents=True, exist_ok=True)
 
 
@@ -461,8 +459,6 @@ def train_stage1a_det_model(
 
     meta_info = {"seed": seed, "steps": steps, "warmup_sym_steps": warmup_sym_steps}
     om.save_verified_ckpt(model, ckpt_p, head_only=False, use_fp16=False, meta=meta_info)
-    if name == "ours_a2_4ring_det_mcbr":
-        om.save_verified_ckpt(model, PERSIST_CKPT_DIR / f"{name}.pt", head_only=False, use_fp16=True, meta=meta_info)
     print(f"[Stage1A] Saved lossless FP32 {ckpt_p.name} ({ckpt_p.stat().st_size / 1e6:.2f} MB)", flush=True)
     model.eval()
     return model
@@ -578,8 +574,6 @@ def train_stage1b_flow_head(
 
     meta_info = {"seed": seed, "steps": steps, "base_det_ckpt": base_det_ckpt.name}
     om.save_verified_ckpt(model, ckpt_p, head_only=True, use_fp16=False, meta=meta_info)
-    if name == "ours_full_oma_flow_head":
-        om.save_verified_ckpt(model, PERSIST_CKPT_DIR / f"{name}.pt", head_only=True, use_fp16=True, meta=meta_info)
     print(f"[Stage1B] Saved lossless FP32 head {ckpt_p.name} ({ckpt_p.stat().st_size / 1e6:.2f} MB)", flush=True)
     model.eval()
     return model
@@ -646,13 +640,58 @@ def run_iso_snr_pca_and_impulse_diagnostics(
     preds = (x_c[te_mask] @ w_ridge).argmax(axis=1)
     acc = float((preds == y_vec[te_mask]).mean() * 100.0)
 
-    # Fit 2D PCA strictly on training split and plot held-out test-split projections (`[120:165]`)!
+    # Fit 2D PCA and 4D Regularized Fisher LDA strictly on training split (`tr_mask`) and project held-out test split (`te_mask`)!
     _, s_svd, vt = np.linalg.svd(x_c[tr_mask], full_matrices=False)
-    var_exp = (s_svd[:2] ** 2) / np.sum(s_svd ** 2)
+    var_exp = (s_svd[:3] ** 2) / np.sum(s_svd ** 2)
     coords_2d_te = x_c[te_mask] @ vt[:2].T
+    y_tr = y_vec[tr_mask]
     y_te = y_vec[te_mask]
     pca_points = {
         label_name: np.round(coords_2d_te[y_te == c_idx][:45], 4).tolist()
+        for c_idx, (label_name, _, _, _) in enumerate(fam_specs)
+    }
+
+    cm_5x5 = np.zeros((5, 5), dtype=int)
+    for yt, yp in zip(y_te, preds):
+        cm_5x5[int(yt), int(yp)] += 1
+
+    sw = np.zeros((x_mat.shape[1], x_mat.shape[1]), dtype=np.float64)
+    sb = np.zeros((x_mat.shape[1], x_mat.shape[1]), dtype=np.float64)
+    xc_tr = x_c[tr_mask].astype(np.float64)
+    xc_te = x_c[te_mask].astype(np.float64)
+    for c_idx in range(5):
+        xc_c = xc_tr[y_tr == c_idx]
+        mc_c = xc_c.mean(axis=0, keepdims=True)
+        sw += (xc_c - mc_c).T @ (xc_c - mc_c)
+        sb += len(xc_c) * (mc_c.T @ mc_c)
+    sw_reg = sw / len(xc_tr) + 1e-2 * np.eye(x_mat.shape[1])
+    sb_n = sb / len(xc_tr)
+    ew, vw = np.linalg.eigh(sw_reg)
+    sw_inv_sqrt = vw @ np.diag(1.0 / np.sqrt(ew)) @ vw.T
+    el, vl = np.linalg.eigh(sw_inv_sqrt @ sb_n @ sw_inv_sqrt)
+    ord_l = np.argsort(el)[::-1]
+    w_lda = sw_inv_sqrt @ vl[:, ord_l[:4]]
+    zl_tr = xc_tr @ w_lda
+    for d_i, ref_c in [(0, 1), (1, 4), (2, 3), (3, 0)]:
+        if zl_tr[y_tr == ref_c, d_i].mean() < 0.0:
+            w_lda[:, d_i] *= -1.0
+    zl_tr = xc_tr @ w_lda
+    zl_te = xc_te @ w_lda
+    lda_ratio = el[ord_l[:4]] / np.sum(el[ord_l[:4]])
+
+    cents_3d = np.stack([zl_tr[y_tr == c_i, :3].mean(axis=0) for c_i in range(5)])
+    pr_3d = ((zl_te[:, None, :3] - cents_3d[None, :, :]) ** 2).sum(axis=-1).argmin(axis=1)
+    acc_lda_3d = float((pr_3d == y_te).mean() * 100.0)
+
+    zb_tr = np.c_[zl_tr, np.ones(len(zl_tr))]
+    zb_te = np.c_[zl_te, np.ones(len(zl_te))]
+    reg_m = 1e-2 * np.eye(5)
+    reg_m[-1, -1] = 0.0
+    w_l4 = np.linalg.solve(zb_tr.T @ zb_tr + reg_m, zb_tr.T @ np.eye(5)[y_tr])
+    acc_lda_4d = float(((zb_te @ w_l4).argmax(axis=1) == y_te).mean() * 100.0)
+
+    lda_points = {
+        label_name: np.round(zl_te[y_te == c_idx][:45], 4).tolist()
         for c_idx, (label_name, _, _, _) in enumerate(fam_specs)
     }
 
@@ -687,9 +726,14 @@ def run_iso_snr_pca_and_impulse_diagnostics(
     return {
         "iso_snr_db": 10.0,
         "linear_probe_5class_acc_pct": round(acc, 2),
-        "pca_explained_variance_ratio": [round(float(var_exp[0]), 4), round(float(var_exp[1]), 4)],
+        "pca_explained_variance_ratio": [round(float(var_exp[0]), 4), round(float(var_exp[1]), 4), round(float(var_exp[2]), 4)],
+        "lda_discriminant_power_ratio": [round(float(v), 4) for v in lda_ratio],
+        "lda_3d_nearest_centroid_acc_pct": round(acc_lda_3d, 2),
+        "lda_4d_linear_acc_pct": round(acc_lda_4d, 2),
+        "confusion_matrix_5x5_heldout": cm_5x5.tolist(),
         "sigma_ch_by_family": sig_by_fam,
         "pca_2d_points_heldout": pca_points,
+        "lda_4d_points_heldout": lda_points,
         "impulse_localization": {
             "pearson_r_trace_160_raw": round(corr_r_trace_raw, 4),
             "pearson_r_trace_160_clipped": round(corr_r_trace_clip, 4),
@@ -838,7 +882,7 @@ def run_complexity_and_latency_benchmark(
         return _bench_tx_rx(_tx, _rx)
 
     def _bench_real_bpg_5gnr(arr_chw: np.ndarray, num_tbs: int, qp_fit: int, n_rep: int = 8) -> tuple[float, float]:
-        bpg_tmp = Path("/dev/shm/liulu_trackA_eb3a21f4/bpg_bench")
+        bpg_tmp = fc.RUNTIME_LOCAL / "bpg_bench"
         bpg_tmp.mkdir(parents=True, exist_ok=True)
         src_png = bpg_tmp / "bench_in.png"
         out_bpg = bpg_tmp / "bench.bpg"
@@ -1370,8 +1414,6 @@ def run_full_phase3_evaluation(device: torch.device) -> None:
     }
     out_p = RES_DIR / "results_trackA_phase3_complete.json"
     fc.save_json(summary_out, out_p)
-    # Also update results_trackA_phase12_complete.json symlink/copy so downstream readers always find latest verified JSON
-    fc.save_json(summary_out, RES_DIR / "results_trackA_phase12_complete.json")
     print(f"[EvalAll] COMPLETE in {(time.time() - t0_all) / 60.0:.2f} min! Saved {out_p}", flush=True)
 
 
@@ -1443,11 +1485,21 @@ def run_smoke_test(device: torch.device) -> None:
     for k_sd, t_sd in mdl_dir.state_dict().items():
         assert torch.equal(t_sd, mdl_fl.state_dict()[k_sd]), f"Pre-constructor seed parity failed on {k_sd}!"
 
-    tmp_p = CKPT_DIR / "_smoke_base_v3.pt"
-    mdl_oma.eval()
-    om.save_verified_ckpt(mdl_oma, tmp_p, head_only=False, use_fp16=False)
-    om.load_verified_ckpt(mdl_fl, tmp_p, device)
-    tmp_p.unlink(missing_ok=True)
+    tmp_p = fc.RUNTIME_LOCAL / "_smoke_base_v3.pt"
+    try:
+        mdl_oma.eval()
+        om.save_verified_ckpt(mdl_oma, tmp_p, head_only=False, use_fp16=False)
+        try:
+            om.load_verified_ckpt(mdl_fl, tmp_p, device)
+            raise AssertionError("Fail-closed loader did not reject fixed_zc mismatch!")
+        except ValueError:
+            pass
+        mdl_oma_4r = om.build_seeded_codec(20261234, "oma", use_flow=False, fixed_zc_probes=False, device=device).eval()
+        om.save_verified_ckpt(mdl_oma_4r, tmp_p, head_only=False, use_fp16=False)
+        om.load_verified_ckpt(mdl_fl, tmp_p, device)
+    finally:
+        tmp_p.unlink(missing_ok=True)
+        (CKPT_DIR / "_smoke_base_v3.pt").unlink(missing_ok=True)
     mdl_fl.freeze_base_for_flow_stage()
     mdl_fl.eval()
     mdl_fl.flow.train()
@@ -1470,7 +1522,7 @@ def run_smoke_test(device: torch.device) -> None:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--stage", required=True, choices=("smoke", "train_baselines", "train_ours", "train_all", "eval_all"))
+    ap.add_argument("--stage", required=True, choices=("smoke", "train_baselines", "train_ours", "train_all", "eval_all", "update_diag_a9"))
     ap.add_argument("--steps_det", type=int, default=2200)
     ap.add_argument("--steps_flow", type=int, default=1600)
     args = ap.parse_args()
@@ -1478,6 +1530,22 @@ def main() -> None:
     device = torch.device("cuda:0")
     if args.stage == "smoke":
         run_smoke_test(device)
+        return
+    if args.stage == "update_diag_a9":
+        im_u8, _, _ = fc.load_imagenet_ext200(200)
+        ours_full = om.build_seeded_codec(20261241, "oma", use_flow=True, flow_guidance="full", fixed_zc_probes=False, device=device).eval()
+        om.load_verified_ckpt(ours_full, CKPT_DIR / "ours_a2_4ring_det_mcbr.pt", device)
+        om.load_verified_ckpt(ours_full, CKPT_DIR / "ours_full_oma_flow_head.pt", device)
+        diag_a9 = run_iso_snr_pca_and_impulse_diagnostics(ours_full, im_u8, device)
+        out_p = RES_DIR / "results_trackA_phase3_complete.json"
+        res_obj = json.loads(out_p.read_text())
+        res_obj["exp_a9_operator_pca_and_impulse"] = diag_a9
+        fc.save_json(res_obj, out_p)
+        print(
+            f"[UpdateDiagA9] Updated {out_p}: 5-class Acc={diag_a9['linear_probe_5class_acc_pct']:.2f}%, "
+            f"3D LDA Acc={diag_a9['lda_3d_nearest_centroid_acc_pct']:.2f}%, 4D LDA Acc={diag_a9['lda_4d_linear_acc_pct']:.2f}%",
+            flush=True,
+        )
         return
 
     train_mmap, _ = fc.load_imagenet_train_val()

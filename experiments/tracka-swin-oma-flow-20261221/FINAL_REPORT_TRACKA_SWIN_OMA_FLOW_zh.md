@@ -215,6 +215,6 @@ $$z_{\text{dec}}(\alpha) = (1 - \alpha)\,z_0 + \alpha\,\big(\hat{z}_1 + g_{\text
 
 ### 3.5 实验 A9 & 统一协议高清视觉板：留出集算子表征投影、脉冲跟踪与 `Kodak24` 定性对比
 
-![图 A3：(a) Middleton Class-A 单帧 160 符号峰值方差窗口内真实原始脉冲振幅与停梯度预测误差幅值轨迹（原始窗口 r=0.66，2.5 截断窗口 r=0.59，全帧 4,032 符号截断 r=0.39），(b) 等信噪比 Iso-SNR = 10.0 dB 下留出测试集（Held-Out）192 维算子表征 C_op 的二维 PCA 可视化投影（解释方差 89.4%，192 维五分类线性探针准确率 94.8%）](./figures/figA3_uncertainty_and_operator_pca.png)
+![图 A3：(a) Middleton Class-A 单帧 160 符号峰值方差窗口内真实原始脉冲振幅与停梯度预测误差幅值轨迹（原始窗口 r=0.66，2.5 截断窗口 r=0.59，全帧 4,032 符号截断 r=0.39），(b) 等信噪比 Iso-SNR = 10.0 dB 下严格仅在训练集拟合的留出测试集（Held-Out）192 维算子表征 C_op 三维线性判别投影（LD1–LD2–LD3 覆盖 97.7% 判别能量，3D 最近质心准确率 91.3%，192 维线性探针准确率 94.8%），(c) 正交 LD3–LD4 判别切面（宽线性 I/Q 轴 LD3 100% 分离 RF I/Q 失配，重尾脉冲轴 LD4 分离 Clean AWGN 与 Middleton-A）](./figures/figA3_uncertainty_and_operator_pca.png)
 
 ![图 A4：全分辨率 Kodak24 (768×512) 在 3GPP Rapp 重度功放饱和 (kodim08) 与 Middleton 脉冲干扰 (kodim23) 下，采用与定量总表完全一致的 24×1008 因果 CSI-RS 5G NR LDPC 链路及高斯导频 Hua-ICL、Ours (α=0) 与 Ours (α=1) 双局部放大视觉对比](./figures/figA4_visual_rgb_plate.png)
