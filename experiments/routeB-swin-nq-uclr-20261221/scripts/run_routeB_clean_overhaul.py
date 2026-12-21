@@ -55,6 +55,8 @@ import torch.nn.functional as F
 from swin_nq_routeB import formal_common as fc
 from swin_nq_routeB import trackB_models as tb
 
+RESULTS_REPO_DIR = fc.REPO_ROOT / "results/routeB_swin_nq_uclr_20261221"
+RESULTS_REPO_DIR.mkdir(parents=True, exist_ok=True)
 CLEAN_DIR = fc.FORMAL_ROOT / "trackB_clean_v3"
 CLEAN_CKPT = CLEAN_DIR / "ckpts"
 CLEAN_DIR.mkdir(parents=True, exist_ok=True)
@@ -91,7 +93,7 @@ def _sha256_arr(a: np.ndarray) -> str:
 
 
 def load_imagenet_clean300(count: int = 300) -> tuple[np.ndarray, np.ndarray, list[str], dict[str, Any]]:
-    cache_p = CLEAN_DIR / f"imagenet_clean{count}_meta.json"
+    cache_p = RESULTS_REPO_DIR / f"imagenet_clean{count}_meta.json"
     rev = fc.SEMTRACK_ROOT / "review_v32_20261208"
     orig400 = np.load(rev / "inputs/original_u8.npy", mmap_mode="r")
     sel400 = json.loads((rev / "outputs/SemTrack_去重复验.json").read_text())["cohort"]["selected"]
@@ -1574,7 +1576,7 @@ def audit_power_and_constellation(
 
 def run_eval_all(device: torch.device) -> None:
     t0 = time.time()
-    out_json = CLEAN_DIR / "results_routeB_clean_master.json"
+    out_json = RESULTS_REPO_DIR / "results_routeB_clean_master.json"
 
     _, k_u8, k_t = fc.load_kodak24_fullres()
     im_u8, im_lbl, _, im_meta = load_imagenet_clean300(300)

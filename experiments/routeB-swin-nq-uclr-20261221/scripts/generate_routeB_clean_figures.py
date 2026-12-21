@@ -712,11 +712,11 @@ def render_clean_figB4(device: torch.device) -> None:
 
 def main() -> None:
     apply_publication_style()
-    master_p = co.CLEAN_DIR / "results_routeB_clean_master.json"
+    master_p = co.RESULTS_REPO_DIR / "results_routeB_clean_master.json"
     assert master_p.exists(), f"Missing master JSON: {master_p}"
     m = json.loads(master_p.read_text())
 
-    prev_ab_p = fc.FORMAL_ROOT / "trackB_formal/results_trackB_ablations.json"
+    prev_ab_p = co.RESULTS_REPO_DIR / "results_trackB_ablations.json"
     prev_ab = json.loads(prev_ab_p.read_text())
 
     dev = torch.device("cuda:0")
