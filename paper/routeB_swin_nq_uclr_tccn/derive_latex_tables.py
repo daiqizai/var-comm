@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Programmatic Zero-Transcription-Error LaTeX Table Generator for Route B IEEE TCCN Manuscript.
+"""Programmatic LaTeX Table Generator for Route B IEEE TCCN Manuscript.
 
-Reads `results/routeB_swin_nq_uclr_20261221/results_routeB_clean_master.json` directly and generates
-`tables/tab1_power_audit.tex` .. `tables/tab6_scpba_causal_and_csi.tex` so every number in the compiled
-PDF matches the machine-verified JSON output character-for-character.
+Reads `results/routeB_swin_nq_uclr_20261221/results_routeB_clean_master.json` directly and derives
+`tables/tab1_power_audit.tex` .. `tables/tab6_scpba_causal_and_csi.tex` with explicit consistency
+assertions so every table entry matches the machine-verified JSON output.
 """
 from __future__ import annotations
 
@@ -27,33 +27,33 @@ def write_tab1_power_audit(m: dict[str, Any]) -> None:
     ph = m["protocol_and_hygiene"]["param_counts"]
     pa = m["power_and_constellation_audit"]
     rows = [
-        ("SwinJSCC_16QAM", "SwinJSCC-16QAM (4 b/sym, MSE)", ph["SwinJSCC_16QAM"]),
-        ("SwinJSCC_64QAM", "SwinJSCC-64QAM (6 b/sym, MSE)", ph["SwinJSCC_64QAM"]),
-        ("Swin_VQ_16QAM_Flow", "Swin-VQ-16QAM-Flow (4 b/sym, 2D VQ+Flow)", ph["Swin_VQ_16QAM_Flow"]),
-        ("Ours_UCLR_QPSK", "\\textbf{Ours: Swin-NQ+UCLR (QPSK, 2 b/sym)}", ph["Ours_UCLR_36M"]),
-        ("Ours_UCLR_16QAM", "\\textbf{Ours: Swin-NQ+UCLR (16-QAM, 4 b/sym)}", ph["Ours_UCLR_36M"]),
-        ("Ours_UCLR_64QAM", "\\textbf{Ours: Swin-NQ+UCLR (64-QAM, 6 b/sym)}", ph["Ours_UCLR_36M"]),
-        ("Ours_UCLR_256QAM", "\\textbf{Ours: Swin-NQ+UCLR (256-QAM, 8 b/sym)}", ph["Ours_UCLR_36M"]),
-        ("Ours_UCLR_SCPBA_Mixed4b", "\\textbf{Ours: Swin-NQ+UCLR+SC-PBA (Mixed $\\le$4 b/sym)}", ph["Ours_UCLR_SCPBA_36M"]),
+        ("SwinJSCC_16QAM", "SwinJSCC-16QAM (4 bit/sym, MSE)", ph["SwinJSCC_16QAM"]),
+        ("SwinJSCC_64QAM", "SwinJSCC-64QAM (6 bit/sym, MSE)", ph["SwinJSCC_64QAM"]),
+        ("Swin_VQ_16QAM_Flow", "Swin-VQ-16QAM-Flow (4 bit/sym, 2D VQ+Flow)", ph["Swin_VQ_16QAM_Flow"]),
+        ("Ours_UCLR_QPSK", "\\textbf{Ours: Swin-NQ+UCLR (QPSK, 2 bit/sym)}", ph["Ours_UCLR_36M"]),
+        ("Ours_UCLR_16QAM", "\\textbf{Ours: Swin-NQ+UCLR (16-QAM, 4 bit/sym)}", ph["Ours_UCLR_36M"]),
+        ("Ours_UCLR_64QAM", "\\textbf{Ours: Swin-NQ+UCLR (64-QAM, 6 bit/sym)}", ph["Ours_UCLR_36M"]),
+        ("Ours_UCLR_256QAM", "\\textbf{Ours: Swin-NQ+UCLR (256-QAM, 8 bit/sym)}", ph["Ours_UCLR_36M"]),
+        ("Ours_UCLR_SCPBA_Mixed4b", "\\textbf{Ours: Swin-NQ+UCLR+SC-PBA (Mixed $\\le$4 bit/sym)}", ph["Ours_UCLR_SCPBA_36M"]),
     ]
     out = [
         r"\begin{table*}[t]",
         r"\centering",
-        r"\caption{Parameter Audit, Exact 3GPP Grid Compliance, and Symmetric 300-Image Frame-Power Distribution on Disjoint \texttt{ImageNet-Clean300} ($\mathrm{CBR}=1/48$, $k=32$; Zero Test-Time Contraction; Mixed \texttt{SC-PBA} Power Includes Punctured Unit-Energy QPSK Control Symbols)}",
+        r"\caption{Parameter Count, Standard Square-QAM Grid Distance, and Audited 300-Image Frame-Power Distribution on Disjoint \texttt{ImageNet-Clean300} ($\mathrm{CBR}=1/48$, $k=32$, $10$~dB Operating Point; Zero Test-Time Contraction; Mixed \texttt{SC-PBA} Includes Unit-Energy Reserved QPSK Control Slots)}",
         r"\label{tab:power_audit}",
         r"\footnotesize",
-        r"\setlength{\tabcolsep}{5.2pt}",
-        r"\renewcommand{\arraystretch}{1.10}",
+        r"\setlength{\tabcolsep}{5.0pt}",
+        r"\renewcommand{\arraystretch}{1.04}",
         r"\resizebox{\textwidth}{!}{%",
         r"\begin{tabular}{lccccccc}",
         r"\toprule",
-        r"Digital Transceiver / Mode & Params (M) & Audited Frames & Mean $\mathbb{E}[|s|^2]$ & P95 Power & P99 Power & Max Power & Max 3GPP Grid Dist. \\",
+        r"Digital Transceiver / Mode & Exact Params & Audited Frames & Mean $\mathbb{E}[|s|^2]$ & P95 Power & P99 Power & Max Power & Max QAM Grid Dist. \\",
         r"\midrule",
     ]
     for k, lbl, pcnt in rows:
         d = pa[k]
         out.append(
-            f"{lbl} & {pcnt/1e6:.3f} & {d['n_frames']} & {d['mean_pwr']:.4f} & "
+            f"{lbl} & {pcnt:,} & {d['n_frames']} & {d['mean_pwr']:.4f} & "
             f"{d['p95_pwr']:.4f} & {d['p99_pwr']:.4f} & {d['max_pwr']:.4f} & {d['max_3gpp_grid_dist']:.7f} \\\\"
         )
     out.extend([
@@ -70,25 +70,25 @@ def write_tab2_awgn_main(m: dict[str, Any]) -> None:
     co = m["exp1_awgn_main"]["coco256_val200"]
     rows = [
         ("BPG_5GNR_LDPC", "BPG 0.9.8 + 5G NR LDPC (AMC)"),
-        ("ADJSCC", "ADJSCC (Analog, 15.02M)~\\cite{xu2021adjscc}"),
+        ("ADJSCC", "ADJSCC (Analog Ref., 15.02M)~\\cite{xu2021adjscc}"),
         ("Official_SwinJSCC_Analog", "\\textit{Official SwinJSCC (Analog Ref., 33.07M)}~\\cite{yang2024swinjscc}"),
-        ("SwinJSCC_16QAM", "SwinJSCC-16QAM (4 b/s, MSE, 33.15M)"),
-        ("SwinJSCC_64QAM", "SwinJSCC-64QAM (6 b/s, MSE, 33.15M)"),
-        ("Swin_VQ_16QAM_Flow", "Swin-VQ-16QAM-Flow (4 b/s, VQ+Flow, 36.65M)"),
-        ("Ours_UCLR_Fixed_QPSK", "Ours: Swin-NQ+UCLR (Fixed QPSK, 2 b/s)"),
-        ("Ours_UCLR_Fixed_16QAM", "\\textbf{Ours: Swin-NQ+UCLR (Iso-Order 16-QAM, 4 b/s)}"),
-        ("Ours_UCLR_Fixed_64QAM", "\\textbf{Ours: Swin-NQ+UCLR (Iso-Order 64-QAM, 6 b/s)}"),
-        ("Ours_UCLR_PHY_OrderCapped", "\\textbf{Ours: Swin-NQ+UCLR (3GPP PHY/MAC Capped)}"),
-        ("Ours_UCLR_256QAM", "\\textbf{Ours: Swin-NQ+UCLR (256-QAM Mode, 8 b/s)}"),
+        ("SwinJSCC_16QAM", "SwinJSCC-16QAM (4 bit/sym, MSE, 33.15M)"),
+        ("SwinJSCC_64QAM", "SwinJSCC-64QAM (6 bit/sym, MSE, 33.15M)"),
+        ("Swin_VQ_16QAM_Flow", "Swin-VQ-16QAM-Flow (4 bit/sym, VQ+Flow, 36.65M)"),
+        ("Ours_UCLR_Fixed_QPSK", "Ours: Swin-NQ+UCLR (Fixed QPSK, 2 bit/sym)"),
+        ("Ours_UCLR_Fixed_16QAM", "\\textbf{Ours: Swin-NQ+UCLR (Iso-Order 16-QAM, 4 bit/sym)}"),
+        ("Ours_UCLR_Fixed_64QAM", "\\textbf{Ours: Swin-NQ+UCLR (Iso-Order 64-QAM, 6 bit/sym)}"),
+        ("Ours_UCLR_PHY_OrderCapped", "\\textbf{Ours: Swin-NQ+UCLR (SNR-Capped Ceiling)}"),
+        ("Ours_UCLR_256QAM", "\\textbf{Ours: Swin-NQ+UCLR (256-QAM Mode, 8 bit/sym)}"),
     ]
     out = [
         r"\begin{table*}[t]",
         r"\centering",
-        r"\caption{Unified Multi-Dataset AWGN Benchmark ($\mathrm{CBR}=1/48$, $k=32$, Symmetric Average Frame Power $\mathbb{E}[|s|^2]\le 1$). Each Cell Reports Full-Resolution \texttt{Kodak24} PSNR (dB$\uparrow$) / LPIPS ($\downarrow$) / DISTS ($\downarrow$) and Disjoint \texttt{ImageNet-Clean300} Top-1 Accuracy (\%$\uparrow$); Rightmost Columns Report \texttt{MS-COCO-200} Zero-Reference Image--Text Alignment CLIP-T ($\uparrow$)}",
+        r"\caption{Unified Multi-Dataset AWGN Benchmark ($\mathrm{CBR}=1/48$, $k=32$, Symmetric Average Frame-Power Target $P_{\mathrm{tgt}}=0.980$). Each Cell Reports Full-Resolution \texttt{Kodak24} PSNR (dB$\uparrow$) / LPIPS ($\downarrow$) / DISTS ($\downarrow$) and Disjoint \texttt{ImageNet-Clean300} Top-1 Accuracy (\%$\uparrow$); Rightmost Columns Report \texttt{MS-COCO-200} DISTS ($\downarrow$) and Image--Caption Cosine Similarity CLIP-T ($\uparrow$)}",
         r"\label{tab:awgn_main}",
         r"\scriptsize",
         r"\setlength{\tabcolsep}{3.4pt}",
-        r"\renewcommand{\arraystretch}{1.12}",
+        r"\renewcommand{\arraystretch}{1.05}",
         r"\resizebox{\textwidth}{!}{%",
         r"\begin{tabular}{lcccccc}",
         r"\toprule",
@@ -122,6 +122,10 @@ def write_tab3_iso_ci_and_bpg(m: dict[str, Any]) -> None:
     im_b = m["exp1_awgn_main"]["imagenet_clean300"]["BPG_5GNR_LDPC"]
     co_b = m["exp1_awgn_main"]["coco256_val200"]["BPG_5GNR_LDPC"]
 
+    for ds_b, snrs_zero in [(kd_b, ("10", "18")), (im_b, ("10", "18")), (co_b, ("10", "18"))]:
+        for s0 in snrs_zero:
+            assert ds_b[s0]["outage_pct"] == 0.0 and ds_b[s0]["ldpc_crc_fail_pct"] == 0.0
+
     pairs = [
         ("UCLR_16QAM_minus_VQ_16QAM_Flow", "4", "Iso-4b: Ours-16Q $-$ VQ-16Q-Flow"),
         ("UCLR_16QAM_minus_VQ_16QAM_Flow", "10", "Iso-4b: Ours-16Q $-$ VQ-16Q-Flow"),
@@ -134,15 +138,15 @@ def write_tab3_iso_ci_and_bpg(m: dict[str, Any]) -> None:
     out = [
         r"\begin{table*}[t]",
         r"\centering",
-        r"\caption{(a) Strict Iso-Order and Cross-Order Paired Bootstrap 95\% Confidence Intervals (5,000 Resamples, Exact Matched Channel Seeds) on \texttt{Kodak24} ($N=24$) and \texttt{ImageNet-Clean300} ($N=300$); and (b) Transparent Outage Decomposition of Separated \texttt{BPG 0.9.8 + 5G NR LDPC} ($\mathrm{CBR}=1/48$, MIESM Margin $=0.65$~dB)}",
+        r"\caption{(a) Matched-Order and Cross-Order Paired Bootstrap 95\% Confidence Intervals (5,000 Image-Level Resamples on Matched Channel Seeds) on \texttt{Kodak24} ($N=24$) and \texttt{ImageNet-Clean300} ($N=300$); and (b) Outage Decomposition of Separated \texttt{BPG 0.9.8 + 5G NR LDPC} ($\mathrm{CBR}=1/48$, Effective-SINR Link Margin $=0.65$~dB)}",
         r"\label{tab:iso_ci_and_bpg}",
         r"\scriptsize",
         r"\setlength{\tabcolsep}{4.0pt}",
-        r"\renewcommand{\arraystretch}{1.11}",
+        r"\renewcommand{\arraystretch}{1.05}",
         r"\resizebox{\textwidth}{!}{%",
         r"\begin{tabular}{lccccc}",
         r"\toprule",
-        r"Paired Comparison (Exact Same SNR \& Noise Realization) & SNR & \texttt{Kodak24} $\Delta$PSNR (dB) & \texttt{Kodak24} $\Delta$LPIPS & \texttt{Clean300} $\Delta$PSNR (dB) & \texttt{Clean300} $\Delta$Top-1 (\% pt) \\",
+        r"Paired Comparison (Matched Channel Realizations) & SNR & \texttt{Kodak24} $\Delta$PSNR (dB) & \texttt{Kodak24} $\Delta$LPIPS & \texttt{Clean300} $\Delta$PSNR (dB) & \texttt{Clean300} $\Delta$Top-1 (pp) \\",
         r"\midrule",
     ]
     for ctag, sk, clbl in pairs:
@@ -153,19 +157,19 @@ def write_tab3_iso_ci_and_bpg(m: dict[str, Any]) -> None:
         )
     out.extend([
         r"\midrule",
-        r"\multicolumn{6}{l}{\textbf{(b) Separated BPG 0.9.8 + 5G NR LDPC Outage Decomposition:} Total Outage \% = Source Header/QP=51 Over-Budget \% + Channel LDPC CRC Fail \%} \\",
+        r"\multicolumn{6}{l}{\textbf{(b) Separated BPG 0.9.8 + 5G NR LDPC Outage Decomposition:} Total Outage \% = Source \texttt{QP=51} Over-Budget \% + Channel LDPC CRC Fail \%} \\",
         r"\midrule",
         f"\\texttt{{Kodak24}} (24 TBs; $-2$~dB cap = 9,216~b = 0.0234~bpp) & $-2 / 1 / 4$~dB & "
         f"$-2$~dB: {kd_b['-2']['outage_pct']:.2f}\\% ({kd_b['-2']['src_over_budget_pct']:.2f}\\% + {kd_b['-2']['ldpc_crc_fail_pct']:.2f}\\%) & "
         f"$1$~dB: {kd_b['1']['outage_pct']:.2f}\\% ({kd_b['1']['src_over_budget_pct']:.2f}\\% + {kd_b['1']['ldpc_crc_fail_pct']:.2f}\\%) & "
-        f"$4$~dB: {kd_b['4']['outage_pct']:.2f}\\% & $10,18$~dB: 0.00\\% \\\\",
+        f"$4$~dB: {kd_b['4']['outage_pct']:.2f}\\% ({kd_b['4']['src_over_budget_pct']:.2f}\\% + {kd_b['4']['ldpc_crc_fail_pct']:.2f}\\%) & $10,18$~dB: {kd_b['10']['outage_pct']:.2f}\\% \\\\",
         f"\\texttt{{ImageNet-Clean300}} (4 TBs; $-2$~dB cap = 1,536~b = 0.0234~bpp) & $-2 / 1 / 4$~dB & "
         f"$-2$~dB: {im_b['-2']['outage_pct']:.2f}\\% ({im_b['-2']['src_over_budget_pct']:.2f}\\% + {im_b['-2']['ldpc_crc_fail_pct']:.2f}\\%) & "
         f"$1$~dB: {im_b['1']['outage_pct']:.2f}\\% ({im_b['1']['src_over_budget_pct']:.2f}\\% + {im_b['1']['ldpc_crc_fail_pct']:.2f}\\%) & "
-        f"$4$~dB: {im_b['4']['outage_pct']:.2f}\\% ({im_b['4']['src_over_budget_pct']:.2f}\\% + 0\\%) & $10,18$~dB: 0.00\\% \\\\",
+        f"$4$~dB: {im_b['4']['outage_pct']:.2f}\\% ({im_b['4']['src_over_budget_pct']:.2f}\\% + {im_b['4']['ldpc_crc_fail_pct']:.2f}\\%) & $10,18$~dB: {im_b['10']['outage_pct']:.2f}\\% \\\\",
         f"\\texttt{{MS-COCO-200}} (4 TBs; $-2$~dB MCS-2 QPSK $R=193/1024$) & $-2 / 4$~dB & "
         f"$-2$~dB: {co_b['-2']['outage_pct']:.2f}\\% ({co_b['-2']['src_over_budget_pct']:.2f}\\% + {co_b['-2']['ldpc_crc_fail_pct']:.2f}\\%) & "
-        f"-- & $4$~dB: {co_b['4']['outage_pct']:.2f}\\% ({co_b['4']['src_over_budget_pct']:.2f}\\% + 0\\%) & $10,18$~dB: 0.00\\% \\\\",
+        f"-- & $4$~dB: {co_b['4']['outage_pct']:.2f}\\% ({co_b['4']['src_over_budget_pct']:.2f}\\% + {co_b['4']['ldpc_crc_fail_pct']:.2f}\\%) & $10,18$~dB: {co_b['10']['outage_pct']:.2f}\\% \\\\",
         r"\bottomrule",
         r"\end{tabular}}",
         r"\end{table*}",
@@ -182,11 +186,11 @@ def write_tab4_multicbr_and_uclr(m: dict[str, Any]) -> None:
     out = [
         r"\begin{table*}[t]",
         r"\centering",
-        r"\caption{(a) Four-Rate Multi-CBR Evaluation ($\mathrm{CBR}\in\{1/96,1/48,1/24,1/16\}$ at $10$~dB AWGN on \texttt{Kodak24}: PSNR / LPIPS / DISTS); and (b) Strictly Iso-Parameter ($36{,}654{,}015$-Param) Decoder-Coupled \texttt{UCLR} (w/o FM, Default) vs. \texttt{UCLR-FM} (w/ Velocity Loss) vs. No-Refiner ($33.150$M)}",
+        r"\caption{(a) Four-Rate Multi-CBR Evaluation ($\mathrm{CBR}\in\{1/96,1/48,1/24,1/16\}$ at $10$~dB AWGN on \texttt{Kodak24}: PSNR / LPIPS / DISTS; \texttt{Swin-NQ} Models Operate in 256-QAM Mode); and (b) Parameter-Identical ($36{,}654{,}015$-Param) Decoder-Coupled \texttt{UCLR} (w/o FM, Default) vs. \texttt{UCLR-FM} (w/ Velocity Loss) vs. No-Refiner ($33.150$M), Reporting \texttt{Kodak24} PSNR/LPIPS/DISTS and (\texttt{Clean300} Top-1 \%)}",
         r"\label{tab:multicbr_and_uclr}",
         r"\scriptsize",
         r"\setlength{\tabcolsep}{4.2pt}",
-        r"\renewcommand{\arraystretch}{1.11}",
+        r"\renewcommand{\arraystretch}{1.05}",
         r"\resizebox{\textwidth}{!}{%",
         r"\begin{tabular}{lcccc}",
         r"\toprule",
@@ -199,8 +203,8 @@ def write_tab4_multicbr_and_uclr(m: dict[str, Any]) -> None:
         ("SwinJSCC_64QAM", "SwinJSCC-64QAM (MSE, 33.15M)"),
         ("Swin_VQ_16QAM_Flow", "Swin-VQ-16QAM-Flow (36.65M)"),
         ("Ours_NoFlow_Perc_33M", "Ours w/o UCLR Refiner (33.15M, MSE+LPIPS)"),
-        ("Ours_Swin_NQ_Flow", "Ours Ablation: Swin-NQ + UCLR-FM (36.65M)"),
-        ("Ours_ResRefiner_NoFM_36M", "\\textbf{Ours: Swin-NQ + UCLR (Default, 36.65M)}"),
+        ("Ours_Swin_NQ_Flow", "Ours Ablation: Swin-NQ + UCLR-FM (36.65M, 256Q)"),
+        ("Ours_ResRefiner_NoFM_36M", "\\textbf{Ours: Swin-NQ + UCLR (Default, 36.65M, 256Q)}"),
     ]:
         cs = [
             f"{cbr[ck][mk]['psnr']:.2f} / {cbr[ck][mk]['lpips']:.4f} / {cbr[ck][mk]['dists']:.4f}"
@@ -210,17 +214,18 @@ def write_tab4_multicbr_and_uclr(m: dict[str, Any]) -> None:
 
     out.extend([
         r"\midrule",
-        r"\textbf{(b) Iso-Param Refiner Ablation} & w/o UCLR ($33.150$M) & \textbf{Ours: UCLR Default ($36.654$M)} & UCLR-FM Ablation ($36.654$M) & Paired UCLR-FM $-$ UCLR $\Delta$LPIPS \\",
+        r"\textbf{(b) Iso-Param Refiner (256Q; Clean300 Top-1)} & w/o UCLR ($33.150$M) & \textbf{Ours: UCLR Default ($36.654$M)} & UCLR-FM Ablation ($36.654$M) & Paired UCLR-FM $-$ UCLR $\Delta$LPIPS \\",
         r"\midrule",
     ])
     for rtag, rlbl in [("cbr1_96_k16", "CBR 1/96"), ("cbr1_48_k32", "CBR 1/48")]:
         for sk in ("-2", "4", "10", "18"):
             dnk, drk, dfk = fvk[rtag]["Ours_NoFlow_Perc_33M"][sk], fvk[rtag]["Ours_ResRefiner_NoFM_36M"][sk], fvk[rtag]["Ours_Flow_FM_36M"][sk]
             dni, dri, dfi = fvi[rtag]["Ours_NoFlow_Perc_33M"][sk], fvi[rtag]["Ours_ResRefiner_NoFM_36M"][sk], fvi[rtag]["Ours_Flow_FM_36M"][sk]
+            ps_bold = f"\\textbf{{{drk['psnr']:.2f}}}" if drk["psnr"] >= dfk["psnr"] else f"{drk['psnr']:.2f}"
             out.append(
                 f"{rlbl}, {sk}~dB & "
                 f"{dnk['psnr']:.2f}/{dnk['lpips']:.4f}/{dnk['dists']:.4f} ({dni['top1']:.1f}\\%) & "
-                f"\\textbf{{{drk['psnr']:.2f}}}/\\textbf{{{drk['lpips']:.4f}}}/{drk['dists']:.4f} ({dri['top1']:.1f}\\%) & "
+                f"{ps_bold}/\\textbf{{{drk['lpips']:.4f}}}/{drk['dists']:.4f} ({dri['top1']:.1f}\\%) & "
                 f"{dfk['psnr']:.2f}/{dfk['lpips']:.4f}/{dfk['dists']:.4f} ({dfi['top1']:.1f}\\%) & "
                 f"{_ci(fvc[rtag][sk]['lpips'], 4)} \\\\"
             )
@@ -237,19 +242,20 @@ def write_tab5_soft_and_calib(m: dict[str, Any]) -> None:
     diag = m["exp3_uclr_diagnostics_clean_v3"]
     cal = diag["uncertainty_calibration_clean300"]
     nfe = diag["uclr_vs_fm_steps_10dB_kodak24"]
+    dep = m["exp5_scpba_latency_ms"]
 
     out = [
         r"\begin{table}[t]",
         r"\centering",
-        r"\caption{Factorized Soft Posterior vs. Retrained Hard-ML Demapper and Step/Latency Tradeoff ($\mathrm{CBR}=1/48$, \texttt{Kodak24})}",
+        r"\caption{(a) 2,200-Step \texttt{Swin-NQ} (\texttt{UCLR-FM}) Soft Posterior vs. Retrained Hard-ML Demapper (\texttt{Kodak24} PSNR$\uparrow$ / LPIPS$\downarrow$, $\mathrm{CBR}=1/48$); and (b) $10$~dB 256-QAM Refiner Step-Count Sweep (Matched NFE Timing) With Separate \texttt{no\_grad} Deployment Runtime}",
         r"\label{tab:soft_and_calib}",
         r"\scriptsize",
-        r"\setlength{\tabcolsep}{3.5pt}",
-        r"\renewcommand{\arraystretch}{1.10}",
+        r"\setlength{\tabcolsep}{3.3pt}",
+        r"\renewcommand{\arraystretch}{1.04}",
         r"\resizebox{\columnwidth}{!}{%",
         r"\begin{tabular}{lcccc}",
         r"\toprule",
-        r"Order \& SNR & Soft Posterior & Hard-ML (Retr.) & Hard-ML (0-Retr.) & Soft$-$Retr. \\",
+        r"(a) Order \& SNR & Soft (PSNR/LP) & Hard Retr. & Hard 0-Retr. & Soft$-$Retr. \\",
         r"\midrule",
     ]
     for ol, olbl in [("QPSK", "QPSK"), ("16QAM", "16-QAM"), ("64QAM", "64-QAM"), ("256QAM", "256-QAM")]:
@@ -262,15 +268,16 @@ def write_tab5_soft_and_calib(m: dict[str, Any]) -> None:
             )
     out.extend([
         r"\midrule",
-        r"\textbf{Refiner Step / Latency} & PSNR (dB) & LPIPS & DISTS & $256^2$ Latency \\",
+        r"\textbf{(b) Step Sweep ($10$~dB)} & PSNR (dB) & LPIPS & DISTS & Sweep Time \\",
         r"\midrule",
         f"UCLR ($N=0$, Bypassed) & {nfe['UCLR_NFE0']['psnr']:.2f} & {nfe['UCLR_NFE0']['lpips']:.4f} & {nfe['UCLR_NFE0']['dists']:.4f} & {nfe['UCLR_NFE0']['latency_256_ms']:.1f}~ms \\\\",
         f"UCLR ($N=1$ Step) & {nfe['UCLR_NFE1']['psnr']:.2f} & {nfe['UCLR_NFE1']['lpips']:.4f} & {nfe['UCLR_NFE1']['dists']:.4f} & {nfe['UCLR_NFE1']['latency_256_ms']:.1f}~ms \\\\",
-        f"\\textbf{{UCLR ($N=2$, Default)}} & \\textbf{{{nfe['UCLR_NFE2']['psnr']:.2f}}} & \\textbf{{{nfe['UCLR_NFE2']['lpips']:.4f}}} & \\textbf{{{nfe['UCLR_NFE2']['dists']:.4f}}} & \\textbf{{{m['exp5_scpba_latency_ms']['Ours_UCLR_Base_NFE2']:.1f}~ms}} \\\\",
+        f"\\textbf{{UCLR ($N=2$, Default)}} & \\textbf{{{nfe['UCLR_NFE2']['psnr']:.2f}}} & \\textbf{{{nfe['UCLR_NFE2']['lpips']:.4f}}} & \\textbf{{{nfe['UCLR_NFE2']['dists']:.4f}}} & \\textbf{{{nfe['UCLR_NFE2']['latency_256_ms']:.1f}~ms}} \\\\",
         f"UCLR-FM ($N=2$ Steps) & {nfe['FM_NFE2']['psnr']:.2f} & {nfe['FM_NFE2']['lpips']:.4f} & {nfe['FM_NFE2']['dists']:.4f} & {nfe['FM_NFE2']['latency_256_ms']:.1f}~ms \\\\",
         f"50-Step Unrolled Ref. & {nfe['FM_NFE50_UnrolledRef']['psnr']:.2f} & {nfe['FM_NFE50_UnrolledRef']['lpips']:.4f} & {nfe['FM_NFE50_UnrolledRef']['dists']:.4f} & {nfe['FM_NFE50_UnrolledRef']['latency_256_ms']:.1f}~ms \\\\",
         r"\midrule",
-        f"\\multicolumn{{5}}{{l}}{{Clean-V3 Calibration ($8$~dB 16-SB Fading): $r_{{\\mathrm{{cube}}}}={cal['pearson_r_subband_rmse_cube']:.4f}$, $r_{{\\mathrm{{swin}}}}={cal['pearson_r_subband_rmse_swin']:.4f}$}} \\\\",
+        f"\\multicolumn{{5}}{{l}}{{Deploy (\\texttt{{no\\_grad}}, $256^2$): UCLR {dep['Ours_UCLR_Base_NFE2']:.2f}~ms, VQ-Flow {dep['Swin_VQ_16QAM_Flow']:.2f}~ms, $E'$ {dep['Ours_UCLR_PermOnly_Ep_NoisyRM14']:.2f}~ms, $G$ {dep['Ours_UCLR_Full_SCPBA_NoisyRM14']:.2f}~ms}} \\\\",
+        f"\\multicolumn{{5}}{{l}}{{Clean300[:64] $8$~dB Fading RMSE Corr.: $r_{{\\mathrm{{cube}}}}={cal['pearson_r_subband_rmse_cube']:.4f}$, $r_{{\\mathrm{{swin,32}}}}={cal['pearson_r_subband_rmse_swin']:.4f}$}} \\\\",
         r"\bottomrule",
         r"\end{tabular}}",
         r"\end{table}",
@@ -285,18 +292,35 @@ def write_tab6_scpba_causal_and_csi(m: dict[str, Any]) -> None:
     csi = u4["imperfect_csi_8dB_kodak24"]
     aw = u4["awgn_checkerboard_12dB_kodak24"]
 
+    dp_gaps = [
+        fk[p]["8"]["max_dp_gap"]
+        for p in (
+            "B_ChannelOnly_NoisyCtrl",
+            "C_SemanticOnly_NoisyCtrl",
+            "E_HFVar_Heuristic_NoisyCtrl",
+            "F_Joint_SCPBA_NoRoute_NoisyCtrl",
+            "G_Joint_SCPBA_Full_NoisyCtrl",
+            "H_Joint_SCPBA_Full_IdealCtrl",
+        )
+    ]
+    max_dp_all = max(dp_gaps)
+    max_dp_g = fk["G_Joint_SCPBA_Full_NoisyCtrl"]["8"]["max_dp_gap"]
+    assert max_dp_all < 3.0e-7 and max_dp_g < 2.5e-7
+    dp_all_tex = f"{max_dp_all * 1e7:.1f}\\times 10^{{-7}}"
+    dp_g_tex = f"{max_dp_g * 1e7:.1f}\\times 10^{{-7}}"
+
     policy_rows = [
         ("SwinJSCC_16QAM", "SwinJSCC-16QAM (Fixed 16Q, MSE)"),
         ("Swin_VQ_16QAM_Flow", "Swin-VQ-16QAM-Flow (2D VQ + Flow)"),
-        ("A0_UCLR2200_Fixed_16QAM", "$A_0$: Ours UCLR (2.2k-Step Ckpt) Fixed 16Q"),
+        ("A0_UCLR2200_Fixed_16QAM", "$A_0$: Base 2.2k-Step UCLR Fixed 16Q"),
         ("A_Uniform_Fixed_16QAM", "$A$: Uniform Fixed 16-QAM (Zero Ctrl)"),
         ("B_ChannelOnly_NoisyCtrl", "$B$: Channel-Only AMC ($8\\times$RM(1,4) Noisy)"),
         ("C_SemanticOnly_NoisyCtrl", "$C$: Semantic-Only Alloc. ($8\\times$RM(1,4) Noisy)"),
-        ("F_Joint_SCPBA_NoRoute_NoisyCtrl", "$F$: Joint SC-PBA w/o Routing ($8\\times$RM(1,4))"),
-        ("Dp_Fixed16_LearnedPermOnly_NoisyCtrl", "\\textbf{$D'$: Fix16 + Learned 45b PermRoute ($9\\times$RM)}"),
-        ("Ep_Fixed16_HFVarPermOnly_NoisyCtrl", "\\textbf{$E'$: Fix16 + 0-Param 45b PermRoute ($9\\times$RM)}"),
+        ("F_Joint_SCPBA_NoRoute_NoisyCtrl", "$F$: Prefix Alloc. w/o Routing ($8\\times$RM(1,4))"),
+        ("Dp_Fixed16_LearnedPermOnly_NoisyCtrl", "\\textbf{$D'$: Fix16 + Learned 45b Route ($9\\times$RM, 80 slots)}"),
+        ("Ep_Fixed16_HFVarPermOnly_NoisyCtrl", "\\textbf{$E'$: Fix16 + 0-Param 45b Route ($9\\times$RM, 80 slots)}"),
         ("D_Fixed16_SemRoute_NoisyCtrl", "$D$: Fix16 + Learned Route ($16\\times$RM Full Hdr)"),
-        ("E_HFVar_Heuristic_NoisyCtrl", "\\textbf{$E$: 0-Param Latent Var. + Mixed+Route ($16\\times$RM)}"),
+        ("E_HFVar_Heuristic_NoisyCtrl", "\\textbf{$E$: 0-Param Var. + Mixed+Route ($16\\times$RM)}"),
         ("G_Joint_SCPBA_Full_NoisyCtrl", "\\textbf{$G$: Learned Full SC-PBA ($16\\times$RM Noisy Ctrl)}"),
         ("H_Joint_SCPBA_Full_IdealCtrl", "\\textit{$H$: Learned Full SC-PBA (Ideal Error-Free Ctrl)}"),
     ]
@@ -304,15 +328,15 @@ def write_tab6_scpba_causal_and_csi(m: dict[str, Any]) -> None:
     out = [
         r"\begin{table*}[t]",
         r"\centering",
-        r"\caption{Unified 13-Row \texttt{Swin-NQ + UCLR + SC-PBA} Causal Matrix Under 16-Subband Frequency-Selective Multipath Fading ($\mathrm{CBR}=1/48$, Total Billed Physical Rate $\le 4.0000$~bits/sym Including Noisy Short-Block $\mathrm{RM}(1,4)$ $[16,5,d_{\min}=8]$ QPSK Control Symbols; Verified Single-Pass Top-$K$ vs. Exact $O(4GK)$ DP Gap $=2.2\times 10^{-7}$), Plus $8$~dB Imperfect-CSI and $12$~dB Fair 2D-Checkerboard AWGN Sweeps}",
+        f"\\caption{{Unified 13-Row \\texttt{{Swin-NQ + UCLR + SC-PBA}} Causal Matrix Under 16-Subband Multipath Fading ($\\mathrm{{CBR}}=1/48$, Billed Physical Rate $\\le 4.0000$~bit/sym Including Reserved $\\mathrm{{RM}}(1,4)$ $[16,5,d_{{\\min}}=8]$ QPSK Slots; $A_0$ Uses Base 2.2k-Step Checkpoint, $A$--$H$ Share the 2.2k+1.2k Jointly Fine-Tuned Checkpoint; $8$~dB \\texttt{{Kodak24}} Top-$K$ vs. DP Max Gap $={dp_all_tex}$, $G={dp_g_tex}$). Cells Report \\texttt{{Kodak24}} PSNR/LPIPS (\\texttt{{Kodak24}} Ctrl FER / \\texttt{{Clean300}} Top-1)}}",
         r"\label{tab:scpba_causal_and_csi}",
         r"\scriptsize",
-        r"\setlength{\tabcolsep}{3.8pt}",
-        r"\renewcommand{\arraystretch}{1.11}",
+        r"\setlength{\tabcolsep}{3.6pt}",
+        r"\renewcommand{\arraystretch}{1.04}",
         r"\resizebox{\textwidth}{!}{%",
         r"\begin{tabular}{lccccc}",
         r"\toprule",
-        r"Policy / Short-Block $\mathrm{RM}(1,4)$ Control Variant & Billed b/sym & $4$~dB PSNR/LP (FER / Top-1) & $8$~dB PSNR/LP (FER / Top-1) & $12$~dB PSNR/LP (FER / Top-1) & $16$~dB PSNR/LP (FER / Top-1) \\",
+        r"Policy / Short-Block $\mathrm{RM}(1,4)$ Control Variant & Billed bit/sym & $4$~dB PSNR/LP (FER / Top-1) & $8$~dB PSNR/LP (FER / Top-1) & $12$~dB PSNR/LP (FER / Top-1) & $16$~dB PSNR/LP (FER / Top-1) \\",
         r"\midrule",
     ]
     for pk, plbl in policy_rows:
@@ -327,10 +351,10 @@ def write_tab6_scpba_causal_and_csi(m: dict[str, Any]) -> None:
 
     out.extend([
         r"\midrule",
-        r"\textbf{(b) Imperfect CSI @ 8 dB Fading} & $A$: Uniform 16Q & $B$: Channel-Only AMC & \textbf{$E'$: 0-Param 45b Route} & \textbf{$D'$: Learned 45b Route} & \textbf{$G$: Full SC-PBA} \\",
+        r"\textbf{(b) Imperfect CSI @ 8 dB (\texttt{Kodak24})} & $A$: Uniform 16Q & $B$: Channel-Only AMC & \textbf{$E'$: 0-Param 45b Route} & \textbf{$D'$: Learned 45b Route} & \textbf{$G$: Full SC-PBA} \\",
         r"\midrule",
     ])
-    for clbl, cdisp in [("Perfect", "Perfect CSI"), ("NMSE_-20dB", "CSI NMSE $=-20$~dB"), ("NMSE_-15dB", "CSI NMSE $=-15$~dB"), ("NMSE_-10dB", "CSI NMSE $=-10$~dB")]:
+    for clbl, cdisp in [("Perfect", "Perfect CSI ($\\eta=0$)"), ("NMSE_-20dB", "Nominal CSI Err. $-20$~dB"), ("NMSE_-15dB", "Nominal CSI Err. $-15$~dB"), ("NMSE_-10dB", "Nominal CSI Err. $-10$~dB")]:
         cd = csi[clbl]
         out.append(
             f"{cdisp} & {cd['A_Uniform_Fixed_16QAM']['psnr']:.2f}/{cd['A_Uniform_Fixed_16QAM']['lpips']:.3f} & "
@@ -340,13 +364,14 @@ def write_tab6_scpba_causal_and_csi(m: dict[str, Any]) -> None:
             f"{cd['G_Joint_SCPBA_Full_NoisyCtrl']['psnr']:.2f}/{cd['G_Joint_SCPBA_Full_NoisyCtrl']['lpips']:.3f} ({cd['G_Joint_SCPBA_Full_NoisyCtrl']['ctrl_fer_pct']:.2f}\\%) \\\\"
         )
 
-    b3 = aw["3.0b"]
-    b5 = aw["5.0b"]
+    b3, b4, b5, b6 = aw["3.0b"], aw["4.0b"], aw["5.0b"], aw["6.0b"]
     out.extend([
         r"\midrule",
-        f"\\multicolumn{{6}}{{l}}{{\\textbf{{(c) 12 dB Flat AWGN vs. Zero-Overhead 2D Checkerboard:}} "
-        f"$3.0$~b/sym: Ours \\textbf{{{b3['Ours_UCLR_SCPBA_NoisyCtrl']['psnr']:.2f}}} vs. {b3['Checkerboard_Uniform']['psnr']:.2f}~dB ({_ci(b3['paired_ci95_psnr'], 3)}, $\\Delta$DISTS {_ci(b3['paired_ci95_dists'], 4)}); "
-        f"$5.0$~b/sym: {b5['Ours_UCLR_SCPBA_NoisyCtrl']['psnr']:.2f} vs. {b5['Checkerboard_Uniform']['psnr']:.2f}~dB.}} \\\\",
+        f"\\multicolumn{{6}}{{l}}{{\\textbf{{(c) 12 dB Flat AWGN Non-Routed Prefix Alloc. ($F$) vs. 2D Checkerboard:}} "
+        f"$3.0$~bit/sym: \\textbf{{{b3['Ours_UCLR_SCPBA_NoisyCtrl']['psnr']:.2f}}} vs. {b3['Checkerboard_Uniform']['psnr']:.2f}~dB ({_ci(b3['paired_ci95_psnr'], 3)}, $\\Delta$DISTS {_ci(b3['paired_ci95_dists'], 4)}); "
+        f"$4.0$~bit/sym: {b4['Ours_UCLR_SCPBA_NoisyCtrl']['psnr']:.2f} vs. {b4['Checkerboard_Uniform']['psnr']:.2f}~dB; "
+        f"$5.0$~bit/sym: {b5['Ours_UCLR_SCPBA_NoisyCtrl']['psnr']:.2f} vs. {b5['Checkerboard_Uniform']['psnr']:.2f}~dB; "
+        f"$6.0$~bit/sym: {b6['Ours_UCLR_SCPBA_NoisyCtrl']['psnr']:.2f} vs. {b6['Checkerboard_Uniform']['psnr']:.2f}~dB.}} \\\\",
         r"\bottomrule",
         r"\end{tabular}}",
         r"\end{table*}",
@@ -364,7 +389,7 @@ def main() -> None:
     write_tab4_multicbr_and_uclr(m)
     write_tab5_soft_and_calib(m)
     write_tab6_scpba_causal_and_csi(m)
-    print(f"[derive_latex_tables] Generated 6 zero-error LaTeX tables in {TAB_DIR}", flush=True)
+    print(f"[derive_latex_tables] Generated 6 verified LaTeX tables in {TAB_DIR}", flush=True)
 
 
 if __name__ == "__main__":

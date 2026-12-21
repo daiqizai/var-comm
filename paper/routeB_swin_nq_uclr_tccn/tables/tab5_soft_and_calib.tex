@@ -1,14 +1,14 @@
 \begin{table}[t]
 \centering
-\caption{Factorized Soft Posterior vs. Retrained Hard-ML Demapper and Step/Latency Tradeoff ($\mathrm{CBR}=1/48$, \texttt{Kodak24})}
+\caption{(a) 2,200-Step \texttt{Swin-NQ} (\texttt{UCLR-FM}) Soft Posterior vs. Retrained Hard-ML Demapper (\texttt{Kodak24} PSNR$\uparrow$ / LPIPS$\downarrow$, $\mathrm{CBR}=1/48$); and (b) $10$~dB 256-QAM Refiner Step-Count Sweep (Matched NFE Timing) With Separate \texttt{no\_grad} Deployment Runtime}
 \label{tab:soft_and_calib}
 \scriptsize
-\setlength{\tabcolsep}{3.5pt}
-\renewcommand{\arraystretch}{1.10}
+\setlength{\tabcolsep}{3.3pt}
+\renewcommand{\arraystretch}{1.04}
 \resizebox{\columnwidth}{!}{%
 \begin{tabular}{lcccc}
 \toprule
-Order \& SNR & Soft Posterior & Hard-ML (Retr.) & Hard-ML (0-Retr.) & Soft$-$Retr. \\
+(a) Order \& SNR & Soft (PSNR/LP) & Hard Retr. & Hard 0-Retr. & Soft$-$Retr. \\
 \midrule
 QPSK, -2~dB & 21.20/0.336 & 20.40/0.372 & 19.32/0.433 & $+0.80$~dB \\
 QPSK, 4~dB & 23.69/0.220 & 23.44/0.229 & 23.26/0.234 & $+0.25$~dB \\
@@ -23,15 +23,16 @@ QPSK, 10~dB & 24.35/0.197 & 24.25/0.196 & 24.34/0.197 & $+0.10$~dB \\
 256-QAM, 4~dB & 25.35/0.166 & 25.03/0.172 & 22.40/0.270 & $+0.32$~dB \\
 256-QAM, 10~dB & 26.42/0.128 & 26.37/0.130 & 25.31/0.143 & $+0.04$~dB \\
 \midrule
-\textbf{Refiner Step / Latency} & PSNR (dB) & LPIPS & DISTS & $256^2$ Latency \\
+\textbf{(b) Step Sweep ($10$~dB)} & PSNR (dB) & LPIPS & DISTS & Sweep Time \\
 \midrule
 UCLR ($N=0$, Bypassed) & 26.31 & 0.1493 & 0.1380 & 32.9~ms \\
 UCLR ($N=1$ Step) & 26.60 & 0.1241 & 0.1319 & 36.7~ms \\
-\textbf{UCLR ($N=2$, Default)} & \textbf{26.59} & \textbf{0.1241} & \textbf{0.1316} & \textbf{34.7~ms} \\
+\textbf{UCLR ($N=2$, Default)} & \textbf{26.59} & \textbf{0.1241} & \textbf{0.1316} & \textbf{43.2~ms} \\
 UCLR-FM ($N=2$ Steps) & 26.42 & 0.1277 & 0.1347 & 39.2~ms \\
 50-Step Unrolled Ref. & 24.83 & 0.1661 & 0.1423 & 244.7~ms \\
 \midrule
-\multicolumn{5}{l}{Clean-V3 Calibration ($8$~dB 16-SB Fading): $r_{\mathrm{cube}}=0.9835$, $r_{\mathrm{swin}}=0.7868$} \\
+\multicolumn{5}{l}{Deploy (\texttt{no\_grad}, $256^2$): UCLR 34.68~ms, VQ-Flow 34.75~ms, $E'$ 37.81~ms, $G$ 37.55~ms} \\
+\multicolumn{5}{l}{Clean300[:64] $8$~dB Fading RMSE Corr.: $r_{\mathrm{cube}}=0.9835$, $r_{\mathrm{swin,32}}=0.7868$} \\
 \bottomrule
 \end{tabular}}
 \end{table}

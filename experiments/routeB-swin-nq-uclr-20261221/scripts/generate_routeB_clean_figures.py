@@ -522,7 +522,7 @@ def render_clean_figB6(m: dict[str, Any], prev_ab: dict[str, Any]) -> None:
         ("UCLR + SC-PBA (G)", lat_clean["Ours_UCLR_Full_SCPBA_NoisyRM14"], PALETTE["blue_secondary"], "//"),
         ("VQ-16QAM-Flow", lat_clean["Swin_VQ_16QAM_Flow"], PALETTE["red_2"], "\\\\"),
         ("50-Step Unrolled Ref.", nfe_sw["FM_NFE50_UnrolledRef"]["latency_256_ms"], PALETTE["red_strong"], "xx"),
-        ("BPG + 5G LDPC", lat_prev["BPG_5GNR_LDPC"]["per_img_ms"], PALETTE["slate"], "//"),
+        ("BPG+LDPC (CPU E2E)", lat_prev["BPG_5GNR_LDPC"]["per_img_ms"], PALETTE["slate"], "//"),
     ]
     y_idx = np.arange(len(bars_cfg))
     vals = [v for _, v, _, _ in bars_cfg]
@@ -629,7 +629,7 @@ def render_clean_figB7(m: dict[str, Any]) -> None:
     ax3.plot(px_c, py_c, color=PALETTE["blue_main"], marker="o", linewidth=1.8, markersize=4.0, zorder=4,
              label=f"Cube RMSE (r={r_cb_disp:.3f})")
     ax3.plot(px_l, py_l, color=PALETTE["red_strong"], marker="s", linestyle="-.", linewidth=1.6, markersize=3.8, zorder=4,
-             label=f"320c Swin (r={r_lt_disp:.3f})")
+             label=f"32c Swin (r={r_lt_disp:.3f})")
     ax3.set_xlim(lo_v, hi_v)
     ax3.set_ylim(lo_v, hi_v)
     style_grid(ax3, "both")
@@ -698,11 +698,11 @@ def render_clean_figB8(m: dict[str, Any]) -> None:
     bkeys = [f"{b:.1f}b" for b in buds]
     ys_sc = [aw[bk]["Ours_UCLR_SCPBA_NoisyCtrl"]["psnr"] for bk in bkeys]
     ys_ch = [aw[bk]["Checkerboard_Uniform"]["psnr"] for bk in bkeys]
-    ax3.plot(buds, ys_sc, color=PALETTE["blue_main"], marker="o", linestyle="-", linewidth=1.85, markersize=4.1, label="Ours UCLR+SC-PBA")
+    ax3.plot(buds, ys_sc, color=PALETTE["blue_main"], marker="o", linestyle="-", linewidth=1.85, markersize=4.1, label="Ours Prefix Alloc. (F)")
     ax3.plot(buds, ys_ch, color=PALETTE["violet"], marker="s", linestyle="--", linewidth=1.50, markersize=3.9, label="2D Checkerboard Unif.")
     style_grid(ax3, "both")
     ax3.set_xticks(buds)
-    ax3.set_xlabel("Bit Budget (b/s, 12 dB AWGN)")
+    ax3.set_xlabel("Bit Budget (bit/sym, 12 dB AWGN)")
     ax3.set_ylabel("Kodak24 PSNR (dB ↑)")
     ax3.set_title("(c) Fair Checkerboard AWGN", fontsize=7.7)
     ax3.legend(loc="lower right", fontsize=5.65, handlelength=1.5)
