@@ -1,0 +1,234 @@
+{
+  "invariant": "Given collision-free tags and identical canonical transitions, every accepted child uses the intended parent. The two RX slots always differ in sequence when both populated.",
+  "proof": "Induct from empty rings. IDR removes previous RX and sets sequence zero. Accepted inter saves its matched parent and toggles its bit. Erasure and guard preserve RX. Feedback affects only TX. Enumerate all equality partitions reached after each four-Boolean event, preserving sequence and NACK count, using fresh distinct full/base tokens.",
+  "delay_key": "-1 means a clean inter succeeds without IDR. Otherwise count failed probes before IDR is scheduled, 0 if already due. Three consecutive observed NACKs force IDR on the next slot. Ongoing false ACKs or repeated IDR loss preclude a universal delivery bound.",
+  "exhaustive": {
+    "states": 78,
+    "transitions": 1248,
+    "recovery_counts": {
+      "0": 12,
+      "3": 12,
+      "-1": 25,
+      "2": 12,
+      "1": 17
+    }
+  },
+  "simulation": {
+    "seed": 38173,
+    "transitions": 100000,
+    "counts": {
+      "unsafe_accepts": 0,
+      "prev_selected": 11947,
+      "guard": 6470,
+      "erasures": 11968,
+      "accepts": 81562,
+      "idr_sent": 1445,
+      "feedback1_flip": 2320,
+      "feedback2_flip": 5578,
+      "wrong_same_sequence_probes": 6451
+    },
+    "inputs": "Independent first/detail loss .12/.32. Flip probabilities for positive vs negative delivery indications are .018/.061 and .032/.093, including unused indications.",
+    "clean_suffix_from_divergent_states": {
+      "-1": 19506,
+      "1": 980,
+      "3": 231,
+      "2": 227
+    },
+    "consecutive_nacks_at_forced_idr": {
+      "3": 1236
+    },
+    "residual_risk": {
+      "fps": 30,
+      "frames_per_hour": 108000,
+      "wrong_probes_per_frame": 0.06451,
+      "expected_per_hour": 0.1063092041015625,
+      "union_bound": 0.1063092041015625,
+      "iid_probability_at_least_one": 0.10085414400532708,
+      "worst_exposure_expected_per_hour": 1.64794921875,
+      "assumptions": "Uniform CRC syndrome for each wrong same-sequence hypothesis. At most one per inter packet by alternating RX sequence bits. Independence needed for iid probability. CRC is linear. Appending an identical salt cannot decorrelate retries or repair a collision. No adversarial bound."
+    }
+  },
+  "zero_bit": "Clean detail loss alone is safe with correct feedback. A false detail ACK picks the wrong same-sequence child. Rollback can leave the parent in the previous slot. The zero-bit R1 selector ignores even the sequence bit and always tries active. A wrong prior can terminate invalidly or silently drift.",
+  "real_rans": [
+    {
+      "clip": "bmx-bumps",
+      "bits": 0,
+      "case": "clean_drop",
+      "status": "exact"
+    },
+    {
+      "clip": "bmx-bumps",
+      "bits": 0,
+      "case": "detail_false_ack",
+      "status": "InvalidTermination"
+    },
+    {
+      "clip": "bmx-bumps",
+      "bits": 0,
+      "case": "rollback",
+      "status": "InvalidTermination"
+    },
+    {
+      "clip": "bmx-bumps",
+      "bits": 16,
+      "case": "clean_drop",
+      "status": "exact"
+    },
+    {
+      "clip": "bmx-bumps",
+      "bits": 16,
+      "case": "detail_false_ack",
+      "status": "guard"
+    },
+    {
+      "clip": "bmx-bumps",
+      "bits": 16,
+      "case": "rollback",
+      "status": "exact"
+    },
+    {
+      "clip": "classic-car",
+      "bits": 0,
+      "case": "clean_drop",
+      "status": "exact"
+    },
+    {
+      "clip": "classic-car",
+      "bits": 0,
+      "case": "detail_false_ack",
+      "status": "InvalidTermination"
+    },
+    {
+      "clip": "classic-car",
+      "bits": 0,
+      "case": "rollback",
+      "status": "InvalidTermination"
+    },
+    {
+      "clip": "classic-car",
+      "bits": 16,
+      "case": "clean_drop",
+      "status": "exact"
+    },
+    {
+      "clip": "classic-car",
+      "bits": 16,
+      "case": "detail_false_ack",
+      "status": "guard"
+    },
+    {
+      "clip": "classic-car",
+      "bits": 16,
+      "case": "rollback",
+      "status": "exact"
+    },
+    {
+      "clip": "drift-turn",
+      "bits": 0,
+      "case": "clean_drop",
+      "status": "exact"
+    },
+    {
+      "clip": "drift-turn",
+      "bits": 0,
+      "case": "detail_false_ack",
+      "status": "InvalidTermination"
+    },
+    {
+      "clip": "drift-turn",
+      "bits": 0,
+      "case": "rollback",
+      "status": "InvalidTermination"
+    },
+    {
+      "clip": "drift-turn",
+      "bits": 16,
+      "case": "clean_drop",
+      "status": "exact"
+    },
+    {
+      "clip": "drift-turn",
+      "bits": 16,
+      "case": "detail_false_ack",
+      "status": "guard"
+    },
+    {
+      "clip": "drift-turn",
+      "bits": 16,
+      "case": "rollback",
+      "status": "exact"
+    },
+    {
+      "clip": "flamingo",
+      "bits": 0,
+      "case": "clean_drop",
+      "status": "exact"
+    },
+    {
+      "clip": "flamingo",
+      "bits": 0,
+      "case": "detail_false_ack",
+      "status": "InvalidTermination"
+    },
+    {
+      "clip": "flamingo",
+      "bits": 0,
+      "case": "rollback",
+      "status": "InvalidTermination"
+    },
+    {
+      "clip": "flamingo",
+      "bits": 16,
+      "case": "clean_drop",
+      "status": "exact"
+    },
+    {
+      "clip": "flamingo",
+      "bits": 16,
+      "case": "detail_false_ack",
+      "status": "guard"
+    },
+    {
+      "clip": "flamingo",
+      "bits": 16,
+      "case": "rollback",
+      "status": "exact"
+    },
+    {
+      "clip": "hike",
+      "bits": 0,
+      "case": "clean_drop",
+      "status": "exact"
+    },
+    {
+      "clip": "hike",
+      "bits": 0,
+      "case": "detail_false_ack",
+      "status": "InvalidTermination"
+    },
+    {
+      "clip": "hike",
+      "bits": 0,
+      "case": "rollback",
+      "status": "InvalidTermination"
+    },
+    {
+      "clip": "hike",
+      "bits": 16,
+      "case": "clean_drop",
+      "status": "exact"
+    },
+    {
+      "clip": "hike",
+      "bits": 16,
+      "case": "detail_false_ack",
+      "status": "guard"
+    },
+    {
+      "clip": "hike",
+      "bits": 16,
+      "case": "rollback",
+      "status": "exact"
+    }
+  ]
+}

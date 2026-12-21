@@ -1,0 +1,462 @@
+\usepackage{amsmath,amssymb,graphicx,booktabs,cite,url}
+\usepackage[hidelinks]{hyperref}
+\urlstyle{same}
+\newtheorem{theorem}{Theorem}
+\newcommand{\sys}{S$^{2}$-PLH}
+\newcommand{\E}{\mathbb E}
+\newcommand{\Var}{\operatorname{Var}}
+\newcommand{\clip}{\operatorname{clip}}
+\newcommand{\RE}{\mathrm{RE}}
+\makeatletter\let\rawinput\@@input\makeatother
+\newcommand{\art}[1]{\includegraphics[width=\textwidth]{figures/#1.pdf}}
+\newcommand{\tabstart}{\def\baselinestretch{1}\centering\fontsize{8}{9}\selectfont\setlength{\tabcolsep}{1.8pt}\renewcommand{\arraystretch}{1.01}}
+\newcommand{\tnote}[1]{\par\smallskip\begin{minipage}{.98\textwidth}\fontsize{8}{9}\selectfont #1\end{minipage}}
+\setlength{\emergencystretch}{1.6em}
+\renewcommand{\dbltopfraction}{.94}
+\renewcommand{\textfraction}{.05}
+\renewcommand{\dblfloatpagefraction}{.96}
+\newtheorem{proposition}{Proposition}
+\newcommand{\prog}{\sys{}-Prog}
+\newcommand{\panelplot}[3]{\begin{figure*}[tp]\centering\art{#1}\caption{#2}\label{fig:#3}\end{figure*}}
+\begin{document}
+\setlength{\dbltextfloatsep}{10pt plus 2pt minus 2pt}
+\setlength{\dblfloatsep}{8pt plus 1pt minus 1pt}
+\setlength{\abovedisplayskip}{5pt plus 2pt minus 1pt}
+\setlength{\belowdisplayskip}{5pt plus 2pt minus 1pt}
+\title{When Is a Partial Video Frame Worth Sending?\\State-Synchronized Progressive Lattice HARQ}
+\author{Anonymous Authors}
+\maketitle
+\begin{abstract}
+Conditional neural video codecs predict symbol probabilities from recurrent features. An unreported erasure or a rounding difference across devices can make intact packets undecodable. Whole-frame retransmissions freeze playback when a deadline expires. We introduce state-synchronized progressive lattice hybrid automatic repeat request (\sys). Canonical entropy computation and a four-byte, two-slot reference guard protect a decodable checkerboard prefix. One feedback bit selects parity for that prefix or fresh detail. A leaky Kalman filter guides finite-blocklength scheduling. Our exact equal-charge law prices detail in units of avoided freezes. Native floating-point decoding diverged in every tested group of pictures. Canonical decoding had no entropy failures or silent drift in 20,240 checks involving NVIDIA A800 and Intel Xeon processors. In wideband cellular simulations over 72 sequences, \sys{} gained 1.9--3.0~dB over low-delay H.265 with reference selection on the main suite. Against neural incremental redundancy spending at least as much, it reduced stalls in all eleven fading and blockage regimes (Holm-adjusted $p<0.01$ throughout the main suite), with modest mean quality gains. Erasure-aware tuning (\prog) reduced the rate for a given prefix quality by 21.1\% and nearly doubled the main suite's average stall reduction at a cost in full-frame quality.
+\end{abstract}
+\begin{IEEEkeywords}
+Hybrid automatic repeat request, neural video compression, finite blocklength, successive refinement, multiple-input multiple-output systems.
+\end{IEEEkeywords}
+
+\section{Introduction}
+\IEEEPARstart{A}{s} a truck enters a camera's field of view, a radio fade interrupts the video stream. If the radio protects each picture as one block, the receiver keeps showing the empty road until an update succeeds. A coarse picture could at least place the truck in the scene. Yet if the sender believes that a lost refinement arrived, it will predict the next picture from a sharper truck than the receiver has ever seen. The next packet can pass a cyclic redundancy check (CRC) and still be impossible to decode.
+
+This dependence is particularly strong in conditional neural video compression~\cite{dcvc,dc,fm,rt}. The temporal feature used for prediction also selects the probability tables used to recover the compressed symbols. Even when the displayed pictures look identical, small numerical differences between two implementations can move a predicted scale across a table boundary. The CRC checks received bits. It cannot verify the state that determines their meaning.
+
+Once both ends agree on state, a second question comes into focus. How much detail should the radio sacrifice to avoid repeating the last picture? Conventional incremental redundancy (IR) sends parity after a failed decoding attempt and releases the remaining allocation after success. A progressive scheme can spend that allocation on detail. At the same peak grant it therefore has a resource advantage. A fair test gives the IR system credit for every released resource element (RE) and asks how many freezes the progressive scheme can still prevent.
+
+We introduce state-synchronized progressive lattice hybrid automatic repeat request (\sys). Here \emph{lattice} denotes the two-dimensional spatial checkerboard sublattice of latent coefficients~\cite{checker}. All channel coding uses conventional low-density parity-check (LDPC) codes. The first packet ends at a prediction boundary. Negative feedback requests parity for this packet. Positive feedback opens a detail stream. Either successful description provides a new reference, identified before the next entropy decode.
+
+Dividing the loss from missing detail by the loss from a frozen display expresses each partial update in units of a hold. This price also gives codec designers a target. The decoder can estimate missing detail, but the encoder decides which information reaches the prefix. Four contributions connect this choice to successive refinement~\cite{equitz} and wireless delivery.
+
+\begin{enumerate}
+\item We synchronize entropy computation across devices and verify a CRC-16 two-slot protocol over 78 states (Proposition~\ref{prop:ring}).
+\item We derive an exact equal-charge price (Theorem~\ref{thm:dom}) and combine a length- and dispersion-dependent fit to 489,840 trials with leaky Kalman feedback.
+\item We test the limits of frozen completion by adding 1.81 million decoder parameters or jointly tuning existing weights under erasures.
+\item We test the price and the policies across 72 sequences and 2,035,280 wireless frame records, including reused comparisons, with symmetric IR actions and paired inference.
+\end{enumerate}
+
+\section{Related Work}
+\subsection{Scalable Video and Feedback Allocation}
+Equitz and Cover~\cite{equitz} ask when an embedded description can attain the rate--distortion function at both its coarse and fine rates. Scalable Video Coding (SVC) and scalable extensions of High Efficiency Video Coding (SHVC) make such layers explicit in a bitstream~\cite{svc,shvc}. Chou and Miao~\cite{harq} connect packet dependencies, transmission schedules and expected distortion. In this perspective, the value of an enhancement depends on whether its prerequisites have arrived. Our prerequisite has a second role. Its reconstruction can become the parent of a new entropy model even if enhancement never arrives.
+
+Information-theoretic HARQ analyses account for the random duration of retransmission~\cite{ir}, including finite-length effects in IR~\cite{makki}. Video-aware scheduling can jointly choose modulation, code rate, transmission limits and unequal protection according to video importance~\cite{video}. We retain the familiar feedback semantics. Our design choice is where to terminate the entropy stream and which conditional state to commit at the deadline. That choice makes a successful parity transmission useful even when the entire video payload could never fit in the remaining allocation.
+
+\subsection{Learned Wireless Representations}
+Deep joint source--channel coding (JSCC) maps visual content to channel symbols~\cite{bourtsoulatze2019deep}. DeepJSCC-f uses feedback to refine an image~\cite{deepf}. DeepWiVe exploits temporal dependence in wireless video~\cite{tung2022deepwive}, while deep video semantic transmission (DVST) and context video semantic transmission (CVST) adapt the representation to the channel~\cite{wang2023dvst,xie2026cvst}. HARQ has also been integrated into learned semantic transmission~\cite{jiang}.
+
+Here a New Radio (NR) transport block carries digital symbols, soft combining stays inside the radio and the video encoder observes feedback bits and delayed channel information. Analog mappings entail different interfaces, power normalization and feedback. We compare digital methods under the same transport contract.
+
+GRACE~\cite{grace} learns resilience to packet erasures. Our tuned codec learns from erasures constrained by the prediction order. Loss of the second stream leaves an exactly decoded prefix whose completion both ends can reproduce for subsequent prediction.
+
+\subsection{Reference Selection and Numerical Agreement}
+Dynamic reference replacement by Fukunaga \emph{et al.}, NEWPRED and reference picture selection (RPS) use feedback to return to a known parent~\cite{newpred,h263,rp}. Conventional predictive coding~\cite{wiegand2003avc,sullivan2012hevc,bross} also provides a useful precedent for checking decoder output. The decoded picture hash supplemental enhancement information (SEI) message in HEVC and Versatile Video Coding (VVC) allows verification of reconstructed samples~\cite{hevcsei,sei}. Here the receiver needs the check earlier, before consuming a child bitstream, and the hash input must include a recurrent tensor invisible in those samples.
+
+Integer networks~\cite{integer}, post-training quantization~\cite{ptq} and quantized entropy networks~\cite{quant} address reproducibility across numerical implementations. We use a shared reference implementation to isolate exactly which computations need agreement. Deterministic evaluation resolves rounding differences given the same inputs. A separate selection rule is needed when feedback leaves the endpoints with different inputs.
+
+\panelplot{fig1_sync_and_phase}{A partial frame becomes a reference. (a) The first block determines the use of the second grant. (b) Native decoding, boundary rounding alone and canonical evaluation under heterogeneous replay. (c) Sampled equal-charge region for a continuous payload. The curve joins the first winning spreads at each mean. The fit scores below it refer to AWGN calibration.}{architecture}
+
+\section{Wideband MIMO-HARQ and Entropy Fragility}
+\subsection{Radio, Feedback and Video Clocks}
+We consider a multiple-input multiple-output (MIMO) link serving one user at 3.5~GHz. The 10-MHz carrier has 24 physical resource blocks at 30-kHz subcarrier spacing, represented by 16 frequency subbands. We follow Third Generation Partnership Project (3GPP) Release~16 bandwidth, numerology, coding and data procedures~\cite{ts104,ts211,ts212,ts214}. The LDPC design is discussed separately in~\cite{nr}.
+
+With normal cyclic prefix, an NR slot occupies 14 orthogonal frequency-division multiplexing symbols or 0.5~ms. A 30-frame/s video deadline therefore covers $66\frac{2}{3}$ slots on average. To illustrate the radio portion, let the first downlink end in slot $n$, with uplink feedback in $n+K_1$. If a second downlink is ready in the following slot and uses the same offset, the final feedback occupies $n+2K_1+1$. For $K_1=1$ through 4, the exchange spans 2--5~ms including the last slot, subject to processing and slot-direction constraints~\cite{ts213,ts214}. This leaves 28.3--31.3~ms of a 33.3-ms frame interval for the remaining work.
+
+The channel trace has its own clock. Consecutive video pictures consume consecutive 2-ms Clarke samples to expose correlated mobility and blockage within short clips. One step advances the display by one picture and advances the fading process by 2~ms. Thus a burst of five samples affects five display deadlines although it spans only 10~ms of simulated channel time. Both transmissions of a picture see the same snapshot with separate noise. We use $d$ for the delay of channel state information (CSI) in trace samples. The field named K1 delay in the data represents $d$, distinct from the physical feedback offset above.
+
+\subsection{Wideband Propagation and Detection}
+For subband $j$ at step $t$, the transmitter takes the two leading right singular vectors of the past channel $\mathbf H_{t-d,j}$ as $\mathbf V_{t-d,j}$. With eight transmit and normally four receive antennas, two unit-energy symbols give
+\begin{equation}
+ \mathbf y_{t,j}=\underbrace{\mathbf H_{t,j}\mathbf V_{t-d,j}/\sqrt{2}}_{\mathbf G_{t,j}}
+ \mathbf x_{t,j}+\mathbf w_{t,j},\quad d\in\{1,2,3\}.
+ \label{eq:link}
+\end{equation}
+The noise is circular complex Gaussian with covariance $N_0\mathbf I$. The tapped-delay-line (TDL) profiles A and C follow TR~38.901~\cite{tr901} with delay spreads of 100 and 300~ns. Fractional tap delays determine the subband phases. Exponential spatial correlations have adjacent coefficients 0.6 at transmission and 0.4 at reception. Proper Gaussian taps have temporal correlation $J_0(2\pi f_D kT_c)$ at lag $k$, Doppler frequency $f_D$ and sampling interval $T_c=2$~ms.
+
+A demodulation reference signal (DMRS) budget of $1/14$ rounds to 72 of 1,024 REs (7.0\%). Pilots alternate between precoded layers. For stacked channels $\mathbf g$, pilot observations $\mathbf u=\mathbf P\mathbf g+\mathbf w_p$, prior covariance $\mathbf R$ from the spatial and tap statistics and pilot noise covariance $\mathbf C_p$, joint frequency--spatial linear minimum mean-square error (LMMSE) estimation gives
+\begin{equation}
+ \widehat{\mathbf g}=\mathbf R\mathbf P^H
+ (\mathbf P\mathbf R\mathbf P^H+\mathbf C_p)^{-1}\mathbf u .
+ \label{eq:lmmse}
+\end{equation}
+The equalizer includes residual estimation covariance. Let $\gamma_{j\ell}$ be the post-equalization signal-to-interference-plus-noise ratio (SINR) on layer $\ell$. Gaussian mutual-information effective SINR mapping (MIESM) gives
+\begin{equation}
+ \Gamma=10\log_{10}\!\left[\exp\!\left(
+ \frac{1}{32}\sum_{j=1}^{16}\sum_{\ell=1}^{2}\ln(1+\gamma_{j\ell})
+ \right)-1\right].
+ \label{eq:miesm}
+\end{equation}
+This preserves average Gaussian mutual information per layer. The transmitter computes its delayed observation from the past channel. The current estimate is available to the receiver and to a diagnostic oracle.
+
+\subsection{Digital Blocks and Feedback}
+An assigned modulation and coding scheme (MCS) and the post-pilot RE count determine the integer transport block size (TBS). We use indices 0, 2, 4, 6, 8, 11, 13, 15, 18, 20, 22, 24 and 26 from TS~38.214 Table~5.1.3.1-1~\cite{ts214}. Bits undergo CRC attachment, segmentation, LDPC encoding, rate matching and scrambling. Quadrature phase-shift keying or 16-/64-point quadrature amplitude modulation (QAM) symbols cycle across the subbands. The receiver combines recovered log-likelihood ratios for redundancy versions 0 and 2 (RV0 and RV2) before up to 24 iterations of normalized min-sum decoding~\cite{chen}.
+
+The initial acknowledgment (ACK) or negative acknowledgment (NACK) selects the second transmission. Two conditional flip draws model physical uplink control channel (PUCCH) errors. The source report shares the corresponding base or rescue draw.
+
+\subsection{How Correct Bits Fail on Real Devices}
+A range asymmetric numeral system (rANS) decoder~\cite{duda} maps its integer state to a symbol using an integer cumulative distribution function (CDF). In deep contextual video compression for real-time operation (DCVC-RT)~\cite{rt}, the predicted scale selects a CDF. A slight change of scale near a selection boundary can change the symbol, the next state and the number of bytes consumed. Checking the final stack state and byte cursor detects many such failures. A second failure is harder to see. Even if every symbol is correct, a change in a predicted mean or synthesis feature can produce a different reference. We call unequal authoritative states after valid termination \emph{silent drift}.
+
+We separated the two mechanisms by holding the inputs to each computation fixed. With common latents and reference, enabling TensorFloat-32 (TF32) on an NVIDIA A800 changed 854 intra and 113 predicted-picture index positions relative to Intel Xeon evaluation on the timing probes. These changes can occur within the first intra picture, before the receiver has inherited any previous error. Conversely, feeding identical decoded latents and context to native single-precision (FP32) synthesis on the two devices still changed 41 picture and 79 feature entries of the predicted picture after fixed-point rounding.
+
+In free-running A800 FP32 to Xeon replay, the receiver encountered 534 invalid terminations and 306 silent mismatches in 840 attempts (Fig.~\ref{fig:architecture}(b)). The first mismatch in every native group of pictures (GOP) occurred at its intra picture. A failed intra picture can impair the entire following chain. This observation makes a common implementation of the entropy prior essential even for a codec that stores its final references in fixed point.
+
+\section{State-Synchronized Progressive Lattice HARQ}
+\subsection{Separately Terminated Descriptions}
+Let $U_t=(S,Q_t)$ denote the parent and quantization parameter (QP). The inter-frame hyperlatent $\mathbf z_t$ and checkerboard subsets $\mathbf y_{t,0},\mathbf y_{t,1}$ follow the decoding order~\cite{checker,rt}
+\begin{equation}
+\begin{aligned}
+ p(\mathbf z_t,\mathbf y_{t,0},\mathbf y_{t,1}\mid U_t)
+ &=p(\mathbf z_t\mid Q_t)\,p(\mathbf y_{t,0}\mid\mathbf z_t,U_t)\\
+ &\quad{}\times p(\mathbf y_{t,1}\mid\mathbf y_{t,0},\mathbf z_t,U_t).
+\end{aligned}
+\label{eq:factor}
+\end{equation}
+We terminate the entropy coder after $(\mathbf z_t,\mathbf y_{t,0})$. The resulting base has no dependency on detail. A second stream carries $\mathbf y_{t,1}$ and requires that base. Intra pictures allow a cut after one, two or three of four stages.
+
+The complementary spatial masks alternate across channels. Each group has its own header and entropy termination, so exposing the prefix costs bytes even on a perfect link.
+
+Let $F$, $B$ and $H$ denote full reception, base reception alone and a held display. In the split mode, RV0 carries the base. If the initial CRC fails, the second allocation carries RV2 from the same mother code. Combining can produce $B$ or $H$. If the CRC passes, the second allocation carries a new transport block with the remaining symbols. Losing it leaves $B$, while successful decoding yields $F$. This branch decision requires one bit. A later source acceptance report resolves whether a usable child was actually constructed. The distinction matters because a parent mismatch can veto a physically successful block.
+
+\subsection{A Shared Numerical Path}
+The encoder can run analysis and hyper-analysis on its own device. Once it has quantized the hyperlatent, all operations that determine the decoding tables or the authoritative child use the agreed profile. The heterogeneous profile runs context prediction, hyper-synthesis, masked priors, index generation, completion and reference synthesis in FP32 on a shared Xeon runtime with channels-last weights. It loads the same archived integer CDFs at both ends. The sender locally reconstructs each possible child using the receiver's decoding rules.
+
+The recurrent boundary includes the reconstructed picture and the optional prediction feature. For each entry $v$ we store the signed integer
+\begin{equation}
+ Q(v)=\clip_{[-32768,32767]}\bigl(\operatorname{round}(4096v)\bigr).
+\end{equation}
+The next step reads $Q(v)/4096$. This Q4.12 representation fixes the byte string used for state identity. A local display may be synthesized independently, provided that it never overwrites the reference. A shared display format alone would leave the feature tensor unprotected.
+
+\subsection{Two-Slot Selection and Recovery}
+Each endpoint stores an active and a previous reference. The four-byte header (Appendix~A) names an inter parent by its alternating bit and CRC-16-CCITT. Algorithm~1 selects this parent before decoding and retains it alongside the accepted child. A rejection preserves both receiver slots. The sender can then roll back to an older reference while the receiver still displays the newer picture. Even clean feedback therefore requires parent selection.
+
+\begin{figure}[t]
+\centering\footnotesize
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}rl@{}}
+\toprule
+\multicolumn{2}{l}{\textbf{Algorithm 1}\quad Split delivery and reference commitment}\\
+\midrule
+ & Active/previous slots $(T,T')$, $(R,R')$ and failure count $j$\\
+1 & \textbf{if} GOP start or $j=3$ \textbf{then} $(T,T',j)\gets(\varnothing,\varnothing,0)$\\
+2 & $(p_B,p_D,B,F)\gets\mathrm{Encode}(X_t,T,\text{action})$\\
+3 & Send $\mathrm{RV0}(p_B)$ and observe first feedback $\hat a$\\
+4 & \textbf{if} $\hat a=0$ \textbf{then} send $\mathrm{RV2}(p_B)$ and combine\\
+5 & \textbf{else} send $p_D$ as a new block\\
+6 & $u\gets 0$ \quad (source acceptance)\\
+7 & \textbf{if} base passes CRC and framing \textbf{then}\\
+8 & \quad $S\gets\mathrm{Match}(R,R',p_B)$ or null for intra\\
+9 & \quad \textbf{if} intra or unique match \textbf{then}\\
+10 & \qquad $Y\gets\mathrm{Decode}(S,p_B,\text{available detail})$\\
+11 & \qquad \textbf{if} termination valid \textbf{then} $(R,R',u)\gets(Y,S,1)$\\
+12 & Display $R$ or initial gray and report $u$ and detail status\\
+13 & \textbf{if} reported acceptance \textbf{then}\\
+14 & \quad $Z\gets F$ if detail reported, otherwise $B$\\
+15 & \quad $(T,T',j)\gets(Z,T,0)$\\
+16 & \textbf{else} $j\gets j+1$ and swap $T,T'$ if $T'\ne\varnothing$\\
+\bottomrule
+\end{tabular*}
+\end{figure}
+
+\begin{proposition}[Two-slot safety and three-probe recovery]\label{prop:ring}
+Assume intact admitted payloads, collision-free tags on the probed states and identical canonical state transitions. Whenever both receiver slots are populated their sequence bits differ. Every accepted inter picture uses its intended parent, under arbitrary feedback flips. Once feedback becomes correct, at most three consecutive unsuccessful probes precede a forced intra attempt.
+\end{proposition}
+\begin{IEEEproof}
+An accepted instantaneous decoding refresh (IDR) picture clears the previous receiver slot and sets the new bit to zero. An accepted inter picture must match its intended parent by the tag assumption. It stores this parent and its child with the complemented bit. Erasures, invalid terminations and guard rejections preserve the slots. Feedback can change the sender's choice but cannot change this induction at the receiver. A clean acceptance reconciles the active child. Otherwise each clean rejection increments the sender's failure count and the third clears the sender's references for the next transmission.
+\end{IEEEproof}
+
+For verification we rename the four slot identities in order of first occurrence, preserving equality, sequence bits and the failure counter. Each step allocates distinct fresh full and base children. Enumerating base availability, detail availability and two feedback flips from empty rings visits 78 states and $78\cdot16=1,248$ transitions. Under a clean suffix, 25 states permit immediate inter recovery and 12 already require refresh. The remaining states need one, two or three failed probes in 17, 12 and 12 cases. Persistent false ACKs or IDR losses can delay actual recovery indefinitely.
+
+A seeded simulation with 12\% base loss, 32\% detail loss and asymmetric feedback errors recorded zero unsafe accepts in 100,000 steps. Only one wrong same-sequence probe is possible per inter packet. If $r$ is the frequency of such probes and a wrong $w$-bit syndrome is uniform, the expected number of collisions in an hour at frame rate $f$ is
+\begin{equation}
+ \nu_w=3600fr\,2^{-w},\qquad
+ w\ge\left\lceil\log_2(3600fr/\delta)\right\rceil
+ \label{eq:risk}
+\end{equation}
+for a target expectation $\delta$. At $r=0.06451$ and $f=30$, 16 bits give 0.1063 expected collisions per hour. Under independence the chance of at least one is about 10.1\%. A target of $10^{-3}$ per hour would call for at least 23 bits. A collision still has to survive entropy checks to cause silent drift. CRC linearity can correlate retries, so we use the expectation bound for sizing.
+
+\subsection{How Much Can the Decoder Recover?}
+Under squared error the conditional mean minimizes expected latent reconstruction loss by orthogonality~\cite{kay}. Our parameter-free \emph{BaseMAP} path uses the codec's central residual prediction, setting missing residuals to zero and recursively evaluating means for missing intra stages. Nonlinear synthesis need not map this estimate to the conditional pixel mean.
+
+We test how much a better decoder can recover from the same information. A learned completion adapter (LCA) adds 1,814,368 parameters across three heads correcting missing inter latents, inter synthesis features and missing intra latents. Residual blocks use alternating $3\times3$ and $5\times5$ depthwise kernels, pointwise mixing and QP conditioning. Training uses six-picture crops with isolated, repeated and random losses, followed by latent refinement with log losses. The heads run only for incomplete descriptions, preserving full packets and full reconstructions for identical input parents.
+
+\subsection{Changing the Information in the Prefix}
+For a memoryless source, successive refinement~\cite{equitz} requires compatible rate--distortion optimal descriptions with $X\to\widehat X_F\to\widehat X_B$. A codec trained for full delivery alone has no incentive to put an edge or motion cue in its prefix. We therefore tune analysis and reconstruction jointly in DCVC-RT-Prog while preserving architecture, CDFs and framing.
+
+Let $D_F,D_B$ be RGB mean squared errors (MSEs) under the student's two reconstructions. For each frame we weight the base by $\omega=0.20$ for intra and 0.25 for inter. The state passed to the next frame is the base with probability 0.4 and the full state otherwise. The frozen teacher follows the same erasure sequence using its own reconstructions. With student and teacher rate estimates $R,T$, write $e_R=R-T$ and denote the frozen fit means at this picture type and QP by $D_0,R_0$. Our normalized loss is
+\begin{equation}
+\begin{aligned}
+ {\cal L}&=\big[(1-\omega)D_F+\omega D_B+\lambda_s{\cal R}\big]/D_0,\\
+ {\cal R}&=R+6e_R^2/(T+R_0)+2\overline{e_R}^{\,2}/\overline{R_0}.
+\end{aligned}
+\end{equation}
+Bars denote batch means. The multiplier $\lambda_s$ is the negative local slope of frozen MSE against estimated bits per pixel. The last two terms discourage both individual and systematic rate changes. The forward pass uses discrete symbols, straight-through rounding for reconstruction and uniform quantization noise for rate gradients. We estimate rate from Gaussian bin probabilities and frozen hyperlatent CDF increments, then evaluate actual bytes with rANS.
+
+AdamW takes 2,400 updates of eight six-frame sequences, cycling through 64 QPs with random $128\times128$ crops at three scales. A cosine schedule lowers the learning rate from $10^{-4}$ to $5\times10^{-6}$. A final fit-only adjustment resamples intra scale tables to reduce low-QP rate mismatch. The checkpoint replaces weights in existing modules, adding no parameters. The resulting wireless policy is \prog{} (Prog). We call the original \sys{} policy Frozen.
+
+Table~\ref{tab:source}C reports the time to obtain these reference states. At batch one the native GPU path decodes a full predicted picture in 7.75~ms, versus 54.36~ms with canonical CPU processing. The latter spends 39.71~ms on context and prior work alone. The distinction will matter when translating radio deadlines into a closed-loop implementation.
+
+\section{Equal-Charge Analysis and Finite-Blocklength Control}
+\subsection{A Length-Dependent Radio Predictor}
+For $k$ padded bits in $n$ data REs, we adapt the Polyanskiy--Poor--Verd\'u (PPV) normal approximation~\cite{polyanskiy} to two equal complex Gaussian layers, omitting the $O(\log n)$ third-order term in the bit budget.
+\begin{equation}
+\begin{aligned}
+ g&=10^{(\Gamma-\Delta_{mv}(n))/10},\quad C=2\log_2(1+g),\\
+ V&=2(\log_2 e)^2[1-(1+g)^{-2}],\\
+ \epsilon_{mv}(k,n;\Gamma)&=\Phi\left(\frac{k-nC}{w_{mv}(n)\sqrt{nV}}\right).
+\end{aligned}\label{eq:ppv}
+\end{equation}
+Here $\Phi$ denotes the standard normal distribution function, $m$ indexes the MCS and $v$ distinguishes RV0 from combined reception. For combining, $k$ stays fixed while $n$ increases to the total length. The offset $\Delta$ shifts the waterfall and the width $w$ rescales the standard deviation. These are empirical LDPC corrections to a Gaussian approximation.
+
+We fit both quantities by least squares on measured block error rates (BLERs) from 489,840 synthetic additive white Gaussian noise (AWGN) trials. The underlying allocations span 192--8,192 REs, with stage-specific endpoints. Random transport blocks pass through TBS rounding, segmentation, rate matching, scrambling, demapping and the same decoder used for video. A combined observation uses the same payload and includes the initial soft observations regardless of the initial decision. We interpolate fitted parameters linearly in log length and clamp outside the knots.
+
+On the original five length pairs, separate fits for 13 MCSs and two stages yield $R^2=0.990$ and mean absolute BLER error 0.0050. Over measured BLERs from 1\% to 10\%, the root mean squared error in $\log_{10}$ BLER falls from 2.608 with a fixed offset per MCS and stage to 0.320 with length-specific offsets and 0.151 with fitted widths. Pooling all lengths gives $R^2=0.999$ and log error 0.175. The larger pooled score includes saturated points far from the waterfall.
+
+Leaving out an entire length pair exposes discontinuities that a smooth interpolation misses. On the original grid, log error rises to 0.655 and $R^2$ falls to $-1.19$. Across all pairs these figures are 0.680 and 0.865. A change in base graph, lifting size or segmentation can change the finite code abruptly as length varies. We rank actions by the fit and score them by actual decoding.
+
+\subsection{When Does Refinement Pay?}
+Consider clean feedback, a fixed source payload and a shared random $\Gamma\sim\mathcal N(\mu,\sigma^2)$ in dB. Write $e$ for conditional first-block error, $e_{12}$ for combined error, $u=\min(e,e_{12})$ for nested failure and $d_e$ for detail error. Given $\Gamma$, approximate the errors of separately coded blocks as independent. The PLH probabilities of hold, base only and full delivery are
+\begin{equation}
+\begin{aligned}
+ h&=\E[u],\\
+ b&=\E[(e-u)+(1-e)d_e],\\
+ f&=1-h-b=\E[(1-e)(1-d_e)] .
+\end{aligned}
+\label{eq:events}
+\end{equation}
+The first term in $b$ counts rescues. Conditional products must be averaged jointly because the two stages share a fade. For IR, $h_{\rm IR}$ is the average nested failure for its own block. G0 has single-shot failure $h_0$. With $n_p$ pilots, expected forward charges are
+\begin{equation}
+ R_{\rm PLH}=n_p+n_1+n_2,\qquad
+ R_{\rm IR}=n_p+n_1+n_2\E[e_{\rm IR}].
+ \label{eq:charge}
+\end{equation}
+Each mode may have a different peak allocation. Equating peaks would give no credit for early IR success.
+
+\begin{theorem}[Equal-charge distortion price]
+\label{thm:dom}
+Fix common full, base and hold distortions $0<D_F<D_B<D_H$ and equal expected charges. Let $A=\ln(D_H/D_F)$ and $L=\ln(D_B/D_F)$. At zero remaining horizon, PLH strictly improves both expected log distortion and hold probability over both monolithic comparators if and only if
+\begin{equation}
+ \boxed{h+bL/A<\min\{h_{\rm IR},h_0\}.}
+ \label{eq:test}
+\end{equation}
+\end{theorem}
+\begin{IEEEproof}
+Subtract $\ln D_F$ from each expected log distortion. PLH incurs $hA+bL$, and a monolithic comparator with hold probability $h_M$ incurs $h_M A$. Any common charge penalty cancels. Strict reduction against both requires~\eqref{eq:test} after division by $A>0$. Conversely,~\eqref{eq:test} gives both reductions and implies $h<h_M$ since $bL/A\geq0$.
+\end{IEEEproof}
+
+At fixed peak intensity, decreasing mean log MSE increases mean frame peak signal-to-noise ratio (PSNR). The criterion applies to any outcome probabilities. PPV estimates them. The ratio $L/A$ prices one base update in units of a hold.
+
+\subsection{Split Condition and the Sampled Phase Boundary}
+For a continuous relaxation with full payload $B$ and base fraction $\theta$, let $D(B)=D_0 2^{-\beta_s B}$, so $L=\beta_s B(1-\theta)\ln 2$. Fix $n$ and set $n_1=\eta n$, $n_2=(1-\eta)n$. At a differentiable interior minimum with fixed payloads and offsets, the derivative of $J=\ln D_F+hA+bL$ must satisfy
+\begin{equation}
+\begin{aligned}
+ 0=\partial_\eta J
+ &=(A-L)\E[u']\\
+ &\quad+L\E[(1-d_e)e'+(1-e)d_e'] .
+\end{aligned}
+\label{eq:split}
+\end{equation}
+Primes differentiate through the active branch with respect to $\eta$. At fixed total length the combined probability stays constant. Ties and endpoints also require evaluation. The implemented search enumerates feasible discrete actions.
+
+Figure~\ref{fig:architecture}(c) evaluates a continuous payload at fixed expected data charge $N=1,008$ REs. A QP-24 inter calibration gives $B=2,452.19$ bits, $\theta=0.6364$, $A=1.7571$ and $L=0.2514$. We allow 32 extra bits for a first packet and a conservative 64 for detail, sweep $\eta$ from 0.50 to 0.995 in steps of 0.005 and enforce a 12-bit/RE ceiling. For IR we solve the mean-charge equation for each first fraction in $\{0.67,0.75,0.80\}$ and keep the lowest hold probability. This controlled calculation uses the length-dependent offsets with unit width. We integrate over $\pm9\sigma$ with 1,536 Gauss--Legendre nodes and require both gains to exceed $10^{-10}$.
+
+Across 19 mean SINRs and 26 spreads, 156 of 494 points favor splitting. At 3~dB the first winning standard deviation is 0.75~dB. At 5 and 8~dB it rises to 2.75 and 5~dB. Above 9~dB none of the sampled spreads through 6~dB suffices. The largest charge residual is $3.41\times10^{-13}$ RE. Halving the integration order leaves every decision unchanged. As full-block delivery becomes more reliable, a wider range of fades is needed to create enough opportunities for rescue.
+
+Integer transport blocks produce a staircase. For adjacent IR peaks with expected charges $R_i<R<R_{i+1}$, mixing in the higher peak with probability $(R-R_i)/(R_{i+1}-R_i)$ attains $R$ exactly. In a preliminary fixed-offset integer calculation at 1,024 REs including 72 pilots, a lowest-fitting MCS and fixed IR fraction 0.75 gave 308 wins on this grid. Both block constraints and IR choices affect the boundary. Section~VI therefore uses a common action grid and measured charges.
+
+\subsection{A Variance Ratio for Binary Feedback}
+An ACK tilts a broad SINR prior upward. On a static link, an exaggerated lower tail predicts too many failures. Persistently accumulating the shifts from the more frequent observed ACKs then makes the scheduler increasingly optimistic.
+
+Let $x_t$ denote delayed effective SINR in dB and $\bar v_t$ the mean channel estimation error power. Define the pilot penalty $p_t=10\log_{10}(1+\bar v_t/N_0)$ and the pilot variance proxy $v_t=[(10/\ln 10)\bar v_t/(N_0+\bar v_t)]^2$. With $[z]_+=\max(0,z)$ we estimate a one-step process variance by
+\begin{equation}
+\begin{aligned}
+ u_t&=[(x_t-x_{t-1})^2-v_t-v_{t-1}]_+,\\
+ q_t&=\min\{2.25,(1-\beta_t)q_{t-1}+\beta_t u_t\}.
+\end{aligned}
+\end{equation}
+We start at $q_1=0.25^2$~dB$^2$. Through observation six, $\beta_t=\max(0.15,1/(t-1))$ for $t>1$, followed by 0.15. A single shadow edge can change the level immediately without implying that such jumps recur every step. The variance cap limits the effect of this edge.
+
+With sampled channel correlation $\rho$ at delay $d$, residual correction $c_t$ and uncertainty floor $\sigma_0=0.10$~dB, predict
+\begin{equation}
+\begin{aligned}
+ \mu_t^-&=x_t-p_t-5.1(1-\rho^2)+c_t,\\
+ L_t&=d q_t+\mathbf1_{\{q_t>0\}}c_t^2,\\
+ (\sigma_t^-)^2&=\sigma_0^2+v_t+L_t .
+\end{aligned}\label{eq:prior}
+\end{equation}
+Here $L_t$ is a lag variance in dB$^2$, distinct from the distortion gap $L$. The aging penalty in the mean comes from synthetic TDL traces. We initialize $c_1=0$.
+
+Let $a_t=1$ denote an observed first-round ACK. For Gaussian quadrature or mesh points $g_i$ with prior masses $w_i$, the likelihood and posterior mean are
+\begin{equation}
+\begin{aligned}
+ \ell_i&=(1-e_t(g_i))^{a_t}e_t(g_i)^{1-a_t},\\
+ \mu_t^+&=\sum_i w_i\ell_i g_i\big/\sum_i w_i\ell_i .
+\end{aligned}
+\end{equation}
+Only part of this shift should persist. To see why, decompose the centered prediction error as $Z=U+W$, with independent Gaussian components of variances $L_t$ and $v_t+\sigma_0^2$. If the bit depends on $U,W$ only through $Z$, conditioning $\E[U\mid Z]=L_t Z/(\sigma_t^-)^2$ once more on the bit gives the persistent component's posterior shift. We apply this variance ratio in a leaky Kalman update
+\begin{equation}
+\begin{aligned}
+ \kappa_t&=L_t/(\sigma_t^-)^2,\quad
+ z_t=\clip_{[-0.75,0.75]}(\mu_t^+-\mu_t^-),\\
+ c_{t+1}&=\clip_{[-18,3]}(0.82c_t+\kappa_t z_t).
+\end{aligned}\label{eq:leak}
+\end{equation}
+The projection explains the gain. Leakage and clipping limit persistence when the Gaussian approximation is inaccurate. For constant observations from startup, $\beta_2=1$ gives $q_2=0$, so $\kappa_t=0$ thereafter. Even a stream of ACKs leaves only geometric decay of the first correction. Pilot uncertainty can still influence the current schedule without driving a static bias.
+
+\input{table_source}
+\subsection{Scheduling Source and Radio Actions}
+We interpolate log rates and errors from 2,400 calibration packets per model over 64 QPs for each scale and cut. Online multipliers for monolithic, base and detail lengths and full and base errors start at one and move 15\% toward the observed-to-tabulated ratio per measurement. The sender measures candidate children locally and compares the source with its stored display to estimate hold cost.
+
+Let action $a$ specify mode, split, MCSs, scale, QP and cut. For outcome $o\in\{F,B,H\}$ with probability $p_o$, let $G_o=[\ln(\bar D_{+,o}/\bar D_{+,F})]_+$ be the calibrated next-picture cost of using that reference instead of full. With $r$ pictures left in the GOP, $\Psi(r)=\sum_{i=0}^{r-1}\gamma^i$ and $\gamma=0.90$, minimize
+\begin{equation}
+\begin{aligned}
+ J(a;\lambda_{\RE})={}&\sum_o p_o(a)
+ \left[\ln(D_o/D_*)+\Psi(r)G_o\right]\\
+ &+\lambda_{\RE}\frac{\E[R_{\rm used}\mid a]}{N_{\max}} .
+\end{aligned}
+\label{eq:objective}
+\end{equation}
+Here $D_*$ is one squared 8-bit intensity unit and $\lambda_{\RE}$ prices a normalized grant in nats. We evaluate~\eqref{eq:objective} directly even when holding beats a coarse update.
+
+For each action we reserve 4\% above predicted byte lengths and check actual encoded sizes against integer capacities. Backoff reduces quality or scale if necessary. The single-shot mode G0 receives preference within 0.025 nats of the best cost when $\sigma_t^-\le0.5$~dB. At positive price an additional mode reserves parity for a failed base and releases detail on success. Its base probability is $1-h$ and its expected charge follows the IR expression. Thus the same price that rewards early release in IR also lets a progressive sender stop after a useful first description.
+
+\section{Experimental Protocol}
+\subsection{Sources, Calibration and Evaluation}
+The corpus manifest assigns 132 distinct RGB hashes to three disjoint groups. Forty DAVIS~\cite{perazzi2016davis} clips supply optimization crops and 20 supply development measurements. These calibration clips inform completion selection, source tables and controller checks. The decay, variance caps, split fractions and margins were fixed using development and synthetic probes before the evaluation comparisons. Only synthetic AWGN enters the radio curve fits.
+
+The 72 evaluation sequences supply 4,596 source pictures per seed. Xiph120 contains 30 clips of 120 pictures at $256\times256$ with GOP length 30. We retain ten previously examined clips and add 20 disjoint sequences from the Xiph archive. The external DAVIS suite uses 30 fixed 14-picture windows at the same size, one GOP per window. HD720 uses 12 native $1280\times720$ clips with 48 pictures and a GOP of 24. A new session starts with gray level 128. Each hold repeats the last displayed picture, including across unsuccessful refresh attempts.
+
+The main grant is 1,024 REs per picture for Xiph and DAVIS and 8,192 for HD. A6, A8 and A10 denote TDL-A at 30~km/h and 6, 8 and 10~dB signal-to-noise ratio (SNR). C60 and C120 use TDL-C at 8~dB and the indicated speed in km/h. B8 and B10 superimpose stochastic blockage on TDL-A at 30~km/h. Each clear step has onset probability $1/18$. A burst lasts 2--9 steps uniformly, with a uniform 7--15~dB attenuation and random spectral tilt up to $\pm3$~dB. The receiver retains its nominal covariance model. DAVIS and HD use A8 and B10. The default delay is one channel sample.
+
+\panelplot{fig2_rd_and_theorem_bridge}{Three ways to price a partial description. (a) Closed-loop source coding without channel loss. (b) Display quality against mean charged REs for grant and price sweeps. The common quality interval for Frozen and B3 spans 6.59~dB. (c) Empirical margins from Theorem~\ref{thm:dom} and measured changes in hold rate relative to the respective matched IR policies.}{rd}
+\subsection{Conventional Coding and Calibrated Link Adaptation}
+Error-free comparisons use x264 and x265 at medium and veryslow zero-latency settings and VVEnc 1.14.0 at fast and medium low-delay P settings, with one preceding reference, no reordering and no lookahead. VVEnc uses GOPSize 1 with temporal filtering disabled. Wireless encoders choose linear scales $1,3/4,1/2,1/4$. Conventional reference picture resampling (RPR) is implemented by resizing and restarting with an IDR and fresh parameter sets at a scale change. In the wireless VVEnc fast path a QP change requiring a restart can incur an additional IDR.
+
+B2 and B3 use H.264 and H.265 respectively with RPS, the medium preset and outer-loop link adaptation (OLLA)~\cite{olla}. B4 uses H.265 IR with combined thresholds. B5 uses parity after failure and can send a lower-QP refinement picture at the same scale after success. In AWGN it uses the same single full grant as B3. B6 uses VVEnc fast with RPS. A whole missing picture leads to repetition in all arms. Only an independently received description can replace it.
+
+For B2, B3 and the neural OLLA controls, the selector subtracts the pilot penalty and a margin of 1.95~dB in static conditions or $1.25+7.5(1-\rho^2)$~dB in fading. It applies calibrated 5\% BLER thresholds with a correction initialized at zero, incremented by $0.5/19$~dB on ACK and decremented by 0.5~dB on NACK within $[-12,1]$~dB. A paired check reproduced all 1,800 conventional MCS decisions and offsets.
+
+\subsection{Neural Controls and Charge Matching}
+A1 advances unconditionally with no parent tag. A2-OLLA retains the guard and rollback. A2-FBL restricts the finite-blocklength solver to G0. A3 adds monolithic IR. A3 and both progressive policies use the same IR fractions $\eta\in\{0.50,0.57,0.67,0.75\}$ rounded to eight data REs and the same one-packet intra options of one through four stages. A delivered truncated intra packet counts as its selected monolithic description. The progressive policies additionally offer checkerboard splits on the same grid. All neural wireless runs use deterministic homogeneous A800 inference, TF32 disabled and Q4.12 references. The heterogeneous experiment separately exercises the common CPU path.
+
+The PLH-NoRescue control retains G0 and IR. In split mode it sends detail after ACK and stops after NACK. It uses the Prog checkpoint, as does the current-CSI Oracle with a 0.15-dB standard deviation. Comparing Prog with NoRescue isolates the availability of rescue under the same weights. Comparing Frozen with Prog exposes the effect of changing the codec and its calibration. The Oracle supplies extra channel information to a heuristic scheduler.
+
+We charge pilots once and count only transmitted forward REs. To construct A3-Matched, start at the nominal peak and enlarge A3 until its cohort mean charge $\bar R_I$ reaches or exceeds the target $\bar R_S$. For Frozen we search successive eight-RE increments. For Prog we update the peak $P$ to $8\lceil P\bar R_S/(8\bar R_I)\rceil+8$ when short. We denote the resulting comparators by IR-F and IR-P. Both retain frozen A3 weights. The matching rule uses only resource counts. It fixes one peak per cohort and preserves it in subgroup analyses. Receiver noise arrays and pilot counts can change when the grant grows. The paired experiment thus compares policies conditional on the selected peaks, with a conservative charge inequality in place of exact equality.
+
+
+\input{table_wide}
+\subsection{Endpoints and Paired Inference}
+Mean PSNR averages displayed RGB8 frame PSNR in dB. P10 is the linearly interpolated tenth percentile within a clip-seed run. Hold percentage counts repeated displays due to failed updates, and maximum freeze counts the longest consecutive run of holds. We also compute multiscale structural similarity (MS-SSIM)~\cite{wang2003msssim} and AlexNet learned perceptual image patch similarity (LPIPS)~\cite{zhang2018lpips} on displayed RGB. Each run has equal weight within its cohort.
+
+The primary all-frame analysis compares each policy with its matched IR arm. The analysis plan specifies separate Holm families~\cite{holm} per policy, endpoint (holds, P10, mean PSNR) and suite (seven Xiph or two external regimes). Secondary analyses cover other controls, AWGN, sweeps and DAVIS windows excluding the first picture ($t\ge1$) or first four ($t\ge4$). Scheduled P positions retain emergency refreshes.
+
+We pair clips and seeds 0--2, using only seed zero for B6. We bootstrap clips then paired seeds within clip 20,000 times~\cite{efron}. Exact two-sided tests flip signs of seed-averaged clip differences including ties. A crossed random-intercept model $Y_{is}=\delta+u_i+v_s+\varepsilon_{is}$ fits paired differences by constrained restricted maximum likelihood (REML). Under balance the estimated effect equals the paired mean.
+
+\section{Experimental Results}
+\panelplot{fig3_72clip_pareto_and_mechanism}{Quality and continuity at separately matched charges. (a) Each interval resamples whole clips and paired seeds. Negative hold differences and positive quality differences favor the indicated policy. (b) The decoder adapter and joint tuning use the same calibration packet design. (c) Restricting Xiph to new clips and DAVIS to scheduled P positions tests sensitivity to prior exposure and startup.}{pareto}
+\subsection{Pure Source Compression and the Codec Adaptation Triad}
+Figure~\ref{fig:rd}(a) and Table~\ref{tab:source}A separate source coding from delivery. We integrate monotone piecewise cubic Hermite interpolants on common quality support for Bj{\o}ntegaard (BD) rate~\cite{bj,bd}. Frozen full delivery saves 32.86\% and 26.65\% in luma rate relative to VVEnc medium on Xiph and HD, and 47.05\% and 47.16\% relative to x265 veryslow. Monolithic DCVC-RT saves still more. The underlying codec supplies the compression advantage and the gap between its two full curves prices the packet boundary.
+
+That boundary is expensive if it becomes the only description ever received. Feeding BaseMAP back at every step raises luma BD-rate above VVEnc by 57.07\% on Xiph and 109.23\% on HD. At QP 32 the Xiph RGB gap between full and base is 3.65~dB. This gap includes accumulated prediction errors. A single missing refinement after a common parent is a different experiment, and it is the relevant one for estimating the immediate price $L$.
+
+
+Table~\ref{tab:source}B and Fig.~\ref{fig:pareto}(b) compare 2,400 wire measurements per model. For each calibration clip we use four scales and six QPs, with three possible intra cuts and two predicted pictures at indices 1 and 5. At each point we count the total bytes of both packets including both headers. Stratification averages the scale-by-cut curves with twice the weight on predicted pictures. Thus base BD-rate measures the total split rate needed for a given base quality.
+
+LCA changes base BD-rate by $-0.015\%$. The fixed-QP mean gain is $-0.0004$~dB (95\% interval from $-0.0031$ to $+0.0019$~dB). The next full picture gains 0.0111~dB. This small return on added decoder capacity is consistent with limited room for improvement over conditional completion. The Bayes limit itself depends on the unknown conditional distribution.
+
+Changing the representation produces a much larger effect. Prog reduces base BD-rate by 21.06\% while increasing full BD-rate by 2.71\%. The shortest intra prefix benefits most. At full spatial scale, predicted pictures improve at both endpoints, with base and full BD-rate changes of $-12.31\%$ and $-1.47\%$. Across fixed QPs, mean $L$ falls from 0.571 to 0.475 nats as the base share rises from 57.13\% to 59.10\%. The encoder has moved information forward. In a full GOP the intra cost and altered references also propagate, so the radio must earn back the resulting quality loss.
+
+\subsection{Wireless Delivery at Matched Charge Across 72 Sequences}
+Table~\ref{tab:wide} shows the continuity gain. Frozen reduces holds against IR-F in all eleven fading and blockage cells (Fig.~\ref{fig:pareto}(a)). All seven Xiph reductions survive Holm adjustment at $p_H<0.01$. They range from 0.76 to 2.15 percentage points (pp), averaging 1.39~pp. On A8, for example, the probability of repeating a picture falls from 4.71\% to 3.11\% while mean PSNR changes by just 0.003~dB. The REML estimate of the hold difference is $-1.60$~pp with a 95\% Wald interval of $[-2.20,-1.00]$, close to the paired bootstrap interval in Table~\ref{tab:wide}B.
+
+Mean PSNR favors Frozen in every cell, but none of the eleven matched quality differences is significant after adjustment. Over Xiph the mean advantage is 0.027~dB. Restricting the analysis to the 20 newly added clips preserves all seven hold reductions (0.68--2.10~pp), while quality differences range from $-0.060$ to $+0.053$~dB. These are the signatures of trading detail for fresh pictures near the price boundary.
+
+Prog moves farther along this quality--continuity frontier. Against IR-P it saves 1.16--3.70~pp across the eleven cells, ten significant at 5\%. At A6 the reduction is 3.70~pp ($p_H=1.86\times10^{-8}$). Across Xiph the average saving rises to 2.55~pp, 1.83 times the Frozen reduction, with a 0.516-dB mean penalty relative to IR-P. Comparing the two proposed policies directly at nominal grant, Prog gives up 0.479~dB and saves a further 1.07~pp.
+
+\input{table_sweep}
+The controls locate the source of these differences. On A8, moving from nominal A3 to PLH-NoRescue to Prog changes holds from 4.69\% to 3.26\% to 2.40\%. Frozen gives 3.11\% at higher quality. The first step changes both weights and available descriptions. The second holds the tuned checkpoint fixed and adds parity rescue. Across Xiph this second step alone saves 1.03~pp and gains 0.175~dB on average. With frozen weights, adding progressive actions to nominal A3 gains 0.103~dB. Giving A3 the released resources back reduces that gain to 0.027~dB.
+
+\panelplot{fig4_dynamics_and_kalman}{Control over time. (a) On Highway the prior follows delayed observations through blockage. Stars mark rescued bases. (b) Static quality versus SNR and the separate paired controller replay. (c) Mobility and CSI delay vary the sampled Clarke correlation. Each delay unit is a 2-ms trace sample.}{dynamics}
+One-shot delivery depends strongly on link adaptation. Frozen gains 0.111~dB and saves 1.75~pp on average against A2-FBL. Against calibrated A2-OLLA the quality differences span $-0.311$ to $+0.277$~dB and average $+0.022$~dB. A2-OLLA has fewer holds in every main regime. Its conservative thresholds are especially effective under blockage. Current CSI helps selectively. On A8 the Oracle lifts Prog from 29.07 to 29.63~dB, but under B10 it increases holds from 6.94\% to 15.05\%. A narrow current-channel prior can still induce poor source choices.
+
+ Against B3, Frozen improves Xiph mean PSNR by 1.94--3.04~dB and P10 by 1.20--2.54~dB. MS-SSIM rises and LPIPS falls in all seven regimes. B3 holds less often in unblocked fading. In B8, however, its mean longest freeze is 4.87 frames versus 1.89 for Frozen. The seed-paired VVEnc fast arm also trails in quality, with frequent refresh costs under its restricted rate-control interface.
+
+\subsection{Resource Sweeps, Static Drift and the Empirical Price}
+Table~\ref{tab:sweep}A sweeps grants from 512 to 4,096 REs. We define channel bandwidth ratio (CBR) as charged REs per source pixel. On the increasing quality frontier, BD-CBR integrates log charge over common PSNR support. Frozen saves 35.0\% against B3 on A8 and 50.4\% in static 9-dB AWGN. The A8 comparison integrates from 26.45 to 33.05~dB (Fig.~\ref{fig:rd}(b)). The curves cross at the high end. At 4,096 REs B3 reaches 33.67~dB against 33.05 for Frozen, which retains a 0.53-pp hold advantage over nominal A3. Against A3 the integrated A8 rate difference is only $+0.02\%$.
+
+Pricing REs gives a different way to buy continuity. As $\lambda_{\rm RE}$ rises from zero to 2.50 on A8, mean charge falls from 1,001 to 568 REs, a 43\% saving. Holds fall from 2.94\% to zero and quality falls from 29.64 to 27.34~dB. The controller can now prefer a small reliable update and leave the second allocation unused. At an intermediate price of 0.60 it still delivers 29.53~dB at 903 REs. Reporting quality alongside charge distinguishes this trade from improving coding efficiency.
+
+\input{table_guard}
+\emph{Static feedback.} In a paired 9-dB replay on the original ten Xiph clips, replacing the accumulating controller with the revised scheduler reduces holds from 18.40 to 0.30 per 120-picture clip and raises quality from 26.48 to 28.06~dB. The old correction peaked at 0.951~dB, well below its cap. In a separate forced-ACK test the old residual reaches 3.065~dB after 120 updates, while~\eqref{eq:leak} leaves less than $10^{-12}$~dB. The forced test isolates drift. The paired replay also changes margins and action selection.
+
+On all 30 clips, Frozen quality rises monotonically with SNR from 24.07 to 31.10~dB and with grant at 9~dB from 26.23 to 32.92~dB (Fig.~\ref{fig:dynamics}(b)). At 9~dB and 1,024 REs it exceeds A2-OLLA by 0.60~dB but holds 1.61\% of frames against zero for A2-OLLA. A3 reaches 29.48~dB versus 29.39 for Frozen. B3 and B5 coincide because both use the whole grant once in AWGN.
+
+\panelplot{fig5_guard_and_mimo_stress}{Stress tests of the same delivery rule. (a) Removing receive diversity increases the value of parity rescue. (b) The two feedback flip probabilities vary asymmetrically. Silent drift counts pool all widths. (c) The finite-state check and randomized CRC experiment answer different safety questions.}{guard}
+\emph{Testing the price.} We estimate $h,b,h_{\rm IR}$ over all frames and estimate $L/A$ as a ratio of mean log gaps on progressive split decisions, using the sender's candidate children and hold. The pairwise form of~\eqref{eq:test} gives
+\begin{equation}
+ \widehat\Delta=\widehat h_{\rm IR}-\widehat h-
+ \widehat b\,\widehat L/\widehat A .
+\end{equation}
+Table~\ref{tab:sweep}C illustrates the calculation for eight of the 18 cells, which include six static Xiph SNRs and static HD. On A6, for instance, Frozen saves 2.15~pp and pays about $6.56\times0.115=0.75$~pp for partial updates. At static 9~dB the 0.14-pp saving falls short of the 0.19-pp price. The signs of the measured quality changes follow both calculations.
+
+Across 18 cells, the Frozen margin predicts 13 quality signs and 10 hold signs. For Prog the corresponding counts are 1 and 17. Spearman correlations with the signed hold change are $-0.628$ and $-0.899$ (Fig.~\ref{fig:rd}(c)). The margin contains the measured hold difference itself. The real test is whether the debit predicts the quality ordering.
+
+\input{table_external}
+The common-cost premise explains the divergence. Write $Q_F$ for mean sender full PSNR and $J_d=Q_F-Q_{\rm display}$ for the realized delivery penalty. The difference in displayed quality is exactly $\Delta Q_F-\Delta J_d$. The theorem holds the first term at zero. On A8 Prog starts 0.566~dB behind its match in full quality. Its positive margin cannot account for that deficit. Even Frozen changes QP, scale and reference history, but its full gaps stay between $-0.155$ and $+0.110$~dB. The price is most useful when comparing alternative deliveries of the same representation.
+
+\emph{Mobility.} Figure~\ref{fig:dynamics}(a) shows why a temporary fade can make a partial update valuable. At the onset of blockage the prediction still reflects a brighter channel. Parity can recover motion before the next CSI sample arrives. On TDL-C, Frozen quality falls from 30.46~dB at 10~km/h to 28.62 at 60, rebounds to 28.93 at 90 and returns to 28.62 at 120. On A8 the hold rates at delays one through three are 2.94\%, 4.47\% and 4.19\%. The sampled $J_0$ correlation oscillates with speed and lag, producing the nonmonotonic behavior in Fig.~\ref{fig:dynamics}(c).
+
+
+\subsection{Hardware Synchronization, Diversity and Noisy Feedback}
+\panelplot{fig6_hd720_temporal_filmstrip}{ParkJoy at native 720p under 10-dB blockage, seed 2. The same crop tracks motion through five display deadlines. At $t=7$ both monolithic paths hold while RV2 recovers a Prog base. A second rescue at $t=9$ precedes full reception at $t=10$. The window was selected to show the recovery mechanism.}{film}
+Table~\ref{tab:guard}A returns to the failure in Fig.~\ref{fig:architecture}(b). Each direction uses 20 clips of 14 pictures at QPs 16, 32 and 48. With A800 FP32 analysis and Xeon reception, boundary rounding alone changes the native 534 invalid and 306 silent outcomes to 783 invalid and 57 silent. Every attempt still fails exact agreement. In the other three directions, including TF32 and FP32 instances on the same A800, both controls fail termination throughout.
+
+Canonical evaluation reproduces all 3,360 full-stream states and 560 alternating partial and continuation states. Prog adds 10,560 A800-to-Xeon and 5,760 reverse checks across four scales and six QPs. Together the 20,240 checks yield zero invalid terminations and zero silent discrepancies. The canonical path removes the numerical source of disagreement. The next experiment keeps arithmetic fixed and varies the identity of the selected parent.
+
+Without a tag, the receiver tries its active slot even when its sequence bit disagrees. In clean A8 and B10 this leads to 58 and 147 invalid terminations. A correctly reported detail loss alone leaves both ends on the base. After a failed update, however, sender rollback can require the previous receiver slot. A false detail ACK can instead select a full child with the same bit as the base. In five real probes of each case the untagged receiver decoded all correctly reported detail losses, failed every rollback and failed every false detail ACK. CRC-16 recovered the rollbacks and rejected the false acknowledgments before entropy decoding.
+
+We sweep NACK-to-ACK errors of 0, 0.1, 0.5 and 1\%, with ACK-to-NACK error 1\% except in the clean control. Across these settings and both channels, the untagged path records 1,246 invalid terminations and 52\% more holds than CRC-16 (Table~\ref{tab:guard}B). Four bits leave eight invalid terminations. Eight and sixteen leave zero. All widths together show zero silent events in 115,200 frames. The measured benefit of the guard is successful parent selection and early rejection. Equation~\eqref{eq:risk} supplies the reason for retaining the longer tag.
+
+Reducing the receiver from four antennas to two at fixed rank enlarges the advantage over IR-F (Fig.~\ref{fig:guard}(a)). On A8, holds fall from 21.50\% to 12.17\% with a 0.34-dB quality gain. On B10 they fall from 25.00\% to 18.67\% with a 0.45-dB gain. A smaller first description remains recoverable in many fades where a monolithic update misses the deadline.
+
+\subsection{External Generalization, Cold Start and Native 720p}
+A short sequence makes the first reference disproportionately important. Table~\ref{tab:external}B therefore compares all 14 DAVIS pictures with two later windows. Against IR-F the A8 gain grows from 0.120~dB to 0.138 after removing the first picture and 0.152 over the final ten. In B10 it grows from 0.014 to 0.017 and 0.044~dB. The first picture itself contributes negatively in both cases. Prog still saves 2.00 and 1.11~pp over IR-P in the final ten pictures. The continuity effect extends beyond the gray startup display.
+
+At native HD resolution, Frozen gains 0.83 and 0.57~dB over B3 on A8 and B10. The corresponding gains over IR-F are 0.034 and 0.067~dB, with both intervals spanning zero. Under blockage B3 holds 5.56\% of pictures against 12.62\% for Frozen, or 2.67 versus 6.06 pictures per clip. Prog lowers the latter rate to 12.33\%. The HD comparison favors H.265 with reference selection when uninterrupted playback is the priority.
+
+Figure~\ref{fig:film} shows what a successful rescue buys within that distribution. At $t=7$ the effective SINR on ParkJoy falls to about 9.47~dB while the Prog predictor still expects 15.11~dB. The first block fails. Combining produces a 26.05-dB base while IR-P repeats its last picture at 18.44~dB. That base supports a full update on the very next picture. The local gain comes from preserving the motion and a usable prediction state through the same fade.
+
+\section{Scope and Conclusion}
+\subsection{Deployment Scope}
+The measurements describe a single scheduled user at fixed rank two. The two transmissions share one channel snapshot and one pilot charge. Real scheduling can change channel correlation between transmissions, introduce queueing, require fresh pilots and delay source acceptance. The trace clock preserves a specified correlation across consecutive pictures. Physical blockage duration and throughput under multiuser load require a scheduler running on radio time.
+
+Our simulation assumes the source report arrives before the next dependent encode. Independent preprocessing can overlap the exchange, but the canonical full P decode alone exceeds a 30-frame/s interval. Our Python and PyTorch reference uses eager operations, checked entropy decoding and a CPU path for authoritative computation. It uses neither TensorRT fusion nor the custom CUDA inference kernels of optimized codecs~\cite{rt}. A deployment would need accelerated deterministic kernels or use an older confirmed parent, wait or refresh when a report is late. The hardware replay covers a shared Xeon runtime and A800 precision profiles. The wireless experiments use homogeneous arithmetic to isolate transport.
+
+The coding comparisons cover low-delay single-reference configurations. Conventional paths repeat a missing picture without motion extrapolation. Learned completion requires a received prefix. General packet-loss concealment, unrestricted VVC and longer DAVIS runs remain separate evaluations. 
+
+\subsection{Conclusion}
+A partial picture earns its place in a wireless video stream when it can become a shared reference and its missing detail costs less than the freezes it prevents. Canonical evaluation and guarded selection make that reference usable. At matched charge, the clearest benefit of the frozen codec is fewer stalls. Joint tuning buys more continuity by moving information into the prefix, with lower full-picture quality. At 720p, H.265 with reference selection still holds less often. The scheduler should price both delivery and full reconstruction.
+
+\appendices
+\section{Wire Header and Reproducibility Protocol}
+In the 16-bit profile the first byte contains the intra flag, part flag, padding flag, two cut bits, two scale bits and parent sequence bit, most significant first. Byte one holds six QP bits and a two-bit salt (step modulo four). Bytes two and three carry the parent CRC in big-endian order. Intra packets set parent bit and tag to zero. Padding begins with hexadecimal 80 followed by zeros. Strip it and clear its flag before parsing the stream.
+
+CRC-16-CCITT uses polynomial 1021 and initial value FFFF in hexadecimal, without reflection or final XOR. The check value for the digits 1 through 9 is 29B1. Serialize picture then optional feature, each as four big-endian unsigned 32-bit dimensions followed by little-endian signed Q4.12 entries in batch, channel, height, width order. Append the salt as one byte. Negotiate model, geometry, arithmetic and tag width before the session.
+
+For source curves use neural QPs 8, 20, 32, 44, 54 and 63 and conventional QPs 22, 27, 32, 37, 42 and 48. Exclude encoder identification SEI. Count entropy bytes for mono, both framed packets for full and one for base. Recreate each trace at its exact clip length with the same name and seed. Earlier Xiph checks covered foreman, bus, city, coastguard, harbour, mobile, soccer, crew, football and hall\_monitor. The supplement contains sequence hashes, charge histories, paired tests and table code.
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+\end{document}

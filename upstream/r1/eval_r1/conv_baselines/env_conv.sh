@@ -1,0 +1,10 @@
+source "$(dirname "${BASH_SOURCE[0]}")/../../arena_r1/env.sh"
+export CONV=$ROOT/runtime_r1/eval_conv
+export HOME=$CONV TMPDIR=$CONV TMP=$CONV TEMP=$CONV
+export CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=1 OMP_NUM_THREADS=1
+export CUDA_CACHE_PATH=$CONV/cuda NUMBA_CACHE_DIR=$CONV/numba TRITON_CACHE_DIR=$CONV/triton TORCHINDUCTOR_CACHE_DIR=$CONV/inductor
+export XDG_CONFIG_HOME=$CONV/conf XDG_DATA_HOME=$CONV/share MPLCONFIGDIR=$CONV/mpl HF_HOME=$CONV/hf
+export XDG_CACHE_HOME=$CONV/cache RUFF_CACHE_DIR=$CONV/ruff PIP_CACHE_DIR=$CONV/pip
+export PYTHONPYCACHEPREFIX=$CONV/pycache
+# Avoid allocator-dependent 64x64 x265 replay in this build.
+export MALLOC_PERTURB_=255

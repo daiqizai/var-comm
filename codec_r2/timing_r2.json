@@ -1,0 +1,230 @@
+{
+  "threads": 16,
+  "torch": "2.11.0+cu128",
+  "method": "First DAVIS cal clip, 256x256 QP32. 4 warmups then synchronized wall time, batch one. Prior includes context, hyper synthesis, masked quantization and CDF index generation. Excludes analysis, transfers of y/z, rANS and reconstruction. End-to-end times use a cached parent tag. CRC timing uses a fresh GPU parent.",
+  "crc": {
+    "n": 30,
+    "mean_ms": 3.596892866666666,
+    "median_ms": 3.3089205,
+    "p95_ms": 5.5155349499999975
+  },
+  "parameters": {
+    "video": 589728,
+    "feature": 320256,
+    "image": 904384
+  },
+  "rows": [
+    {
+      "kind": "I",
+      "profile": "native_fp32",
+      "prior": {
+        "n": 30,
+        "mean_ms": 7.668309633333333,
+        "median_ms": 7.4734885,
+        "p95_ms": 8.508538549999999
+      },
+      "encode": {
+        "n": 30,
+        "mean_ms": 17.698695533333332,
+        "median_ms": 16.50919,
+        "p95_ms": 24.78689094999999
+      },
+      "decode": {
+        "n": 30,
+        "mean_ms": 14.15272723333333,
+        "median_ms": 13.318068499999999,
+        "p95_ms": 19.06642835
+      },
+      "base_map": {
+        "n": 30,
+        "mean_ms": 13.447064199999998,
+        "median_ms": 12.4489525,
+        "p95_ms": 18.599969849999997
+      },
+      "base_lca": {
+        "n": 30,
+        "mean_ms": 13.608984499999996,
+        "median_ms": 13.1451845,
+        "p95_ms": 16.349146649999994
+      }
+    },
+    {
+      "kind": "I",
+      "profile": "cpu_nchw",
+      "prior": {
+        "n": 30,
+        "mean_ms": 45.723032266666664,
+        "median_ms": 45.1039415,
+        "p95_ms": 52.21334584999998
+      },
+      "encode": {
+        "n": 30,
+        "mean_ms": 130.50017179999998,
+        "median_ms": 130.4809075,
+        "p95_ms": 140.79364755
+      },
+      "decode": {
+        "n": 30,
+        "mean_ms": 126.38488,
+        "median_ms": 124.9432035,
+        "p95_ms": 136.12585099999998
+      }
+    },
+    {
+      "kind": "I",
+      "profile": "cpu_channels_last",
+      "prior": {
+        "n": 30,
+        "mean_ms": 36.960632833333335,
+        "median_ms": 36.380281999999994,
+        "p95_ms": 41.23540129999999
+      },
+      "encode": {
+        "n": 30,
+        "mean_ms": 111.60939639999997,
+        "median_ms": 110.09277699999998,
+        "p95_ms": 123.38668839999998
+      },
+      "decode": {
+        "n": 30,
+        "mean_ms": 94.21624116666665,
+        "median_ms": 92.873156,
+        "p95_ms": 102.13170865
+      },
+      "native_synthesis_diff_q412": {
+        "frame": 21,
+        "feature": 0
+      },
+      "native_index_differences": {
+        "fp32": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "tf32": [
+          51,
+          81,
+          295,
+          427
+        ]
+      },
+      "base_map": {
+        "n": 30,
+        "mean_ms": 96.33289309999999,
+        "median_ms": 96.4085665,
+        "p95_ms": 102.38689959999999
+      },
+      "base_lca": {
+        "n": 30,
+        "mean_ms": 99.64572056666665,
+        "median_ms": 99.3891375,
+        "p95_ms": 104.30067429999998
+      }
+    },
+    {
+      "kind": "P",
+      "profile": "native_fp32",
+      "prior": {
+        "n": 30,
+        "mean_ms": 4.468001866666667,
+        "median_ms": 4.3578425,
+        "p95_ms": 4.71763105
+      },
+      "encode": {
+        "n": 30,
+        "mean_ms": 8.902972533333333,
+        "median_ms": 8.652916000000001,
+        "p95_ms": 10.2703369
+      },
+      "decode": {
+        "n": 30,
+        "mean_ms": 7.747706699999999,
+        "median_ms": 7.5872525,
+        "p95_ms": 9.136228
+      },
+      "base_map": {
+        "n": 30,
+        "mean_ms": 7.1328787333333326,
+        "median_ms": 6.6957375,
+        "p95_ms": 8.507633299999998
+      },
+      "base_lca": {
+        "n": 30,
+        "mean_ms": 8.715609633333333,
+        "median_ms": 8.3989005,
+        "p95_ms": 9.39928215
+      }
+    },
+    {
+      "kind": "P",
+      "profile": "cpu_nchw",
+      "prior": {
+        "n": 30,
+        "mean_ms": 40.642821399999995,
+        "median_ms": 40.5271795,
+        "p95_ms": 42.24813465
+      },
+      "encode": {
+        "n": 30,
+        "mean_ms": 80.50951913333333,
+        "median_ms": 80.27613349999999,
+        "p95_ms": 84.3471295
+      },
+      "decode": {
+        "n": 30,
+        "mean_ms": 90.66359863333334,
+        "median_ms": 91.3513175,
+        "p95_ms": 97.8258342
+      }
+    },
+    {
+      "kind": "P",
+      "profile": "cpu_channels_last",
+      "prior": {
+        "n": 30,
+        "mean_ms": 39.7073396,
+        "median_ms": 39.1883985,
+        "p95_ms": 42.459345049999996
+      },
+      "encode": {
+        "n": 30,
+        "mean_ms": 62.39098846666666,
+        "median_ms": 61.1431585,
+        "p95_ms": 70.88259774999999
+      },
+      "decode": {
+        "n": 30,
+        "mean_ms": 54.363733966666665,
+        "median_ms": 53.9752115,
+        "p95_ms": 58.83654844999999
+      },
+      "native_synthesis_diff_q412": {
+        "frame": 41,
+        "feature": 79
+      },
+      "native_index_differences": {
+        "fp32": [
+          0,
+          0
+        ],
+        "tf32": [
+          35,
+          78
+        ]
+      },
+      "base_map": {
+        "n": 30,
+        "mean_ms": 69.74365923333333,
+        "median_ms": 69.8976445,
+        "p95_ms": 73.85514384999999
+      },
+      "base_lca": {
+        "n": 30,
+        "mean_ms": 78.86944286666666,
+        "median_ms": 78.7260665,
+        "p95_ms": 84.0071598
+      }
+    }
+  ]
+}
