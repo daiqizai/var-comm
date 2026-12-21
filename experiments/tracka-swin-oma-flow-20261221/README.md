@@ -5,6 +5,13 @@
 ## 1. Clone & Continue Immediately
 
 ```bash
+# Option 1 (Fastest — skips historical main-branch folders, clones in ~5s):
+git clone --filter=blob:none --sparse -b tracka/swin-oma-flow-v1 https://github.com/daiqizai/var-comm.git
+cd var-comm
+git sparse-checkout set configs docs scripts src tests tools experiments/tracka-swin-oma-flow-20261221
+cd experiments/tracka-swin-oma-flow-20261221
+
+# Option 2 (Full repository checkout):
 git clone -b tracka/swin-oma-flow-v1 https://github.com/daiqizai/var-comm.git
 cd var-comm/experiments/tracka-swin-oma-flow-20261221
 ```
