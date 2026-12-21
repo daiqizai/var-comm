@@ -566,8 +566,8 @@ def render_clean_figB7(m: dict[str, Any]) -> None:
     fk32_a = m["exp3_hard_vs_soft_and_flow_vs_res"]["flow_vs_res_kodak24"]["cbr1_48_k32"]
     bars_a = [
         ("w/o\nv_noise\n(−2dB)", max(0.0, lo["Full_UCLR"]["psnr"] - lo["wo_NoiseVar_v_c"]["psnr"]), PALETTE["blue_main"], ""),
-        ("Hard-ML\nRetr.\n(−2dB Q4)", max(0.0, hk["Soft_Full_QPSK"]["-2"]["psnr"] - hk["Hard_Retrained_QPSK"]["-2"]["psnr"]), PALETTE["red_strong"], "//"),
-        ("w/o\n1/(3L²)\n(18dB Q4)", max(0.0, hi["Full_UCLR"]["psnr"] - hi["wo_QuantFloor_1_3L2"]["psnr"]), PALETTE["gold"], "\\\\"),
+        ("Hard-ML\nRetr.\n(−2dB)", max(0.0, hk["Soft_Full_QPSK"]["-2"]["psnr"] - hk["Hard_Retrained_QPSK"]["-2"]["psnr"]), PALETTE["red_strong"], "//"),
+        ("w/o\n1/(3L²)\n(18dB)", max(0.0, hi["Full_UCLR"]["psnr"] - hi["wo_QuantFloor_1_3L2"]["psnr"]), PALETTE["gold"], "\\\\"),
         ("w/o\nUCLR\n(18dB)", max(0.0, fk32_a["Ours_ResRefiner_NoFM_36M"]["18"]["psnr"] - fk32_a["Ours_NoFlow_Perc_33M"]["18"]["psnr"]), PALETTE["teal"], ".."),
     ]
     xp = np.arange(len(bars_a))
@@ -633,7 +633,7 @@ def render_clean_figB7(m: dict[str, Any]) -> None:
     ax3.set_xlim(lo_v, hi_v)
     ax3.set_ylim(lo_v, hi_v)
     style_grid(ax3, "both")
-    ax3.set_xlabel("Predicted Posterior RMSE σ_tot")
+    ax3.set_xlabel(r"Predicted Posterior RMSE ($\sigma_{\mathrm{tot}}$)")
     ax3.set_ylabel("Empirical Conditional RMSE")
     ax3.set_title("(c) Clean-V3 Calibration (8 dB)", fontsize=7.8)
     ax3.legend(loc="upper left", fontsize=5.5, handlelength=1.55)
