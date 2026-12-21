@@ -48,7 +48,7 @@ import torch.nn.functional as F
 import formal_common as fc
 import oma_v2_models as om
 
-CKPT_DIR = fc.FORMAL_ROOT / "checkpoints"
+CKPT_DIR = fc.CKPT_LOCAL
 RES_DIR = fc.FORMAL_ROOT / "results"
 for _d in (CKPT_DIR, RES_DIR):
     _d.mkdir(parents=True, exist_ok=True)
@@ -62,6 +62,7 @@ class NRLDPCWordVar:
     """Exact `sym_len = 4 * (256 - R)` complex-symbol 3GPP 5G NR LDPC Transport Block codec."""
 
     def __init__(self, mcs: int, dl_lib: ct.CDLL, sym_len: int = 1008) -> None:
+        fc._require_py3gpp()
         self.mcs = mcs
         self.LEN = sym_len
         self.q, self.r = fc.MCS_TABLE_3GPP[mcs]
@@ -1427,12 +1428,16 @@ def run_smoke_test(device: torch.device) -> None:
     np.random.seed(20260001)
     print("[Smoke] Running isolated gradient, dataset-disjointness, CAZAC all-lag, puncturing & seed-parity checks...", flush=True)
 
-    # 1) Dataset 0/200 calibration48 disjointness check
-    im_u8, _, _ = fc.load_imagenet_ext200(200)
-    cal_npz = np.load(fc.AUDIT_DIR / "inputs/calibration48.npz", allow_pickle=False)
-    cal_h = {hashlib.sha256(np.ascontiguousarray(cal_npz["pixels"][i])).hexdigest() for i in range(len(cal_npz["pixels"]))}
-    im_h = {hashlib.sha256(np.ascontiguousarray(im_u8[i])).hexdigest() for i in range(len(im_u8))}
-    assert len(im_h & cal_h) == 0, f"Calibration48 overlap not zero: {len(im_h & cal_h)}"
+    # 1) Dataset 0/200 calibration48 disjointness check via repository-bundled SHA-256 manifest
+    cal_ids, cal_h = fc.load_calibration48_manifest()
+    assert len(cal_ids) == 48 and len(cal_h) == 48
+    if fc.has_imagenet_ext200():
+        im_u8, _, im_ids = fc.load_imagenet_ext200(200)
+        im_h = {hashlib.sha256(np.ascontiguousarray(im_u8[i])).hexdigest() for i in range(len(im_u8))}
+        assert len(im_h & cal_h) == 0 and len(set(im_ids) & cal_ids) == 0, "Calibration48 overlap not zero!"
+        cal_msg = "cal48_overlap=0/200"
+    else:
+        cal_msg = "cal48_manifest=48_verified(ext200_unmounted)"
 
     # 2) Even-length CAZAC Zadoff-Chu across EVERY nonzero cyclic lag (1..N-1)
     for rp in (1, 2, 4, 8):
@@ -1453,9 +1458,10 @@ def run_smoke_test(device: torch.device) -> None:
             assert abs(frac_zero - exp_zero) < 1e-6, f"Puncturing zero-fraction mismatch k={rk}, R={rp}: {frac_zero} vs {exp_zero}"
 
     # 4) Verify Gated OMA at step-0 initialization equals Subband-LMMSE AND isolated `unc_loss` has zero leak into MSE net!
+    use_pre = fc.has_swin_pretrained_ckpt()
     x = torch.rand((2, 3, 256, 256), device=device)
-    mdl_lmmse = om.build_seeded_codec(20261234, "subband_lmmse", use_flow=False, device=device).eval()
-    mdl_oma = om.build_seeded_codec(20261234, "oma", use_flow=False, fixed_zc_probes=True, device=device).eval()
+    mdl_lmmse = om.build_seeded_codec(20261234, "subband_lmmse", use_flow=False, pretrained=use_pre, device=device).eval()
+    mdl_oma = om.build_seeded_codec(20261234, "oma", use_flow=False, fixed_zc_probes=True, pretrained=use_pre, device=device).eval()
     g_a = torch.Generator(device=device).manual_seed(555)
     g_b = torch.Generator(device=device).manual_seed(555)
     y_lm = mdl_lmmse.forward_codec(x, lambda f: om.apply_literature_named_channel(f, "awgn", snr_db=10.0, generator=g_a)[0], rate_k=32, flow_steps=0, alpha=0.0)
@@ -1479,8 +1485,8 @@ def run_smoke_test(device: torch.device) -> None:
     assert g_leak_symnet is None and g_leak_enc is None, "unc_loss leaked gradients into MSE equalizer or encoder!"
 
     # 5) Verify pre-constructor seed parity & isolated `fm_loss` velocity gradient
-    mdl_dir = om.build_seeded_codec(20261241, "oma", use_flow=True, flow_guidance="direct_refiner", device=device)
-    mdl_fl = om.build_seeded_codec(20261241, "oma", use_flow=True, flow_guidance="full", device=device)
+    mdl_dir = om.build_seeded_codec(20261241, "oma", use_flow=True, flow_guidance="direct_refiner", pretrained=use_pre, device=device)
+    mdl_fl = om.build_seeded_codec(20261241, "oma", use_flow=True, flow_guidance="full", pretrained=use_pre, device=device)
     assert sum(p.numel() for p in mdl_dir.parameters()) == sum(p.numel() for p in mdl_fl.parameters())
     for k_sd, t_sd in mdl_dir.state_dict().items():
         assert torch.equal(t_sd, mdl_fl.state_dict()[k_sd]), f"Pre-constructor seed parity failed on {k_sd}!"
@@ -1494,7 +1500,7 @@ def run_smoke_test(device: torch.device) -> None:
             raise AssertionError("Fail-closed loader did not reject fixed_zc mismatch!")
         except ValueError:
             pass
-        mdl_oma_4r = om.build_seeded_codec(20261234, "oma", use_flow=False, fixed_zc_probes=False, device=device).eval()
+        mdl_oma_4r = om.build_seeded_codec(20261234, "oma", use_flow=False, fixed_zc_probes=False, pretrained=use_pre, device=device).eval()
         om.save_verified_ckpt(mdl_oma_4r, tmp_p, head_only=False, use_fp16=False)
         om.load_verified_ckpt(mdl_fl, tmp_p, device)
     finally:
@@ -1514,7 +1520,7 @@ def run_smoke_test(device: torch.device) -> None:
     assert float(g_fm_only.abs().max().item()) > 0.0, "Isolated fm_loss gradient is zero!"
 
     print(
-        f"[Smoke] ALL PHASE-3 CHECKS VERIFIED: cal48_overlap=0/200, CAZAC_all_lags<1e-6, "
+        f"[Smoke] ALL PHASE-3 CHECKS VERIFIED (pretrained={use_pre}): {cal_msg}, CAZAC_all_lags<1e-6, "
         f"LMMSE_init_floor_diff={init_diff:.1e}, unc_leak=None, isolated_fm_grad={g_fm_only.abs().max().item():.2e}",
         flush=True,
     )
@@ -1527,7 +1533,7 @@ def main() -> None:
     ap.add_argument("--steps_flow", type=int, default=1600)
     args = ap.parse_args()
 
-    device = torch.device("cuda:0")
+    device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
     if args.stage == "smoke":
         run_smoke_test(device)
         return

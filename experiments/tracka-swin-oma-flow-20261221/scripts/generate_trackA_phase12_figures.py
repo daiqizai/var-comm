@@ -421,7 +421,7 @@ def render_figA3(res: dict[str, Any]) -> None:
 
 @torch.no_grad()
 def render_figA4() -> None:
-    device = torch.device("cuda:0")
+    device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
     _, k_u8, k_t = fc.load_kodak24_fullres()
     lpips_fn = fc.build_offline_lpips_loss(device)
     nr_eng = fc.Authentic5GNRLDPCEngine()
@@ -698,7 +698,27 @@ def render_figA6(res: dict[str, Any]) -> None:
     save_pub_figure(fig, "figA6_overhead_nfe_latency")
 
 
+def _can_render_figA4_live() -> bool:
+    return (
+        fc.has_swin_pretrained_ckpt()
+        and fc.resolve_ckpt_path("hua_icl_gauss_mcbr.pt", required=False) is not None
+        and fc.resolve_ckpt_path("ours_a2_4ring_det_mcbr.pt", required=False) is not None
+        and fc.resolve_ckpt_path("ours_full_oma_flow_head.pt", required=False) is not None
+        and fc.nr is not None
+    )
+
+
 def main() -> None:
+    import argparse
+
+    ap = argparse.ArgumentParser()
+    ap.add_argument(
+        "--skip-figA4-if-no-ckpts",
+        action="store_true",
+        help="Skip live checkpoint forward pass for Fig. A4 if gitignored model weights are not yet synced locally.",
+    )
+    args = ap.parse_args()
+
     apply_publication_style()
     res_p = rp.RES_DIR / "results_trackA_phase3_complete.json"
     res = json.loads(res_p.read_text())
@@ -707,8 +727,11 @@ def main() -> None:
     render_figA3(res)
     render_figA5(res)
     render_figA6(res)
-    render_figA4()
-    print("[figures4papers] All 6 Track-A Phase-3 publication figures exported successfully!", flush=True)
+    if args.skip_figA4_if_no_ckpts and not _can_render_figA4_live():
+        print("  [figures4papers] Skipped live Fig. A4 forward pass (checkpoints not synced; existing figA4 preserved).", flush=True)
+    else:
+        render_figA4()
+    print("[figures4papers] All Track-A Phase-3 publication figures exported successfully!", flush=True)
 
 
 if __name__ == "__main__":

@@ -777,6 +777,7 @@ class SwinTrackACodecV2(nn.Module):
         use_flow: bool = True,
         flow_guidance: str = "full",  # "full" | "direct_refiner" | "hua_flow"
         fixed_zc_probes: bool = False,
+        pretrained: bool = True,
         device: torch.device | str = "cuda:0",
     ) -> None:
         super().__init__()
@@ -786,8 +787,9 @@ class SwinTrackACodecV2(nn.Module):
         self.use_flow = use_flow
         self.flow_guidance = flow_guidance
         self.fixed_zc_probes = fixed_zc_probes
+        self.pretrained_backbone = bool(pretrained)
 
-        base = fc.build_official_swinjscc(pretrained=True, device=device)
+        base = fc.build_official_swinjscc(pretrained=self.pretrained_backbone, device=device)
         self.encoder = base.encoder
         self.decoder = base.decoder
         self.encoder.patch_embed.requires_grad_(False)
@@ -1004,10 +1006,13 @@ class SwinTrackACodecV2(nn.Module):
 _BASE_SWIN_CPU_SD: dict[str, Tensor] | None = None
 
 
-def _get_base_swin_cpu_sd() -> dict[str, Tensor]:
+def _get_base_swin_cpu_sd(*, required: bool = True) -> dict[str, Tensor] | None:
     global _BASE_SWIN_CPU_SD
     if _BASE_SWIN_CPU_SD is None:
-        _BASE_SWIN_CPU_SD = torch.load(fc.SWIN_CKPT, map_location="cpu", weights_only=True)
+        ckpt_p = fc.get_swin_pretrained_ckpt(required=required)
+        if ckpt_p is None:
+            return None
+        _BASE_SWIN_CPU_SD = torch.load(ckpt_p, map_location="cpu", weights_only=True)
     return _BASE_SWIN_CPU_SD
 
 
@@ -1030,7 +1035,7 @@ def save_verified_ckpt(
     meta: dict[str, Any] | None = None,
 ) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    base_sd = _get_base_swin_cpu_sd()
+    base_sd = _get_base_swin_cpu_sd(required=False) if (not head_only and model.pretrained_backbone) else None
     payload: dict[str, Tensor] = {}
     unchanged_base_keys: list[str] = []
     head_prefixes = ("flow.", "op_flow_proj.", "perc_adapter.", "dummy_op_tokens")
@@ -1038,7 +1043,7 @@ def save_verified_ckpt(
         if head_only and not (k.startswith(head_prefixes) or ".lora_" in k):
             continue
         v_cpu = v.detach().cpu()
-        if not head_only and k in base_sd and v_cpu.shape == base_sd[k].shape:
+        if not head_only and base_sd is not None and k in base_sd and v_cpu.shape == base_sd[k].shape:
             if torch.equal(v_cpu, base_sd[k]):
                 unchanged_base_keys.append(k)
                 continue
@@ -1074,7 +1079,14 @@ def load_verified_ckpt(
     """Strictly fail-closed checkpoint loader validating manifest presence, role, variant, probe config,
     flow_guidance, official unchanged-backbone membership, shape parity, and tensor finiteness."""
     if not path.exists():
-        raise FileNotFoundError(f"Missing required checkpoint: {path}")
+        alt = fc.resolve_ckpt_path(path.name, required=False)
+        if alt is not None:
+            path = alt
+        else:
+            raise FileNotFoundError(
+                f"Missing required checkpoint: {path}. Run `bash scripts/sync_assets.sh` (on cluster) "
+                f"or place `{path.name}` under {fc.CKPT_LOCAL}."
+            )
     obj = torch.load(path, map_location="cpu", weights_only=True)
     if not isinstance(obj, dict) or "tensors" not in obj or "manifest" not in obj or not isinstance(obj["manifest"], dict) or not obj["manifest"]:
         raise ValueError(f"Malformed or manifest-missing checkpoint rejected: {path}")
@@ -1108,9 +1120,10 @@ def load_verified_ckpt(
             raise ValueError(
                 f"Probe-config mismatch loading {path.name}: ckpt fixed_zc={manifest.get('fixed_zc_probes')} vs model={model.fixed_zc_probes}"
             )
-        base_sd = _get_base_swin_cpu_sd()
         unchanged_list = obj.get("unchanged_base_keys", [])
         unchanged = set(unchanged_list)
+        base_sd = _get_base_swin_cpu_sd(required=True) if unchanged else {}
+        assert base_sd is not None
         for uk in unchanged:
             if uk not in base_sd:
                 raise ValueError(f"Non-backbone key {uk} illegally declared in unchanged_base_keys in {path.name}")

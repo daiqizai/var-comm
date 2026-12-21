@@ -28,6 +28,7 @@ import json
 import math
 import os
 import pickle
+import shutil
 import subprocess
 import sys
 from types import ModuleType, SimpleNamespace as NS
@@ -42,10 +43,13 @@ sys.dont_write_bytecode = True
 FORMAL_ROOT = Path(os.environ.get("TRACKA_ROOT", Path(__file__).resolve().parents[1]))
 ARTIFACT_DIR = FORMAL_ROOT / "figures"
 CONFIG_LOCAL = FORMAL_ROOT / "configs"
-CACHE_LOCAL = FORMAL_ROOT / "cache"
+CACHE_LOCAL = Path(os.environ.get("TRACKA_CACHE_DIR", FORMAL_ROOT / "cache"))
+CKPT_LOCAL = Path(os.environ.get("TRACKA_CKPT_DIR", FORMAL_ROOT / "checkpoints"))
+WEIGHTS_LOCAL = FORMAL_ROOT / "weights"
+DATA_LOCAL = Path(os.environ.get("TRACKA_DATA_DIR", FORMAL_ROOT / "data"))
 RUNTIME_LOCAL = Path(os.environ.get("TMPDIR", "/tmp")) / "tracka_swin_oma_flow_runtime"
 BPG_CACHE_LOCAL = RUNTIME_LOCAL / "bpg_cache"
-for _d in (FORMAL_ROOT, ARTIFACT_DIR, CONFIG_LOCAL, CACHE_LOCAL, RUNTIME_LOCAL, BPG_CACHE_LOCAL):
+for _d in (FORMAL_ROOT, ARTIFACT_DIR, CONFIG_LOCAL, CACHE_LOCAL, CKPT_LOCAL, RUNTIME_LOCAL, BPG_CACHE_LOCAL):
     _d.mkdir(parents=True, exist_ok=True)
 
 os.environ.setdefault("TMPDIR", str(RUNTIME_LOCAL))
@@ -62,16 +66,29 @@ from torchvision.models import ConvNeXt_Tiny_Weights, convnext_tiny
 from torchvision.transforms import InterpolationMode
 from torchvision.transforms import functional as tvf
 
-# Read-only external asset roots on PFS
+# Bundled repository-native pure-source/config paths + optional read-only PFS fallback roots
+_PFS_DISABLED = os.environ.get("TRACKA_DISABLE_CLUSTER_PFS", "0") == "1"
+SWIN_BACKBONE_SRC = FORMAL_ROOT / "src/swinjscc_backbone"
+NR_DECODE_CPP_SRC = FORMAL_ROOT / "src/csrc/nr_decode.cpp"
+SWIN_TEMPLATE_JSON = CONFIG_LOCAL / "swinjscc_template.json"
+CALIBRATION48_MANIFEST_JSON = CONFIG_LOCAL / "calibration48_manifest.json"
+SWIN_CHAN_STATS_JSON = CONFIG_LOCAL / "swin_chan_stats_train64.json"
+
 TEAM_ROOT = Path("/mnt/pfs/pfs-yc2F4O/modelTeam")
+PFS_ARCHIVE = Path(
+    os.environ.get(
+        "TRACKA_PFS_ARCHIVE",
+        str(TEAM_ROOT / "liberai-checkpoint/liulu/var_comm/tracka_swin_oma_flow_20261221"),
+    )
+)
 LIULU_CODE = TEAM_ROOT / "code/liulu"
 UAP_DIR = LIULU_CODE / "analysis/uap_mimo_jscc_phase1_twc_20261207"
 UAP_DATA_DIR = UAP_DIR / "data"
 READONLY_KODAK_BPG = UAP_DIR / "runtime/bpg_cache_kodak24"
 AUDIT_DIR = LIULU_CODE / "analysis/dir2_baseline_audit_20261205"
-SWIN_VENDOR = AUDIT_DIR / "vendor/SwinJSCC"
-SWIN_CKPT = AUDIT_DIR / "weights/SwinJSCC_w_SAandRA_AWGN_HRimage_cbr_psnr_snr.model"
-SWIN_TEMPLATE_JSON = AUDIT_DIR / "results/template.json"
+SWIN_VENDOR = SWIN_BACKBONE_SRC
+SWIN_CKPT_NAME = "SwinJSCC_w_SAandRA_AWGN_HRimage_cbr_psnr_snr.model"
+SWIN_CKPT = AUDIT_DIR / f"weights/{SWIN_CKPT_NAME}"
 MB_RUNTIME = LIULU_CODE / "analysis/dir2_multibaseline_20261205/runtime"
 SEMTRACK_ROOT = LIULU_CODE / "analysis/semtrack_mimo_jscc_20261208"
 RUNTIME_ASSETS = LIULU_CODE / "var_comm_runtime_20261010/assets"
@@ -86,6 +103,74 @@ LPIPS_ALEX_PTH = RUNTIME_ASSETS / "frozen_namespace_v1/external/home/liulu/.loca
 ALEXNET_OWT_PTH = TEAM_ROOT / "liberai-tmp/liulu/liulu-var-comm/dir2_swinjscc_mismatch_v1/cache/torch/alexnet-owt-7be5be79.pth"
 COCO_VAL_DIR = LIULU_CODE / "public_vision_datasets/coco2017/val2017"
 COCO_CAPTIONS_JSON = LIULU_CODE / "public_vision_datasets/coco2017/annotations/captions_val2017.json"
+
+
+def _pfs_ok(p: Path) -> bool:
+    return (not _PFS_DISABLED) and p.exists()
+
+
+def resolve_ckpt_path(filename: str, *, required: bool = True) -> Path | None:
+    candidates: list[Path] = [
+        CKPT_LOCAL / filename,
+        WEIGHTS_LOCAL / filename,
+    ]
+    if not _PFS_DISABLED:
+        candidates.append(PFS_ARCHIVE / "checkpoints" / filename)
+        candidates.append(PFS_ARCHIVE / "backbone" / filename)
+    for c in candidates:
+        if c.exists():
+            return c
+    if required:
+        raise FileNotFoundError(
+            f"Missing checkpoint '{filename}'. Run `bash scripts/sync_assets.sh` (on cluster) "
+            f"or place it under {CKPT_LOCAL / filename} (or set TRACKA_CKPT_DIR)."
+        )
+    return None
+
+
+def resolve_cache_path(filename: str) -> Path | None:
+    local_p = CACHE_LOCAL / filename
+    if local_p.exists():
+        return local_p
+    if not _PFS_DISABLED:
+        arch_p = PFS_ARCHIVE / "cache" / filename
+        if arch_p.exists():
+            return arch_p
+    return None
+
+
+def get_swin_pretrained_ckpt(*, required: bool = True) -> Path | None:
+    env_p = os.environ.get("SWINJSCC_PRETRAINED_CKPT", "").strip()
+    if env_p:
+        p = Path(env_p)
+        if p.exists():
+            return p
+        if required:
+            raise FileNotFoundError(f"SWINJSCC_PRETRAINED_CKPT does not exist: {p}")
+    for c in (
+        WEIGHTS_LOCAL / SWIN_CKPT_NAME,
+        CKPT_LOCAL / SWIN_CKPT_NAME,
+    ):
+        if c.exists():
+            return c
+    if not _PFS_DISABLED:
+        for c in (
+            PFS_ARCHIVE / "backbone" / SWIN_CKPT_NAME,
+            SWIN_CKPT,
+        ):
+            if c.exists():
+                return c
+    if required:
+        raise FileNotFoundError(
+            f"Missing official SwinJSCC pretrained backbone '{SWIN_CKPT_NAME}'. "
+            f"Run `bash scripts/sync_assets.sh` (on cluster), place it at {WEIGHTS_LOCAL / SWIN_CKPT_NAME}, "
+            f"set SWINJSCC_PRETRAINED_CKPT, or instantiate with `pretrained=False`."
+        )
+    return None
+
+
+def has_swin_pretrained_ckpt() -> bool:
+    return get_swin_pretrained_ckpt(required=False) is not None
 
 # Calibrated on train_15k[:48] at nominal 10 dB (zero test-set leakage)
 SWIN_RATE_RMS: dict[int, float] = {
@@ -164,25 +249,28 @@ def paired_bootstrap_ci(diff: np.ndarray | Sequence[float], num_boot: int = 5000
 
 
 def build_offline_lpips_loss(device: torch.device | str) -> nn.Module:
-    """Offline differentiable LPIPS-Alex loss without network downloads."""
+    """Differentiable LPIPS-Alex loss using frozen offline weights when available, else standard lpips."""
     import lpips
     import torchvision.models as tv_models
 
-    orig_alexnet = tv_models.alexnet
+    if _pfs_ok(ALEXNET_OWT_PTH) and _pfs_ok(LPIPS_ALEX_PTH):
+        orig_alexnet = tv_models.alexnet
 
-    def _offline_alexnet(*_args, **_kwargs):
-        net = orig_alexnet(weights=None)
-        net.load_state_dict(torch.load(ALEXNET_OWT_PTH, map_location="cpu", weights_only=True))
-        return net
+        def _offline_alexnet(*_args, **_kwargs):
+            net = orig_alexnet(weights=None)
+            net.load_state_dict(torch.load(ALEXNET_OWT_PTH, map_location="cpu", weights_only=True))
+            return net
 
-    with mock.patch.object(tv_models, "alexnet", _offline_alexnet):
-        loss_fn = lpips.LPIPS(
-            net="alex",
-            version="0.1",
-            pretrained=True,
-            model_path=str(LPIPS_ALEX_PTH),
-            verbose=False,
-        ).to(device).eval()
+        with mock.patch.object(tv_models, "alexnet", _offline_alexnet):
+            loss_fn = lpips.LPIPS(
+                net="alex",
+                version="0.1",
+                pretrained=True,
+                model_path=str(LPIPS_ALEX_PTH),
+                verbose=False,
+            ).to(device).eval()
+    else:
+        loss_fn = lpips.LPIPS(net="alex", version="0.1", pretrained=True, verbose=False).to(device).eval()
     loss_fn.requires_grad_(False)
     return loss_fn
 
@@ -197,34 +285,51 @@ class FormalMetricEvaluator:
         self.device = torch.device(device)
         self.lpips_net = build_offline_lpips_loss(self.device)
 
-        vendor_dir = str(SEMTRACK_ROOT / "runtime/dists_vendor")
-        if vendor_dir not in sys.path:
-            sys.path.insert(0, vendor_dir)
-        old_pfx = sys.prefix
-        try:
-            sys.prefix = vendor_dir
+        dists_vendor = SEMTRACK_ROOT / "runtime/dists_vendor"
+        if _pfs_ok(dists_vendor):
+            vendor_dir = str(dists_vendor)
+            if vendor_dir not in sys.path:
+                sys.path.insert(0, vendor_dir)
+            old_pfx = sys.prefix
+            try:
+                sys.prefix = vendor_dir
+                from DISTS_pytorch import DISTS
+                self.dists_net = DISTS().to(self.device).eval()
+                self.dists_net.requires_grad_(False)
+            finally:
+                sys.prefix = old_pfx
+        else:
             from DISTS_pytorch import DISTS
             self.dists_net = DISTS().to(self.device).eval()
             self.dists_net.requires_grad_(False)
-        finally:
-            sys.prefix = old_pfx
 
-        self.clip_jit = torch.jit.load(str(CLIP_WEIGHTS), map_location=self.device).eval()
+        if _pfs_ok(CLIP_WEIGHTS):
+            self.clip_jit = torch.jit.load(str(CLIP_WEIGHTS), map_location=self.device).eval()
+        else:
+            import open_clip
+            clip_mdl, _, _ = open_clip.create_model_and_transforms("ViT-L-14", pretrained="openai", device=self.device)
+            self.clip_jit = clip_mdl.eval()
         for p in self.clip_jit.parameters():
             p.requires_grad = False
 
-        if str(DINO_ROOT) not in sys.path:
-            sys.path.insert(0, str(DINO_ROOT))
-        from dinov2.hub.backbones import dinov2_vitl14
-        with warnings.catch_warnings():
-            warnings.filterwarnings("ignore")
-            dino = dinov2_vitl14(pretrained=False)
-        dino.load_state_dict(torch.load(DINO_WEIGHTS, map_location="cpu", weights_only=True))
+        if _pfs_ok(DINO_ROOT) and _pfs_ok(DINO_WEIGHTS):
+            if str(DINO_ROOT) not in sys.path:
+                sys.path.insert(0, str(DINO_ROOT))
+            from dinov2.hub.backbones import dinov2_vitl14
+            with warnings.catch_warnings():
+                warnings.filterwarnings("ignore")
+                dino = dinov2_vitl14(pretrained=False)
+            dino.load_state_dict(torch.load(DINO_WEIGHTS, map_location="cpu", weights_only=True))
+        else:
+            dino = torch.hub.load("facebookresearch/dinov2", "dinov2_vitl14", pretrained=True)
         self.dino = dino.to(self.device).eval()
         self.dino.requires_grad_(False)
 
-        conv = convnext_tiny(weights=None)
-        conv.load_state_dict(torch.load(CONV_WEIGHTS, map_location="cpu", weights_only=True))
+        if _pfs_ok(CONV_WEIGHTS):
+            conv = convnext_tiny(weights=None)
+            conv.load_state_dict(torch.load(CONV_WEIGHTS, map_location="cpu", weights_only=True))
+        else:
+            conv = convnext_tiny(weights=ConvNeXt_Tiny_Weights.IMAGENET1K_V1)
         self.conv = conv.to(self.device).eval()
         self.conv.requires_grad_(False)
         self.conv_tf = ConvNeXt_Tiny_Weights.IMAGENET1K_V1.transforms(antialias=True)
@@ -386,13 +491,40 @@ class FormalMetricEvaluator:
 # ==============================================================================
 
 def load_imagenet_train_val() -> tuple[np.ndarray, np.ndarray]:
-    train_mmap = np.load(UAP_DATA_DIR / "train_15k.npy", mmap_mode="r")
-    val_u8 = np.array(np.load(UAP_DATA_DIR / "val_500.npy", mmap_mode="r"))
-    return train_mmap, val_u8
+    local_tr = DATA_LOCAL / "train_15k.npy"
+    local_va = DATA_LOCAL / "val_500.npy"
+    if local_tr.exists() and local_va.exists():
+        return np.load(local_tr, mmap_mode="r"), np.array(np.load(local_va, mmap_mode="r"))
+    if _pfs_ok(UAP_DATA_DIR / "train_15k.npy") and _pfs_ok(UAP_DATA_DIR / "val_500.npy"):
+        train_mmap = np.load(UAP_DATA_DIR / "train_15k.npy", mmap_mode="r")
+        val_u8 = np.array(np.load(UAP_DATA_DIR / "val_500.npy", mmap_mode="r"))
+        return train_mmap, val_u8
+    raise FileNotFoundError(
+        f"ImageNet-15.5k training arrays not found. Place `train_15k.npy` and `val_500.npy` (N,3,256,256 uint8) "
+        f"under {DATA_LOCAL} (or set TRACKA_DATA_DIR)."
+    )
 
 
 def load_kodak24_fullres() -> tuple[list[str], list[np.ndarray], list[Tensor]]:
-    files = sorted((AUDIT_DIR / "inputs").glob("kodim*.png"))
+    local_files = sorted((DATA_LOCAL / "kodak24").glob("kodim*.png")) if (DATA_LOCAL / "kodak24").exists() else []
+    if len(local_files) == 24:
+        files = local_files
+    else:
+        cached_k = resolve_cache_path("kodak24_fullres.pt")
+        if cached_k is not None:
+            obj = torch.load(cached_k, map_location="cpu", weights_only=False)
+            names = list(obj["names"])
+            u8_list = [np.ascontiguousarray(a) for a in obj["images_u8"]]
+            t_list = [torch.from_numpy(a).unsqueeze(0).float().div_(255.0) for a in u8_list]
+            assert len(names) == 24
+            return names, u8_list, t_list
+        if _pfs_ok(AUDIT_DIR / "inputs"):
+            files = sorted((AUDIT_DIR / "inputs").glob("kodim*.png"))
+        else:
+            raise FileNotFoundError(
+                f"Kodak24 lossless PNGs not found. Place `kodim01.png`..`kodim24.png` in {DATA_LOCAL / 'kodak24'} "
+                f"or run `bash scripts/sync_assets.sh`."
+            )
     assert len(files) == 24, f"Expected 24 Kodak images, got {len(files)}"
     names, u8_list, t_list = [], [], []
     for p in files:
@@ -405,13 +537,10 @@ def load_kodak24_fullres() -> tuple[list[str], list[np.ndarray], list[Tensor]]:
     return names, u8_list, t_list
 
 
-def load_imagenet_ext200(count: int = 200) -> tuple[np.ndarray, np.ndarray, list[str]]:
-    """Loads `count` ImageNet-1K 256x256 evaluation images strictly disjoint (0 overlap by ID & SHA-256)
-    from `train_15k.npy`, `val_500.npy`, AND `calibration48.npz` (`template.json`)."""
-    rev = SEMTRACK_ROOT / "review_v32_20261208"
-    orig_mmap = np.load(rev / "inputs/original_u8.npy", mmap_mode="r")
-    selected = json.loads((rev / "outputs/SemTrack_去重复验.json").read_text())["cohort"]["selected"]
-
+def load_calibration48_manifest() -> tuple[set[str], set[str]]:
+    if CALIBRATION48_MANIFEST_JSON.exists():
+        obj = json.loads(CALIBRATION48_MANIFEST_JSON.read_text())
+        return set(obj["calibration_ids"]), set(obj["pixel_sha256"])
     cal_json = json.loads(SWIN_TEMPLATE_JSON.read_text())
     cal_npz = np.load(AUDIT_DIR / "inputs/calibration48.npz", allow_pickle=False)
     cal_ids = set(cal_json.get("calibration_ids", [])) | set(cal_npz["ids"].tolist())
@@ -419,6 +548,40 @@ def load_imagenet_ext200(count: int = 200) -> tuple[np.ndarray, np.ndarray, list
         hashlib.sha256(np.ascontiguousarray(cal_npz["pixels"][i])).hexdigest()
         for i in range(len(cal_npz["pixels"]))
     }
+    return cal_ids, cal_hashes
+
+
+def has_imagenet_ext200() -> bool:
+    return (
+        (DATA_LOCAL / "imagenet_ext200_clean.pt").exists()
+        or resolve_cache_path("imagenet_ext200_clean.pt") is not None
+        or _pfs_ok(SEMTRACK_ROOT / "review_v32_20261208/inputs/original_u8.npy")
+    )
+
+
+def load_imagenet_ext200(count: int = 200) -> tuple[np.ndarray, np.ndarray, list[str]]:
+    """Loads `count` ImageNet-1K 256x256 evaluation images strictly disjoint (0 overlap by ID & SHA-256)
+    from `train_15k.npy`, `val_500.npy`, AND `calibration48` (`calibration48_manifest.json`)."""
+    cal_ids, cal_hashes = load_calibration48_manifest()
+    for pt_cand in (DATA_LOCAL / "imagenet_ext200_clean.pt", resolve_cache_path("imagenet_ext200_clean.pt")):
+        if pt_cand is not None and pt_cand.exists() and count <= 200:
+            obj = torch.load(pt_cand, map_location="cpu", weights_only=False)
+            orig_u8 = np.array(obj["images_u8"][:count], copy=True)
+            targets = np.array(obj["targets"][:count], dtype=np.int64)
+            ids = list(obj["ids"][:count])
+            assert not (set(ids) & cal_ids), "Calibration48 ID overlap detected!"
+            im_h = {hashlib.sha256(np.ascontiguousarray(orig_u8[i])).hexdigest() for i in range(len(orig_u8))}
+            assert not (im_h & cal_hashes), "Calibration48 SHA-256 overlap detected!"
+            return orig_u8, targets, ids
+
+    rev = SEMTRACK_ROOT / "review_v32_20261208"
+    if not _pfs_ok(rev / "inputs/original_u8.npy"):
+        raise FileNotFoundError(
+            f"ImageNet-Ext200 evaluation bundle not found. Run `bash scripts/sync_assets.sh` (on cluster) "
+            f"or place `imagenet_ext200_clean.pt` under {DATA_LOCAL} / {CACHE_LOCAL}."
+        )
+    orig_mmap = np.load(rev / "inputs/original_u8.npy", mmap_mode="r")
+    selected = json.loads((rev / "outputs/SemTrack_去重复验.json").read_text())["cohort"]["selected"]
 
     clean_idxs: list[int] = []
     for idx, entry in enumerate(selected):
@@ -442,12 +605,24 @@ def load_imagenet_ext200(count: int = 200) -> tuple[np.ndarray, np.ndarray, list
 
 
 def load_coco256_val200(count: int = 200) -> tuple[np.ndarray, list[str], list[str]]:
-    cache_p = CACHE_LOCAL / f"coco256_val{count}.pt"
-    if cache_p.exists():
-        obj = torch.load(cache_p, map_location="cpu", weights_only=False)
+    resolved_cache = resolve_cache_path(f"coco256_val{count}.pt")
+    if resolved_cache is not None:
+        obj = torch.load(resolved_cache, map_location="cpu", weights_only=False)
         return obj["images_u8"], obj["captions"], obj["filenames"]
+    cache_p = CACHE_LOCAL / f"coco256_val{count}.pt"
 
-    ann = json.loads(COCO_CAPTIONS_JSON.read_text())
+    coco_val_dir = DATA_LOCAL / "coco2017/val2017" if (DATA_LOCAL / "coco2017/val2017").exists() else COCO_VAL_DIR
+    coco_cap_json = (
+        DATA_LOCAL / "coco2017/annotations/captions_val2017.json"
+        if (DATA_LOCAL / "coco2017/annotations/captions_val2017.json").exists()
+        else COCO_CAPTIONS_JSON
+    )
+    if not ((DATA_LOCAL / "coco2017/annotations/captions_val2017.json").exists() or _pfs_ok(coco_cap_json)):
+        raise FileNotFoundError(
+            f"COCO2017-Val200 cache/dataset not found. Run `bash scripts/sync_assets.sh` (on cluster) "
+            f"or place COCO2017 `val2017` & `annotations/captions_val2017.json` under {DATA_LOCAL / 'coco2017'}."
+        )
+    ann = json.loads(coco_cap_json.read_text())
     cap_by_id: dict[int, str] = {}
     for a in ann["annotations"]:
         iid = int(a["image_id"])
@@ -460,7 +635,7 @@ def load_coco256_val200(count: int = 200) -> tuple[np.ndarray, list[str], list[s
         iid = int(im["id"])
         if iid not in cap_by_id:
             continue
-        fp = COCO_VAL_DIR / im["file_name"]
+        fp = coco_val_dir / im["file_name"]
         if not fp.exists():
             continue
         pil = Image.open(fp).convert("RGB")
@@ -563,7 +738,8 @@ def build_official_swinjscc(pretrained: bool = True, device: torch.device | str 
     with redirect_stdout(io.StringIO()):
         model = SWINJSCC_CLS(args, cfg)
     if pretrained:
-        state = torch.load(SWIN_CKPT, map_location="cpu", weights_only=True)
+        ckpt_p = get_swin_pretrained_ckpt(required=True)
+        state = torch.load(ckpt_p, map_location="cpu", weights_only=True)
         model.load_state_dict(state, strict=True)
     for mod in model.modules():
         if "attn_mask" in mod._buffers:
@@ -644,10 +820,20 @@ def swin_decode_320(encoder: nn.Module, decoder: nn.Module, z_320: Tensor, snr_c
 def get_calibrated_swin_channel_stats(device: torch.device | str = "cuda:0") -> dict[int, dict[str, Tensor]]:
     """Computes fixed training-only per-channel mean & std on train_15k[:64] for k in {32, 64, 96}
     so per-channel Gaussian-to-uniform erf quantization is strictly zero-mean unit-variance with zero side-info."""
-    cache_p = CACHE_LOCAL / "swin_chan_stats_train64.pt"
-    if cache_p.exists():
-        raw = torch.load(cache_p, map_location=device, weights_only=True)
+    resolved_pt = resolve_cache_path("swin_chan_stats_train64.pt")
+    if resolved_pt is not None:
+        raw = torch.load(resolved_pt, map_location=device, weights_only=True)
         return {int(k): {"mean": v["mean"].to(device), "std": v["std"].to(device)} for k, v in raw.items()}
+    if SWIN_CHAN_STATS_JSON.exists():
+        raw_j = json.loads(SWIN_CHAN_STATS_JSON.read_text())
+        return {
+            int(k): {
+                "mean": torch.tensor(v["mean"], dtype=torch.float32, device=device).view(1, int(k), 1, 1),
+                "std": torch.tensor(v["std"], dtype=torch.float32, device=device).view(1, int(k), 1, 1),
+            }
+            for k, v in raw_j.items()
+        }
+    cache_p = CACHE_LOCAL / "swin_chan_stats_train64.pt"
     tr_mmap, _ = load_imagenet_train_val()
     xb = torch.from_numpy(np.array(tr_mmap[:64])).to(device, dtype=torch.float32).div_(255.0)
     swin = build_official_swinjscc(pretrained=True, device=device).eval()
@@ -827,12 +1013,62 @@ class SwinLatentEndpointFlow320(nn.Module):
 # 4. Authentic BPG 0.9.8 + 3GPP TS 38.212/38.214 5G NR LDPC Engine
 # ==============================================================================
 
-if str(MB_RUNTIME / "nrsite") not in sys.path:
-    sys.path.insert(0, str(MB_RUNTIME / "nrsite"))
+if not _PFS_DISABLED:
+    for _nrsite in (PFS_ARCHIVE / "runtime/nrsite", MB_RUNTIME / "nrsite"):
+        if _nrsite.exists() and str(_nrsite) not in sys.path:
+            sys.path.insert(0, str(_nrsite))
 
-import py3gpp as nr
-from py3gpp.nrDLSCHInfo import getZarray
-from py3gpp.nrLDPCEncode import _encode_thangaraj, _load_basegraph
+try:
+    import py3gpp as nr
+    from py3gpp.nrDLSCHInfo import getZarray
+    from py3gpp.nrLDPCEncode import _encode_thangaraj, _load_basegraph
+except ModuleNotFoundError:
+    nr = None  # type: ignore[assignment]
+    getZarray = None  # type: ignore[assignment]
+    _encode_thangaraj = None  # type: ignore[assignment]
+    _load_basegraph = None  # type: ignore[assignment]
+
+
+def _require_py3gpp() -> None:
+    if nr is None:
+        raise RuntimeError(
+            "3GPP 5G NR LDPC digital baseline requires `py3gpp`. Install with: `pip install py3gpp==0.6.0`."
+        )
+
+
+def get_or_build_nr_decode_so() -> Path:
+    """Resolves or auto-compiles bundled `src/csrc/nr_decode.cpp` into `RUNTIME_LOCAL / 'nr_decode.so'`."""
+    env_so = os.environ.get("TRACKA_NR_DECODE_SO", "").strip()
+    if env_so:
+        p = Path(env_so)
+        if p.exists():
+            return p
+        raise FileNotFoundError(f"TRACKA_NR_DECODE_SO does not exist: {p}")
+
+    local_so = RUNTIME_LOCAL / "nr_decode.so"
+    if local_so.exists() and (not NR_DECODE_CPP_SRC.exists() or local_so.stat().st_mtime >= NR_DECODE_CPP_SRC.stat().st_mtime):
+        return local_so
+
+    cxx = shutil.which("g++") or shutil.which("c++") or shutil.which("clang++")
+    if cxx is not None and NR_DECODE_CPP_SRC.exists():
+        tmp_so = RUNTIME_LOCAL / f"nr_decode.{os.getpid()}.tmp.so"
+        res = subprocess.run(
+            [cxx, "-O3", "-shared", "-fPIC", str(NR_DECODE_CPP_SRC), "-o", str(tmp_so)],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+        )
+        if res.returncode != 0:
+            tmp_so.unlink(missing_ok=True)
+            raise RuntimeError(f"Failed to compile {NR_DECODE_CPP_SRC} with {cxx}:\n{res.stdout}")
+        tmp_so.replace(local_so)
+        return local_so
+
+    if _pfs_ok(MB_RUNTIME / "nr_decode.so"):
+        return MB_RUNTIME / "nr_decode.so"
+    raise RuntimeError(
+        f"No C++ compiler (g++/clang++) found to compile {NR_DECODE_CPP_SRC}, and no prebuilt nr_decode.so set."
+    )
 
 RATES_3GPP = (
     120, 157, 193, 251, 308, 379, 449, 526, 602, 679,
@@ -865,6 +1101,7 @@ class NRLDPCWord1024:
     LEN = 1024
 
     def __init__(self, mcs: int, dl_lib: ct.CDLL) -> None:
+        _require_py3gpp()
         self.mcs = mcs
         self.q, self.r = MCS_TABLE_3GPP[mcs]
         self.E = self.LEN * self.q
@@ -937,7 +1174,8 @@ class Authentic5GNRLDPCEngine:
     """Real BPG 0.9.8 + 3GPP TS 38.212/38.214 5G NR LDPC codec returning decoded RGB images."""
 
     def __init__(self) -> None:
-        dl = ct.CDLL(str(MB_RUNTIME / "nr_decode.so"))
+        _require_py3gpp()
+        dl = ct.CDLL(str(get_or_build_nr_decode_so()))
         f32 = np.ctypeslib.ndpointer(dtype=np.float32, flags="C_CONTIGUOUS")
         i32 = np.ctypeslib.ndpointer(dtype=np.int32, flags="C_CONTIGUOUS")
         dl.nr_decode.argtypes = [f32, ct.c_int, ct.c_int, i32, i32, i32, ct.c_int]
@@ -984,13 +1222,14 @@ class Authentic5GNRLDPCEngine:
     def get_bpg_ladders(self, images_u8: list[np.ndarray], tag: str) -> list[list[dict[str, Any]]]:
         """Loads or builds real BPG 0.9.8 ladders (QP in {51, 49, ..., 23}).
         For Kodak24, reads pre-cached BPG files read-only from READONLY_KODAK_BPG without writing outside."""
-        pkl_p = CACHE_LOCAL / f"bpg_ladder_{tag}_n{len(images_u8)}.pkl"
-        if pkl_p.exists():
-            with pkl_p.open("rb") as fp:
+        resolved_pkl = resolve_cache_path(f"bpg_ladder_{tag}_n{len(images_u8)}.pkl")
+        if resolved_pkl is not None:
+            with resolved_pkl.open("rb") as fp:
                 return pickle.load(fp)
+        pkl_p = CACHE_LOCAL / f"bpg_ladder_{tag}_n{len(images_u8)}.pkl"
 
         qps = list(range(51, 22, -2))
-        if tag == "kodak24" and READONLY_KODAK_BPG.exists():
+        if tag == "kodak24" and _pfs_ok(READONLY_KODAK_BPG):
             ladders: list[list[dict[str, Any]]] = []
             for idx in range(len(images_u8)):
                 img_dir = READONLY_KODAK_BPG / f"img_{idx:03d}"
@@ -1013,11 +1252,33 @@ class Authentic5GNRLDPCEngine:
                 pickle.dump(ladders, fp)
             return ladders
 
-        # Local isolated BPG encoding inside scratch/formal_arena/bpg_cache/
+        # Local isolated BPG encoding inside RUNTIME_LOCAL / bpg_cache /
         work_dir = BPG_CACHE_LOCAL / tag
         work_dir.mkdir(parents=True, exist_ok=True)
-        bpg_pfx = MB_RUNTIME / "bpg-tools"
-        bpg_env = dict(os.environ, LD_LIBRARY_PATH=str(bpg_pfx / "lib") + os.pathsep + os.environ.get("LD_LIBRARY_PATH", ""))
+        env_bpg = os.environ.get("BPG_TOOLS_PREFIX", "").strip()
+        if env_bpg and (Path(env_bpg) / "bin/bpgenc").exists():
+            bpgenc_bin = str(Path(env_bpg) / "bin/bpgenc")
+            bpgdec_bin = str(Path(env_bpg) / "bin/bpgdec")
+            bpg_env = dict(os.environ, LD_LIBRARY_PATH=str(Path(env_bpg) / "lib") + os.pathsep + os.environ.get("LD_LIBRARY_PATH", ""))
+        elif shutil.which("bpgenc") and shutil.which("bpgdec"):
+            bpgenc_bin = str(shutil.which("bpgenc"))
+            bpgdec_bin = str(shutil.which("bpgdec"))
+            bpg_env = dict(os.environ)
+        elif _pfs_ok(PFS_ARCHIVE / "runtime/bpg-tools/bin/bpgenc"):
+            bpg_pfx = PFS_ARCHIVE / "runtime/bpg-tools"
+            bpgenc_bin = str(bpg_pfx / "bin/bpgenc")
+            bpgdec_bin = str(bpg_pfx / "bin/bpgdec")
+            bpg_env = dict(os.environ, LD_LIBRARY_PATH=str(bpg_pfx / "lib") + os.pathsep + os.environ.get("LD_LIBRARY_PATH", ""))
+        elif _pfs_ok(MB_RUNTIME / "bpg-tools/bin/bpgenc"):
+            bpg_pfx = MB_RUNTIME / "bpg-tools"
+            bpgenc_bin = str(bpg_pfx / "bin/bpgenc")
+            bpgdec_bin = str(bpg_pfx / "bin/bpgdec")
+            bpg_env = dict(os.environ, LD_LIBRARY_PATH=str(bpg_pfx / "lib") + os.pathsep + os.environ.get("LD_LIBRARY_PATH", ""))
+        else:
+            raise FileNotFoundError(
+                f"Neither precomputed BPG ladder `{pkl_p.name}` nor `bpgenc`/`bpgdec` binaries found. "
+                f"Run `bash scripts/sync_assets.sh` (on cluster) or install libbpg (`bpgenc`/`bpgdec` on PATH or set BPG_TOOLS_PREFIX)."
+            )
 
         def _worker(idx_arr: tuple[int, np.ndarray]) -> list[dict[str, Any]]:
             idx, arr_chw = idx_arr
@@ -1032,13 +1293,13 @@ class Authentic5GNRLDPCEngine:
                 rec_f = img_dir / f"q{q}.png"
                 if not rec_f.exists():
                     r1 = subprocess.run(
-                        [str(bpg_pfx / "bin/bpgenc"), "-q", str(q), "-m", "1", "-f", "420", "-e", "jctvc", "-o", str(bpg_f), str(src_png)],
+                        [bpgenc_bin, "-q", str(q), "-m", "1", "-f", "420", "-e", "jctvc", "-o", str(bpg_f), str(src_png)],
                         env=bpg_env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                     )
                     if r1.returncode != 0:
                         continue
                     r2 = subprocess.run(
-                        [str(bpg_pfx / "bin/bpgdec"), "-o", str(rec_f), str(bpg_f)],
+                        [bpgdec_bin, "-o", str(rec_f), str(bpg_f)],
                         env=bpg_env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                     )
                     if r2.returncode != 0:

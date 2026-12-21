@@ -2,24 +2,61 @@
 
 **Structured Multi-Amplitude Pilot Probing and Controllable Latent Refinement for Wireless Image JSCC Under RF Impairments**
 
-## Live Repository Structure
-- `src/`: Core neural codecs and physical protocol modules (`formal_common.py`, `oma_v2_models.py`).
-- `configs/`: Calibrated 5G NR LDPC MCS SINR thresholds (`nr5g_mcs_thresholds.json`).
-- `scripts/`:
-  - `run_phase12_train_and_eval.py`: End-to-end Stage-1A/1B meta-training, smoke verification, and 9-experiment evaluation (`--stage smoke | train_baselines | train_ours | train_all | eval_all | update_diag_a9`).
-  - `generate_trackA_phase12_figures.py`: Programmatic IEEE double-column (`7.14 in`) `figures4papers` figure suite (`figA1`–`figA6` in 600-DPI PNG and vector PDF).
-  - `build_ieee_latex_manuscript.py`: Programmatic `IEEEtran` LaTeX manuscript generator from `results/results_trackA_phase3_complete.json`.
-  - `build_verified_guide_tables.py` & `verify_guide_numbers.py`: Verbatim 110-row Markdown table generator and parity auditor.
-  - `run_tracka_pipeline.sh`: One-command live verification, figure generation, LaTeX PDF compilation, and pytest execution.
-- `tests/test_tracka_swin_oma_flow.py`: Repository-native path hygiene, CAZAC/interleaving bijection, and JSON/guide parity unit tests.
-- `results/`: Authoritative evaluation JSON (`results_trackA_phase3_complete.json`) and independent audit logs.
-- `figures/`: Publication figures (`figA1`–`figA6` PNG & vector PDF).
-- `paper_ieee/`: `IEEEtran` LaTeX source (`swin_oma_flow_ieee_twc.tex`), bibliography (`references.bib`), and compiled 11-page PDF (`swin_oma_flow_ieee_twc.pdf`).
-- `FINAL_REPORT_TRACKA_SWIN_OMA_FLOW_zh.md`: Comprehensive Chinese technical documentation.
-- `checkpoints/` & `cache/`: Local gitignored PFS directories holding the 8 trained FP32 `.pt` model checkpoints and dataset/BPG caches for instant in-place execution.
+## 1. Clone & Continue Immediately
 
-## Quick Verification & Build
 ```bash
-cd experiments/tracka-swin-oma-flow-20261221
+git clone -b tracka/swin-oma-flow-v1 https://github.com/daiqizai/var-comm.git
+cd var-comm/experiments/tracka-swin-oma-flow-20261221
+```
+
+### Scenario A — On Shared A800 Cluster (`Dev01` / `Dev02` / Any PFS Container)
+All pure-Python & C++ sources (`src/swinjscc_backbone/`, `src/csrc/nr_decode.cpp`) and JSON calibration manifests (`configs/*.json`) are tracked directly in Git. Gitignored model checkpoints (`checkpoints/*.pt`), official SwinJSCC pretrained weights, and evaluation caches are archived in `/mnt/pfs/pfs-yc2F4O/modelTeam/liberai-checkpoint/liulu/var_comm/tracka_swin_oma_flow_20261221` and discovered automatically:
+
+```bash
+# Optional: materialize local copies (or fast symlinks via `--link`) of checkpoints & caches into this clone
+bash scripts/sync_assets.sh --link    # or: bash scripts/sync_assets.sh --pull
+
+# Run full smoke test, regenerate all 6 figures, verify 110 table rows, compile IEEE PDF, and run pytest
 bash scripts/run_tracka_pipeline.sh
 ```
+
+After training new checkpoints locally, archive them back to persistent PFS storage with:
+```bash
+bash scripts/sync_assets.sh --push-to-pfs
+```
+
+### Scenario B — On Any External Non-PFS GPU Workstation
+1. Install Python dependencies (plus a C++ compiler `g++`/`clang++` for automatic `nr_decode.cpp` compilation, and optional `tectonic` or `pdflatex`+`bibtex` for PDF compilation):
+   ```bash
+   pip install -r requirements.txt
+   ```
+2. **Works immediately with zero external weights/datasets**:
+   ```bash
+   bash scripts/run_tracka_pipeline.sh
+   ```
+   This runs `pytest` (5 unit tests including weight-free `SwinTrackACodecV2(..., pretrained=False)` forward/Step-0 LMMSE floor equivalence and automatic `nr_decode.cpp -> nr_decode.so` C++ compilation), full gradient/CAZAC/puncturing smoke verification, `figA1`/`A2`/`A3`/`A5`/`A6` generation, 110-row table verification, and IEEE `IEEEtran` LaTeX generation/compilation.
+3. **To run full pretrained evaluation or re-train from official DIV2K SwinJSCC**:
+   Run `bash scripts/sync_assets.sh` to display exact local placement paths under `weights/`, `checkpoints/`, and `data/` (or override via `TRACKA_CKPT_DIR`, `TRACKA_DATA_DIR`, `SWINJSCC_PRETRAINED_CKPT`, `BPG_TOOLS_PREFIX`).
+
+---
+
+## 2. Repository Layout
+- `src/`:
+  - `formal_common.py`: Portable benchmark engine, 8-metric evaluator, 320-ch Windowed Endpoint Flow, and 5G NR LDPC + BPG codec.
+  - `oma_v2_models.py`: 4-ring pilot bank, zero-residual gated LMMSE operator Transformer, detached error-magnitude heads, and Rank-24 $\alpha$-LoRA decoder.
+  - `swinjscc_backbone/`: Bundled pure-Python SwinJSCC (`w/ SA&RA`) encoder/decoder architecture (`0` external vendor paths).
+  - `csrc/nr_decode.cpp`: Bundled 39-line C++ layered min-sum 5G NR LDPC decoder (auto-compiled on first use).
+- `configs/`:
+  - `swinjscc_template.json`: Verified nested channel index table (`k in {32, 64, 96}`) & calibration IDs.
+  - `calibration48_manifest.json`: 48 calibration IDs & pixel SHA-256 digests guaranteeing `0/200` test overlap.
+  - `swin_chan_stats_train64.json`: Training-only (`train_15k[:64]`) per-channel mean/std statistics.
+  - `nr5g_mcs_thresholds.json`: Calibrated 27-MCS 3GPP 5G NR LDPC SINR thresholds.
+- `scripts/`:
+  - `run_phase12_train_and_eval.py`: `--stage smoke | train_baselines | train_ours | train_all | eval_all | update_diag_a9`.
+  - `generate_trackA_phase12_figures.py`: Programmatic IEEE double-column (`7.14 in`) `figures4papers` figure generator (`figA1`–`figA6`).
+  - `build_ieee_latex_manuscript.py`: Programmatic `IEEEtran` LaTeX manuscript generator from `results/results_trackA_phase3_complete.json`.
+  - `build_verified_guide_tables.py` & `verify_guide_numbers.py`: Verbatim 110-row Markdown table generator and parity auditor.
+  - `sync_assets.sh`: One-command checkpoint/cache sync utility (`--pull | --link | --status | --push-to-pfs`).
+  - `run_tracka_pipeline.sh`: End-to-end verification, figure build, LaTeX compile, and pytest runner.
+- `tests/test_tracka_swin_oma_flow.py`: Path hygiene, C++ LDPC auto-build, CAZAC/interleaving bijection, weight-free codec forward, and JSON/table parity tests.
+- `results/`, `figures/`, `paper_ieee/`, `FINAL_REPORT_TRACKA_SWIN_OMA_FLOW_zh.md`: Authoritative JSON metrics, 600-DPI PNG + vector PDF figures, 11-page `IEEEtran` manuscript & PDF, and Chinese technical report.

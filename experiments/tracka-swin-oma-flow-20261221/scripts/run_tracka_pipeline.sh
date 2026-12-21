@@ -2,14 +2,34 @@
 set -euo pipefail
 
 EXP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-PY_BIN="${PY_BIN:-/mnt/pfs/pfs-yc2F4O/modelTeam/code/liulu/var_comm_runtime_20261010/envs/frozen_visual_py310/bin/python}"
-TECTONIC_BIN="${TECTONIC_BIN:-/root/.liulu-isolated/home/.local/bin/tectonic}"
+
+if [[ -z "${PY_BIN:-}" ]]; then
+  if [[ -x "/mnt/pfs/pfs-yc2F4O/modelTeam/code/liulu/var_comm_runtime_20261010/envs/frozen_visual_py310/bin/python" ]]; then
+    PY_BIN="/mnt/pfs/pfs-yc2F4O/modelTeam/code/liulu/var_comm_runtime_20261010/envs/frozen_visual_py310/bin/python"
+  elif command -v python3 >/dev/null 2>&1; then
+    PY_BIN="$(command -v python3)"
+  else
+    PY_BIN="$(command -v python)"
+  fi
+fi
 
 cd "$EXP_DIR"
 "$PY_BIN" scripts/run_phase12_train_and_eval.py --stage smoke
-"$PY_BIN" scripts/generate_trackA_phase12_figures.py
+"$PY_BIN" scripts/generate_trackA_phase12_figures.py --skip-figA4-if-no-ckpts
 "$PY_BIN" scripts/build_verified_guide_tables.py
 "$PY_BIN" scripts/verify_guide_numbers.py
 "$PY_BIN" scripts/build_ieee_latex_manuscript.py
-(cd paper_ieee && "$TECTONIC_BIN" --keep-logs swin_oma_flow_ieee_twc.tex)
+
+if [[ -n "${TECTONIC_BIN:-}" && -x "$TECTONIC_BIN" ]]; then
+  (cd paper_ieee && "$TECTONIC_BIN" --keep-logs swin_oma_flow_ieee_twc.tex)
+elif [[ -x "${HOME}/.local/bin/tectonic" ]]; then
+  (cd paper_ieee && "${HOME}/.local/bin/tectonic" --keep-logs swin_oma_flow_ieee_twc.tex)
+elif command -v tectonic >/dev/null 2>&1; then
+  (cd paper_ieee && tectonic --keep-logs swin_oma_flow_ieee_twc.tex)
+elif command -v pdflatex >/dev/null 2>&1 && command -v bibtex >/dev/null 2>&1; then
+  (cd paper_ieee && pdflatex -interaction=nonstopmode swin_oma_flow_ieee_twc.tex && bibtex swin_oma_flow_ieee_twc && pdflatex -interaction=nonstopmode swin_oma_flow_ieee_twc.tex && pdflatex -interaction=nonstopmode swin_oma_flow_ieee_twc.tex)
+else
+  echo "[WARN] Neither tectonic nor pdflatex+bibtex found on PATH; skipping PDF TeX compile."
+fi
+
 "$PY_BIN" -m pytest tests/test_tracka_swin_oma_flow.py -q
