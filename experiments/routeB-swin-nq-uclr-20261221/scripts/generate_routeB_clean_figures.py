@@ -1,0 +1,735 @@
+"""Publication-Grade IEEE 7.14-in Double-Column `figures4papers` Suite for Clean Overhauled Route B
+(`Swin-NQ-Flow` + `SC-PBA`), reading 100% programmatically from `results_routeB_clean_master.json`.
+
+Generates/updates:
+  - `figB1_awgn_4order_curves.png` (with SwinJSCC-64QAM, Swin-VQ-16QAM-Flow, Kodak24 PSNR + DISTS/LPIPS, ImageNet-Clean300 Top-1, 4-Order + PHY-Capped)
+  - `figB2_rayleigh_subband_loading.png` (Clean 16-Subband Fading Equal-4b Benchmark: Full SC-PBA Noisy RM(1,4) vs Fixed16+SemRoute vs ChanOnly vs VQ-16QAM-Flow)
+  - `figB3_constellation_audit_and_topology.png` (Clean 4-Order I/Q Scatters, Unified Power Audit, Multi-CBR {1/96..1/16} @ 10 dB, Paired 95% CI)
+  - `figB5_hard_vs_soft_posterior.png` (Clean V3 Factorized Empirical-Bayes Soft Posterior vs Hard-ML Retrained & Zero-Retrain)
+  - `figB6_flow_nfe_rdp_and_latency.png` (Iso-Param 36.65M 2-Step Flow [FM] vs 36.65M ResRefiner [w/o FM] vs 33.15M No-Flow @ CBR=1/96 & 1/48 + Full SC-PBA Latency)
+  - `figB8_scpba_equal_bit_budget.png` (Causal SC-PBA Matrix w/ Real Noisy 3GPP RM(1,4) Control, Imperfect CSI NMSE Sweep, 2D Checkerboard AWGN & kodim23 Maps)
+"""
+from __future__ import annotations
+
+import json
+import os
+import sys
+from pathlib import Path
+from typing import Any
+
+os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
+os.environ["SOURCE_DATE_EPOCH"] = "1797292800"
+sys.dont_write_bytecode = True
+
+THIS_DIR = Path(__file__).resolve().parent
+SRC_DIR = THIS_DIR.parent / "src"
+for _p in (str(THIS_DIR), str(SRC_DIR)):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+
+import numpy as np
+import torch
+
+import matplotlib as mpl
+mpl.use("Agg")
+import matplotlib.pyplot as plt
+from matplotlib.gridspec import GridSpec
+from matplotlib.lines import Line2D
+from matplotlib.patches import Patch, Rectangle
+
+from swin_nq_routeB import formal_common as fc
+import run_routeB_clean_overhaul as co
+from plot_style_ieee import (
+    IEEE_DBL_W,
+    PALETTE,
+    _draw_visual_plate,
+    apply_publication_style,
+    save_pub_figure,
+    style_grid,
+)
+
+
+def render_clean_figB1(m: dict[str, Any]) -> None:
+    fig = plt.figure(figsize=(IEEE_DBL_W, 5.35))
+    gs = GridSpec(3, 2, figure=fig, height_ratios=[0.18, 1.0, 1.02], hspace=0.45, wspace=0.31)
+
+    ax_leg = fig.add_subplot(gs[0, :])
+    ax_leg.axis("off")
+
+    series_b = [
+        ("Ours_Swin_NQ_Flow", "Ours: Swin-NQ-Flow (4-Order Nested)", PALETTE["blue_main"], "o", "-", 1.95),
+        ("Ours_PHY_OrderCapped", "Ours: 3GPP PHY/MAC Order-Capped", PALETTE["blue_secondary"], "p", "--", 1.45),
+        ("Swin_VQ_16QAM_Flow", "Swin-VQ-16QAM-Flow (2D VQ + Flow)", PALETTE["red_strong"], "s", "-", 1.50),
+        ("SwinJSCC_64QAM", "SwinJSCC-64QAM (6 b/s MSE Ref.)", PALETTE["gold"], "<", "-.", 1.40),
+        ("SwinJSCC_16QAM", "SwinJSCC-16QAM (4 b/s MSE Ref.)", PALETTE["teal"], "^", "--", 1.35),
+        ("BPG_5GNR_LDPC", "BPG 0.9.8 + 5G NR LDPC (AMC)", PALETTE["slate"], "v", ":", 1.35),
+        ("Official_SwinJSCC_Analog", "Official SwinJSCC (Analog Upper Ref.)", PALETTE["violet"], "D", "--", 1.20),
+    ]
+    handles = [
+        Line2D([0], [0], color=col, marker=mk, linestyle=ls, linewidth=lw, markersize=4.3, label=lbl)
+        for _, lbl, col, mk, ls, lw in series_b
+    ]
+    ax_leg.legend(handles=handles, loc="center", ncol=3, columnspacing=0.85, handlelength=2.0, handletextpad=0.35, fontsize=6.6)
+
+    snrs = [-2, 1, 4, 7, 10, 13, 18]
+    kd = m["exp1_awgn_main"]["kodak24"]
+    im = m["exp1_awgn_main"]["imagenet_clean300"]
+
+    # (a) Kodak24 PSNR (including SwinJSCC-64QAM under Blau-Michaeli RDP)
+    ax1 = fig.add_subplot(gs[1, 0])
+    for key, _, col, mk, ls, lw in series_b:
+        ys = [kd[key][str(s)]["psnr"] for s in snrs]
+        ax1.plot(snrs, ys, color=col, marker=mk, linestyle=ls, linewidth=lw, markersize=3.9, zorder=5 if "Ours" in key else 3)
+    style_grid(ax1, "both")
+    ax1.set_xticks(snrs)
+    ax1.set_xlabel("AWGN SNR (dB, CBR = 1/48)", labelpad=2.0)
+    ax1.set_ylabel("Kodak24 PSNR (dB ↑)")
+    ax1.set_title("(a) Full-Res Kodak24 PSNR (↑)", fontsize=8.0, pad=4.0)
+
+    # (b) Kodak24 Perceptual DISTS (↓)
+    ax2 = fig.add_subplot(gs[1, 1])
+    for key, _, col, mk, ls, lw in series_b:
+        ys = [kd[key][str(s)]["dists"] for s in snrs]
+        ax2.plot(snrs, ys, color=col, marker=mk, linestyle=ls, linewidth=lw, markersize=3.9, zorder=5 if "Ours" in key else 3)
+    style_grid(ax2, "both")
+    ax2.set_xticks(snrs)
+    ax2.set_xlabel("AWGN SNR (dB, CBR = 1/48)", labelpad=2.0)
+    ax2.set_ylabel("Kodak24 Perceptual DISTS (↓)")
+    ax2.set_title("(b) Full-Res Kodak24 DISTS (↓)", fontsize=8.0, pad=4.0)
+
+    # (c) Strictly Disjoint ImageNet-Clean300 Top-1 Accuracy (% ↑)
+    ax3 = fig.add_subplot(gs[2, 0])
+    for key, _, col, mk, ls, lw in series_b:
+        ys = [im[key][str(s)]["top1"] for s in snrs]
+        ax3.plot(snrs, ys, color=col, marker=mk, linestyle=ls, linewidth=lw, markersize=3.9, zorder=5 if "Ours" in key else 3)
+    style_grid(ax3, "both")
+    ax3.set_xticks(snrs)
+    ax3.set_xlabel("AWGN SNR (dB, CBR = 1/48)", labelpad=2.0)
+    ax3.set_ylabel("ImageNet-Clean300 Top-1 (% ↑)")
+    ax3.set_title("(c) Disjoint ImageNet-Clean300 Top-1 (% ↑)", fontsize=8.0, pad=4.0)
+
+    # (d) Single-Checkpoint 4-Order Nested Modes {QPSK, 16-QAM, 64-QAM, 256-QAM}
+    ax4 = fig.add_subplot(gs[2, 1])
+    mode_cfgs = [
+        ("Ours_Swin_NQ_Flow", "Ours Mode: 256-QAM (8 b/sym)", PALETTE["blue_main"], "o", "-", 1.85),
+        ("Ours_Fixed_64QAM", "Ours Mode: 64-QAM (6 b/sym)", PALETTE["blue_secondary"], "s", "--", 1.45),
+        ("Ours_Fixed_16QAM", "Ours Mode: 16-QAM (4 b/sym)", PALETTE["teal"], "^", "-.", 1.35),
+        ("Ours_Fixed_QPSK", "Ours Mode: QPSK (2 b/sym)", PALETTE["gold"], "D", ":", 1.35),
+        ("Swin_VQ_16QAM_Flow", "Swin-VQ-16QAM-Flow (4 b/sym)", PALETTE["red_strong"], "x", "--", 1.30),
+    ]
+    for mkey, mlbl, mcol, mmk, mls, mlw in mode_cfgs:
+        ys = [kd[mkey][str(s)]["psnr"] for s in snrs]
+        ax4.plot(snrs, ys, color=mcol, marker=mmk, linestyle=mls, linewidth=mlw, markersize=3.8, label=mlbl)
+    style_grid(ax4, "both")
+    ax4.set_xticks(snrs)
+    ax4.set_xlabel("AWGN SNR (dB, CBR = 1/48)", labelpad=2.0)
+    ax4.set_ylabel("Kodak24 PSNR (dB ↑)")
+    ax4.set_title("(d) Single-Checkpoint 4-Order Modes", fontsize=8.0, pad=4.0)
+    ax4.legend(loc="lower right", fontsize=5.9, handlelength=1.8)
+
+    save_pub_figure(fig, "figB1_awgn_4order_curves")
+
+
+def render_clean_figB2(m: dict[str, Any]) -> None:
+    """Clean 16-Subband OFDM Fading Equal-4.0-Bit Benchmark & Causal Ablation Bar Chart."""
+    fig = plt.figure(figsize=(IEEE_DBL_W, 3.25))
+    outer = GridSpec(2, 1, figure=fig, height_ratios=[0.18, 1.0], hspace=0.32)
+
+    fsnrs = [4, 8, 12, 16]
+    fk = m["exp4_scpba_causal_matrix_and_noisy_ctrl"]["fading16_4bits_kodak24"]
+    fi = m["exp4_scpba_causal_matrix_and_noisy_ctrl"]["fading16_4bits_imagenet"]
+
+    f_series = [
+        ("G_Joint_SCPBA_Full_NoisyCtrl", "Ours: Full SC-PBA (Noisy RM(1,4) Ctrl, 3.94b)", PALETTE["blue_main"], "o", "-", 1.90),
+        ("D_Fixed16_SemRoute_NoisyCtrl", "Control D: Fixed 16-QAM + Sem. Routing (3.94b)", PALETTE["blue_secondary"], "p", "--", 1.45),
+        ("B_ChannelOnly_NoisyCtrl", "Control B: Channel-Only AMC (Noisy Ctrl, 3.97b)", PALETTE["teal"], "^", "-.", 1.40),
+        ("A_Uniform_Fixed_16QAM", "Control A: Uniform Fixed 16-QAM (4.00b)", PALETTE["violet"], "v", ":", 1.35),
+        ("Swin_VQ_16QAM_Flow", "Swin-VQ-16QAM-Flow (4.00b)", PALETTE["red_strong"], "s", "-", 1.45),
+    ]
+
+    ax_leg = fig.add_subplot(outer[0])
+    ax_leg.axis("off")
+    leg_h = [Line2D([0], [0], color=col, marker=mk, linestyle=ls, linewidth=lw, markersize=4.1, label=lbl) for _, lbl, col, mk, ls, lw in f_series]
+    ax_leg.legend(handles=leg_h, loc="center", ncol=3, columnspacing=0.85, handlelength=1.9, fontsize=6.5)
+
+    gs = outer[1].subgridspec(1, 5, width_ratios=[0.90, 0.50, 0.90, 0.68, 1.02], wspace=0.0)
+
+    ax1 = fig.add_subplot(gs[0, 0])
+    for key, _, col, mk, ls, lw in f_series:
+        ys = [fk[key][str(s)]["lpips"] for s in fsnrs]
+        ax1.plot(fsnrs, ys, color=col, marker=mk, linestyle=ls, linewidth=lw, markersize=3.9)
+    style_grid(ax1, "both")
+    ax1.set_xticks(fsnrs)
+    ax1.set_xlabel("16-SB OFDM Fading SNR (dB)")
+    ax1.set_ylabel("Kodak24 LPIPS (↓)")
+    ax1.set_title("(a) Equal-4b Fading LPIPS (↓)", fontsize=7.8)
+
+    ax2 = fig.add_subplot(gs[0, 2])
+    for key, _, col, mk, ls, lw in f_series:
+        ys = [fi[key][str(s)]["top1"] for s in fsnrs]
+        ax2.plot(fsnrs, ys, color=col, marker=mk, linestyle=ls, linewidth=lw, markersize=3.9)
+    style_grid(ax2, "both")
+    ax2.set_xticks(fsnrs)
+    ax2.set_xlabel("16-SB OFDM Fading SNR (dB)")
+    ax2.set_ylabel("ImageNet-Clean300 Top-1 (% ↑)")
+    ax2.set_title("(b) Equal-4b Fading Top-1 (% ↑)", fontsize=7.8)
+
+    # (c) Paired Bootstrap 95% CI Forest Plot at 8 dB & 12 dB Fading (`Full NoisyCtrl` minus key controls)
+    ax3 = fig.add_subplot(gs[0, 4])
+    ci_f = m["exp4_scpba_causal_matrix_and_noisy_ctrl"]["paired_ci95_kodak24"]
+    comps = [
+        ("A_Uniform_Fixed_16QAM", "vs Unif. 16Q (A)"),
+        ("B_ChannelOnly_NoisyCtrl", "vs Chan-Only (B)"),
+        ("D_Fixed16_SemRoute_NoisyCtrl", "vs Fix16+Route (D)"),
+        ("Swin_VQ_16QAM_Flow", "vs VQ-16Q-Flow"),
+    ]
+    y_pos = np.arange(len(comps))[::-1]
+    ax3.axvline(0.0, color=PALETTE["gray"], linestyle="--", linewidth=0.8)
+    for off, sk, slbl, col, mk in [(+0.13, "8", "8 dB", PALETTE["blue_main"], "o"), (-0.13, "12", "12 dB", PALETTE["teal"], "s")]:
+        ms = [ci_f[sk][f"FullNoisy_minus_{ck}"]["psnr"]["mean"] for ck, _ in comps]
+        lo = [ci_f[sk][f"FullNoisy_minus_{ck}"]["psnr"]["ci95_low"] for ck, _ in comps]
+        hi = [ci_f[sk][f"FullNoisy_minus_{ck}"]["psnr"]["ci95_high"] for ck, _ in comps]
+        ax3.errorbar(
+            ms, y_pos + off,
+            xerr=[np.maximum(0.0, np.array(ms) - np.array(lo)), np.maximum(0.0, np.array(hi) - np.array(ms))],
+            fmt=mk, color=col, ecolor=col, elinewidth=1.3, capsize=2.6, markersize=4.0, label=slbl, zorder=4,
+        )
+    ax3.set_ylim(-0.55, 3.85)
+    style_grid(ax3, "x")
+    ax3.set_yticks(y_pos)
+    ax3.set_yticklabels([cl for _, cl in comps], fontsize=6.2)
+    ax3.set_xlabel("Paired ΔPSNR (dB, 95% CI ↑)")
+    ax3.set_title("(c) SC-PBA Paired 95% CI", fontsize=7.8)
+    ax3.legend(loc="center right", bbox_to_anchor=(0.99, 0.36), fontsize=5.9)
+
+    save_pub_figure(fig, "figB2_rayleigh_subband_loading")
+
+
+@torch.no_grad()
+def _sample_clean_scatters(device: torch.device) -> dict[int, dict[str, np.ndarray]]:
+    mdl = co.SwinNQFlowClean(refiner_mode="flow_fm", demap_mode="soft", enable_scpba=False, device=device)
+    mdl.load_state_dict(torch.load(co.CLEAN_CKPT / "clean_ours_swin_nq_flow.pt", map_location=device, weights_only=True), strict=True)
+    mdl.eval()
+    _, _, k_t = fc.load_kodak24_fullres()
+    xt = k_t[22].to(device)
+    out: dict[int, dict[str, np.ndarray]] = {}
+    for idx, ord_m in enumerate((2, 4, 6, 8)):
+        g = torch.Generator(device=device).manual_seed(20261200 + idx)
+        snr_vis = 8.0 if ord_m == 2 else (13.0 if ord_m == 4 else (17.0 if ord_m == 6 else 22.0))
+        _, aud = mdl.forward_codec(xt, snr_vis, rate_k=32, mode_m=ord_m, flow_steps=0, return_audit=True, generator=g)
+        tx = aud["s_tx"].reshape(-1, 2).float().cpu().numpy()[:600]
+        rx = aud["y_rx"].reshape(-1, 2).float().cpu().numpy()[:600]
+        out[ord_m] = {"tx": tx, "rx": rx}
+    del mdl
+    torch.cuda.empty_cache()
+    return out
+
+
+def render_clean_figB3(m: dict[str, Any], scatters: dict[int, dict[str, np.ndarray]]) -> None:
+    fig = plt.figure(figsize=(IEEE_DBL_W, 4.65))
+    outer = GridSpec(2, 1, figure=fig, height_ratios=[1.0, 1.12], hspace=0.47)
+    gs_top = outer[0].subgridspec(1, 4, wspace=0.30)
+    gs_bot = outer[1].subgridspec(1, 2, wspace=0.36)
+
+    pa = m["power_and_constellation_audit"]
+    orders = [
+        (2, "Ours_QPSK", "QPSK (2 b/sym)"),
+        (4, "Ours_16QAM", "16-QAM (4 b/sym)"),
+        (6, "Ours_64QAM", "64-QAM (6 b/sym)"),
+        (8, "Ours_256QAM", "256-QAM (8 b/sym)"),
+    ]
+    for idx, (om, pkey, otitle) in enumerate(orders):
+        ax = fig.add_subplot(gs_top[0, idx])
+        tx = scatters[om]["tx"]
+        rx = scatters[om]["rx"]
+        ax.scatter(rx[:, 0], rx[:, 1], s=4.5, color=PALETTE["neutral"], alpha=0.55, linewidths=0, zorder=2)
+        ax.scatter(tx[:, 0], tx[:, 1], s=11 if idx < 2 else (7 if idx == 2 else 4.5), color=PALETTE["blue_main"], zorder=4)
+        ax.set_aspect("equal", adjustable="box")
+        ax.set_xlim(-1.48, 1.48)
+        ax.set_ylim(-1.48, 1.48)
+        ax.set_xticks([-1.0, 0.0, 1.0])
+        ax.set_yticks([-1.0, 0.0, 1.0])
+        ax.set_xlabel("I")
+        if idx == 0:
+            ax.set_ylabel("Q")
+        ep_m = pa[pkey]["mean_pwr"]
+        d_g = pa[pkey]["max_3gpp_grid_dist"]
+        ax.set_title(f"({chr(97+idx)}) {otitle}\nE={ep_m:.3f}, d={d_g:.1f}", fontsize=7.2)
+        style_grid(ax, "both")
+
+    # (e) Extended 4-Point Multi-CBR {1/96, 1/48, 1/24, 1/16} @ 10 dB Kodak24 LPIPS (↓)
+    ax_cbr = fig.add_subplot(gs_bot[0, 0])
+    cbr_defs = [
+        ("k16_cbr1_96", 1.0 / 96.0, "1/96"),
+        ("k32_cbr1_48", 1.0 / 48.0, "1/48"),
+        ("k64_cbr1_24", 1.0 / 24.0, "1/24"),
+        ("k96_cbr1_16", 1.0 / 16.0, "1/16"),
+    ]
+    xs_pos = np.arange(len(cbr_defs))
+    cbr_d = m["exp2_multicbr_10dB_and_lowrate_1_96"]["kodak24_10dB"]
+    for mkey, mlbl, mcol, mmk, mls in [
+        ("Ours_Swin_NQ_Flow", "Ours: Swin-NQ-Flow (2-Step FM)", PALETTE["blue_main"], "o", "-"),
+        ("Ours_ResRefiner_NoFM_36M", "Ours: Iso-Param ResRefiner (w/o FM)", PALETTE["blue_secondary"], "p", "--"),
+        ("Swin_VQ_16QAM_Flow", "Swin-VQ-16QAM-Flow", PALETTE["red_strong"], "s", "-"),
+        ("SwinJSCC_64QAM", "SwinJSCC-64QAM (MSE)", PALETTE["gold"], "<", "-."),
+        ("SwinJSCC_16QAM", "SwinJSCC-16QAM (MSE)", PALETTE["teal"], "^", "--"),
+        ("BPG_5GNR_LDPC", "BPG 0.9.8 + 5G NR LDPC", PALETTE["slate"], "v", ":"),
+    ]:
+        ys = [cbr_d[ck][mkey]["lpips"] for ck, _, _ in cbr_defs]
+        ax_cbr.plot(xs_pos, ys, color=mcol, marker=mmk, linestyle=mls, linewidth=1.6, markersize=4.1, label=mlbl)
+    ax_cbr.set_ylim(0.045, 0.62)
+    style_grid(ax_cbr, "both")
+    ax_cbr.set_xticks(xs_pos)
+    ax_cbr.set_xticklabels(["1/96\n(k=16)", "1/48\n(k=32)", "1/24\n(k=64)", "1/16\n(k=96)"], fontsize=6.6)
+    ax_cbr.set_xlabel("Channel Bandwidth Ratio CBR")
+    ax_cbr.set_ylabel("Kodak24 LPIPS @ 10 dB (↓)")
+    ax_cbr.set_title("(e) 4-Rate Multi-CBR (1/96 to 1/16)", fontsize=7.9)
+    ax_cbr.legend(loc="upper right", fontsize=5.3, handlelength=1.6, labelspacing=0.22)
+
+    # (f) Paired Bootstrap 95% CI Forest Plot (`-Delta LPIPS > 0` Perceptual Improvement vs SwinJSCC-64QAM & VQ-16QAM-Flow)
+    ax_ci = fig.add_subplot(gs_bot[0, 1])
+    snr_pts = ["-2", "4", "10", "18"]
+    y_idx = np.arange(len(snr_pts))
+    ci_kd = m["exp1_awgn_main"]["paired_ci95_kodak24"]
+    ax_ci.axvline(0.0, color=PALETTE["gray"], linestyle="--", linewidth=0.8)
+    for off, comp, lbl, col, mk in [
+        (+0.15, "Swin_VQ_16QAM_Flow", "vs VQ-16QAM-Flow (−ΔLPIPS)", PALETTE["blue_main"], "o"),
+        (-0.15, "SwinJSCC_64QAM", "vs SwinJSCC-64QAM (−ΔLPIPS)", PALETTE["gold"], "s"),
+    ]:
+        ms = [-ci_kd[s][f"Ours_minus_{comp}"]["lpips"]["mean"] for s in snr_pts]
+        lo = [-ci_kd[s][f"Ours_minus_{comp}"]["lpips"]["ci95_high"] for s in snr_pts]
+        hi = [-ci_kd[s][f"Ours_minus_{comp}"]["lpips"]["ci95_low"] for s in snr_pts]
+        ax_ci.errorbar(
+            ms, y_idx + off,
+            xerr=[np.maximum(0.0, np.array(ms) - np.array(lo)), np.maximum(0.0, np.array(hi) - np.array(ms))],
+            fmt=mk, color=col, ecolor=col, elinewidth=1.35, capsize=2.8, markersize=4.2, label=lbl, zorder=4,
+        )
+    ax_ci.set_ylim(-0.50, 4.05)
+    style_grid(ax_ci, "x")
+    ax_ci.set_yticks(y_idx)
+    ax_ci.set_yticklabels([f"{s} dB" for s in snr_pts])
+    ax_ci.set_xlabel("Paired LPIPS Reduction −ΔLPIPS (95% CI ↑)")
+    ax_ci.set_title("(f) Paired Perceptual 95% CI Gains", fontsize=7.9)
+    ax_ci.legend(loc="upper right", fontsize=5.8)
+
+    save_pub_figure(fig, "figB3_constellation_audit_and_topology")
+
+
+def render_clean_figB5(m: dict[str, Any]) -> None:
+    """Clean V3 Fig B5: Factorized Empirical-Bayes Soft Posterior vs Hard ML Demapping."""
+    fig = plt.figure(figsize=(IEEE_DBL_W, 3.05))
+    outer = GridSpec(2, 1, figure=fig, height_ratios=[0.16, 1.0], hspace=0.38)
+
+    ax_leg = fig.add_subplot(outer[0])
+    ax_leg.axis("off")
+    leg_items = [
+        Line2D([0], [0], color=PALETTE["blue_main"], marker="o", linestyle="-", linewidth=1.9, markersize=4.4, label="Ours: Empirical-Bayes Soft Posterior (Full)"),
+        Line2D([0], [0], color=PALETTE["red_strong"], marker="s", linestyle="--", linewidth=1.5, markersize=4.1, label="Hard ML Demapping (Dedicated Retrained, 2.2k steps)"),
+        Line2D([0], [0], color=PALETTE["gold"], marker="^", linestyle=":", linewidth=1.45, markersize=4.1, label="Hard ML Demapping (Zero-Retrain Slicer)"),
+    ]
+    ax_leg.legend(handles=leg_items, loc="center", ncol=3, columnspacing=0.85, handlelength=2.0, fontsize=6.8)
+
+    gs = outer[1].subgridspec(1, 3, wspace=0.36)
+    hk = m["exp3_hard_vs_soft_and_flow_vs_res"]["hard_vs_soft_kodak24"]
+    hi = m["exp3_hard_vs_soft_and_flow_vs_res"]["hard_vs_soft_imagenet"]
+    snrs = [-2, 1, 4, 7, 10, 13, 18]
+
+    ax1 = fig.add_subplot(gs[0, 0])
+    for tag, col, mk, ls, lw in [
+        ("Soft_Full_256QAM", PALETTE["blue_main"], "o", "-", 1.9),
+        ("Hard_Retrained_256QAM", PALETTE["red_strong"], "s", "--", 1.5),
+        ("Hard_ZeroRetrain_256QAM", PALETTE["gold"], "^", ":", 1.45),
+    ]:
+        ys = [hk[tag][str(s)]["psnr"] for s in snrs]
+        ax1.plot(snrs, ys, color=col, marker=mk, linestyle=ls, linewidth=lw, markersize=4.0)
+    style_grid(ax1, "both")
+    ax1.set_xticks([-2, 4, 10, 18])
+    ax1.set_xlabel("AWGN Channel SNR (dB)")
+    ax1.set_ylabel("Kodak24 PSNR (dB ↑)")
+    ax1.set_title("(a) 256-QAM Soft vs. Hard", fontsize=7.9)
+
+    ax2 = fig.add_subplot(gs[0, 1])
+    orders = [("QPSK", "QPSK"), ("16QAM", "16Q"), ("64QAM", "64Q"), ("256QAM", "256Q")]
+    x_pos = np.arange(len(orders))
+    bw = 0.25
+    all_g = []
+    for idx_s, (s_str, s_lbl, col, hatch) in enumerate([
+        ("-2", "-2 dB", PALETTE["blue_main"], ""),
+        ("4", "4 dB", PALETTE["teal"], "//"),
+        ("10", "10 dB", PALETTE["green_2"], ".."),
+    ]):
+        off = (idx_s - 1.0) * bw
+        gains = [hk[f"Soft_Full_{ok}"][s_str]["psnr"] - hk[f"Hard_Retrained_{ok}"][s_str]["psnr"] for ok, _ in orders]
+        all_g.extend(gains)
+        ax2.bar(x_pos + off, gains, width=bw * 0.90, color=col, edgecolor=PALETTE["black"], linewidth=0.45, hatch=hatch, label=s_lbl, zorder=3)
+    ax2.axhline(0.0, color=PALETTE["gray"], linewidth=0.7)
+    ax2.set_ylim(min(0.0, min(all_g) - 0.05), max(all_g) * 1.24 + 0.06)
+    style_grid(ax2, "y")
+    ax2.set_xticks(x_pos)
+    ax2.set_xticklabels([ol for _, ol in orders])
+    ax2.set_xlabel("Modulation Order")
+    ax2.set_ylabel("Soft − Hard Retr. ΔPSNR (dB ↑)")
+    ax2.set_title("(b) Order-Wise Soft Gain", fontsize=7.9)
+    ax2.legend(loc="upper right", fontsize=6.3)
+
+    ax3 = fig.add_subplot(gs[0, 2])
+    im_snrs = [-2, 1, 4, 10, 18]
+    for tag, col, mk, ls, lw in [
+        ("Soft_Full_256QAM", PALETTE["blue_main"], "o", "-", 1.9),
+        ("Hard_Retrained_256QAM", PALETTE["red_strong"], "s", "--", 1.5),
+        ("Hard_ZeroRetrain_256QAM", PALETTE["gold"], "^", ":", 1.45),
+    ]:
+        ys = [hi[tag][str(s)]["top1"] for s in im_snrs]
+        ax3.plot(im_snrs, ys, color=col, marker=mk, linestyle=ls, linewidth=lw, markersize=4.0)
+    style_grid(ax3, "both")
+    ax3.set_xticks([-2, 4, 10, 18])
+    ax3.set_xlabel("AWGN Channel SNR (dB)")
+    ax3.set_ylabel("ImageNet-Clean300 Top-1 (% ↑)")
+    ax3.set_title("(c) Semantic Top-1 (256-QAM)", fontsize=7.9)
+
+    save_pub_figure(fig, "figB5_hard_vs_soft_posterior")
+
+
+def render_clean_figB6(m: dict[str, Any], prev_ab: dict[str, Any]) -> None:
+    """Clean Fig B6: Iso-Parameter 36.65M 2-Step Flow (FM) vs 36.65M ResRefiner (w/o FM) vs 33.15M No-Flow
+    at CBR = 1/96 & 1/48, plus Full E2E Latency including SC-PBA + Real Noisy RM(1,4)!"""
+    fig = plt.figure(figsize=(IEEE_DBL_W, 3.25))
+    outer = GridSpec(2, 1, figure=fig, height_ratios=[0.17, 1.0], hspace=0.38)
+
+    ref_series = [
+        ("Ours_Flow_FM_36M", "2-Step Flow w/ FM (36.65M)", PALETTE["blue_main"], "o", "-", 1.85),
+        ("Ours_ResRefiner_NoFM_36M", "Iso-Param ResRefiner w/o FM (36.65M)", PALETTE["red_strong"], "s", "--", 1.50),
+        ("Ours_NoFlow_Perc_33M", "No Refiner (MSE+LPIPS, 33.15M)", PALETTE["teal"], "^", ":", 1.40),
+    ]
+    ax_leg = fig.add_subplot(outer[0])
+    ax_leg.axis("off")
+    ax_leg.legend(
+        handles=[Line2D([0], [0], color=c, marker=mk, linestyle=ls, linewidth=lw, markersize=4.1, label=lb) for _, lb, c, mk, ls, lw in ref_series],
+        loc="center", ncol=3, columnspacing=0.9, handlelength=2.0, fontsize=6.7,
+    )
+
+    gs = outer[1].subgridspec(1, 5, width_ratios=[0.90, 0.48, 0.90, 0.64, 1.04], wspace=0.0)
+    fk16 = m["exp3_hard_vs_soft_and_flow_vs_res"]["flow_vs_res_kodak24"]["cbr1_96_k16"]
+    fk32 = m["exp3_hard_vs_soft_and_flow_vs_res"]["flow_vs_res_kodak24"]["cbr1_48_k32"]
+    snrs_f = [-2, 4, 10, 18]
+
+    # (a) Ultra-Low Rate CBR = 1/96 (95% Swin Channels Dropped!) Kodak24 Perceptual DISTS (↓)
+    ax1 = fig.add_subplot(gs[0, 0])
+    for key, _, col, mk, ls, lw in ref_series:
+        ys = [fk16[key][str(s)]["dists"] for s in snrs_f]
+        ax1.plot(snrs_f, ys, color=col, marker=mk, linestyle=ls, linewidth=lw, markersize=4.0)
+    style_grid(ax1, "both")
+    ax1.set_xticks(snrs_f)
+    ax1.set_xlabel("AWGN SNR @ CBR = 1/96 (dB)")
+    ax1.set_ylabel("Kodak24 Perceptual DISTS (↓)")
+    ax1.set_title("(a) Iso-Param (CBR = 1/96)", fontsize=7.8)
+
+    # (b) CBR = 1/48 Kodak24 Perceptual LPIPS (↓)
+    ax2 = fig.add_subplot(gs[0, 2])
+    for key, _, col, mk, ls, lw in ref_series:
+        ys = [fk32[key][str(s)]["lpips"] for s in snrs_f]
+        ax2.plot(snrs_f, ys, color=col, marker=mk, linestyle=ls, linewidth=lw, markersize=4.0)
+    style_grid(ax2, "both")
+    ax2.set_xticks(snrs_f)
+    ax2.set_xlabel("AWGN SNR @ CBR = 1/48 (dB)")
+    ax2.set_ylabel("Kodak24 Perceptual LPIPS (↓)")
+    ax2.set_title("(b) Iso-Param (CBR = 1/48)", fontsize=7.8)
+
+    # (c) End-to-End Inference Latency @ 256x256 (A800) including Full SC-PBA + Lehmer + 3GPP RM(1,4)!
+    ax3 = fig.add_subplot(gs[0, 4])
+    lat_prev = prev_ab["exp_b7_latency_and_overhead"]["img256_b1"]
+    lat_clean = m["exp5_scpba_latency_ms"]
+    bars_cfg = [
+        ("Swin (Analog)", lat_prev["Official_SwinJSCC_Analog"]["per_img_ms"], PALETTE["violet"], ".."),
+        ("Ours (Base NFE=2)", lat_clean["Ours_Base_NFE2"], PALETTE["blue_main"], ""),
+        ("Ours + SC-PBA*", lat_clean["Ours_Full_SCPBA_NoisyRM14"], PALETTE["blue_secondary"], "//"),
+        ("VQ-16QAM-Flow", lat_clean["Swin_VQ_16QAM_Flow"], PALETTE["red_2"], "\\\\"),
+        ("50-Step Diff.", lat_prev["Latent_Iterative_50Step_Ref"]["per_img_ms"], PALETTE["red_strong"], "xx"),
+        ("BPG + 5G LDPC", lat_prev["BPG_5GNR_LDPC"]["per_img_ms"], PALETTE["slate"], "//"),
+    ]
+    y_idx = np.arange(len(bars_cfg))
+    vals = [v for _, v, _, _ in bars_cfg]
+    bars = ax3.barh(
+        y_idx, vals, height=0.64,
+        color=[c for _, _, c, _ in bars_cfg],
+        edgecolor=PALETTE["black"], linewidth=0.45, zorder=3,
+    )
+    for bp, (_, _, _, hp) in zip(bars, bars_cfg):
+        bp.set_hatch(hp)
+    ax3.set_xscale("log")
+    style_grid(ax3, "x")
+    ax3.set_yticks(y_idx)
+    ax3.set_yticklabels([lbl for lbl, _, _, _ in bars_cfg], fontsize=6.1)
+    ax3.invert_yaxis()
+    ax3.set_xlim(18.0, max(vals) * 4.0)
+    for yi, v in enumerate(vals):
+        ax3.text(v * 1.10, yi, f"{v:.1f}ms", va="center", ha="left", fontsize=5.8, color=PALETTE["black"])
+    ax3.set_xlabel("Latency @ 256×256 (ms, log ↓)")
+    ax3.set_title("(c) E2E Latency w/ SC-PBA", fontsize=7.8)
+
+    save_pub_figure(fig, "figB6_flow_nfe_rdp_and_latency")
+
+
+def render_clean_figB8(m: dict[str, Any]) -> None:
+    """Clean Fig B8: Causal SC-PBA Matrix w/ Real Noisy 3GPP RM(1,4) Control, Imperfect CSI NMSE Sweep,
+    Fair 2D Checkerboard AWGN Curve & kodim23 Spatial Maps."""
+    fig = plt.figure(figsize=(IEEE_DBL_W, 5.35))
+    outer = GridSpec(3, 1, figure=fig, height_ratios=[0.17, 1.0, 1.04], hspace=0.50)
+
+    ax_leg = fig.add_subplot(outer[0])
+    ax_leg.axis("off")
+    series = [
+        ("G_Joint_SCPBA_Full_NoisyCtrl", "G: Ours Full SC-PBA (Noisy RM(1,4) Ctrl, 3.94 b/s)", PALETTE["blue_main"], "o", "-", 1.95),
+        ("D_Fixed16_SemRoute_NoisyCtrl", "D: Fixed 16-QAM + Semantic Routing (Noisy Ctrl, 3.94 b/s)", PALETTE["blue_secondary"], "p", "--", 1.50),
+        ("B_ChannelOnly_NoisyCtrl", "B: Channel-Only AMC Bit-Loading (Noisy Ctrl, 3.97 b/s)", PALETTE["teal"], "^", "-.", 1.45),
+        ("A_Uniform_Fixed_16QAM", "A: Uniform Fixed 16-QAM (Zero Ctrl, 4.00 b/s)", PALETTE["violet"], "v", ":", 1.40),
+        ("Swin_VQ_16QAM_Flow", "Swin-VQ-16QAM-Flow (4.00 b/s)", PALETTE["red_strong"], "s", "-", 1.45),
+    ]
+    handles = [
+        Line2D([0], [0], color=col, marker=mk, linestyle=ls, linewidth=lw, markersize=4.2, label=lbl)
+        for _, lbl, col, mk, ls, lw in series
+    ]
+    ax_leg.legend(handles=handles, loc="center", ncol=2, columnspacing=1.0, handlelength=2.0, fontsize=6.6)
+
+    gs_top = outer[1].subgridspec(1, 3, wspace=0.43)
+    fk = m["exp4_scpba_causal_matrix_and_noisy_ctrl"]["fading16_4bits_kodak24"]
+    f_snrs = [4, 8, 12, 16]
+
+    # (a) 16-Subband Fading Equal-4.0-Bit Kodak24 PSNR (with Real Noisy RM(1,4) Control!)
+    ax1 = fig.add_subplot(gs_top[0, 0])
+    for key, _, col, mk, ls, lw in series:
+        ys = [fk[key][str(s)]["psnr"] for s in f_snrs]
+        ax1.plot(f_snrs, ys, color=col, marker=mk, linestyle=ls, linewidth=lw, markersize=3.9, zorder=5 if key.startswith("G_") else 3)
+    style_grid(ax1, "both")
+    ax1.set_xticks(f_snrs)
+    ax1.set_xlabel("16-SB Fading SNR (dB)")
+    ax1.set_ylabel("Kodak24 PSNR @ ≤4.0 b/s (dB ↑)")
+    ax1.set_title("(a) Causal Matrix (Noisy RM(1,4))", fontsize=7.7)
+
+    # (b) Imperfect CSI Robustness Curve at 8 dB Fading (`Perfect, -25, -20, -15, -10 dB` NMSE)
+    ax2 = fig.add_subplot(gs_top[0, 1])
+    csi_d = m["exp4_scpba_causal_matrix_and_noisy_ctrl"]["imperfect_csi_8dB_kodak24"]
+    csi_keys = [("Perfect", "Perf."), ("NMSE_-25dB", "−25"), ("NMSE_-20dB", "−20"), ("NMSE_-15dB", "−15"), ("NMSE_-10dB", "−10")]
+    x_c = np.arange(len(csi_keys))
+    for key, _, col, mk, ls, lw in series[:4]:
+        ys = [csi_d[ck][key]["psnr"] for ck, _ in csi_keys]
+        ax2.plot(x_c, ys, color=col, marker=mk, linestyle=ls, linewidth=lw, markersize=3.9)
+    style_grid(ax2, "both")
+    ax2.set_xticks(x_c)
+    ax2.set_xticklabels([cl for _, cl in csi_keys], fontsize=6.4)
+    ax2.set_xlabel("CSI Error NMSE (dB, @ 8 dB)")
+    ax2.set_ylabel("Kodak24 PSNR (dB ↑)")
+    ax2.set_title("(b) Imperfect CSI Robustness", fontsize=7.7)
+
+    # (c) Fair 2D Checkerboard AWGN Multi-Bitrate Sweep (`3.0, 4.0, 5.0, 6.0 b/sym` @ 12 dB)
+    ax3 = fig.add_subplot(gs_top[0, 2])
+    aw = m["exp4_scpba_causal_matrix_and_noisy_ctrl"]["awgn_checkerboard_12dB_kodak24"]
+    buds = [3.0, 4.0, 5.0, 6.0]
+    bkeys = [f"{b:.1f}b" for b in buds]
+    ys_sc = [aw[bk]["Ours_SCPBA_NoisyCtrl"]["psnr"] for bk in bkeys]
+    ys_ch = [aw[bk]["Checkerboard_Uniform"]["psnr"] for bk in bkeys]
+    ax3.plot(buds, ys_sc, color=PALETTE["blue_main"], marker="o", linestyle="-", linewidth=1.85, markersize=4.1, label="Ours SC-PBA (Noisy Ctrl)")
+    ax3.plot(buds, ys_ch, color=PALETTE["violet"], marker="s", linestyle="--", linewidth=1.50, markersize=3.9, label="2D Checkerboard Uniform")
+    style_grid(ax3, "both")
+    ax3.set_xticks(buds)
+    ax3.set_xlabel("Bit Budget (b/s, 12 dB AWGN)")
+    ax3.set_ylabel("Kodak24 PSNR (dB ↑)")
+    ax3.set_title("(c) Fair Checkerboard AWGN", fontsize=7.7)
+    ax3.legend(loc="lower right", fontsize=5.7, handlelength=1.5)
+
+    # Bottom Row: Pure Neural Semantic Weight & Spatial Prefix Allocation Maps on kodim23 (512x768) @ 8 dB Selective Fading
+    gs_bot = outer[2].subgridspec(1, 3, wspace=0.28)
+    _, k_u8, k_t = fc.load_kodak24_fullres()
+    img23 = np.ascontiguousarray(k_u8[22].transpose(1, 2, 0)).astype(np.float32) / 255.0
+    H_img, W_img, _ = img23.shape
+
+    dev = torch.device("cuda:0")
+    m_sc = co.SwinNQFlowClean(refiner_mode="flow_fm", demap_mode="soft", enable_scpba=True, device=dev)
+    m_sc.load_state_dict(torch.load(co.CLEAN_CKPT / "clean_ours_scpba.pt", map_location=dev, weights_only=True), strict=True)
+    m_sc.eval()
+    with torch.no_grad():
+        xt_23 = k_t[22].to(dev)
+        # Pick 8 dB selective multipath realization showing clear {2, 4, 6} subband contrast
+        g_vis = torch.Generator(device=dev).manual_seed(7101 * 100 + 22)
+        h_vis = co.tb.sample_16subband_multipath_h(1, dev, g_vis)
+        g_n1 = torch.Generator(device=dev).manual_seed(7101 * 100 + 22)
+        rec_full, aud_full = m_sc.forward_scpba_clean(xt_23, 8.0, policy="joint_scpba_noisy_ctrl", avg_bits_budget=4.0, subband_h_true=h_vis, return_audit=True, generator=g_n1)
+        g_n2 = torch.Generator(device=dev).manual_seed(7101 * 100 + 22)
+        rec_ch, aud_ch = m_sc.forward_scpba_clean(xt_23, 8.0, policy="channel_only_noisy_ctrl", avg_bits_budget=4.0, subband_h_true=h_vis, return_audit=True, generator=g_n2)
+        ps_full = float(fc.batch_psnr(rec_full.float(), xt_23).item())
+        ps_ch = float(fc.batch_psnr(rec_ch.float(), xt_23).item())
+        w_grid = aud_full["w_grid"][0].cpu().numpy()
+        bits_sc = aud_full["bits_spatial"][0].cpu().numpy().astype(np.int32)
+        bits_ch = aud_ch["bits_spatial"][0].cpu().numpy().astype(np.int32)
+        bb_full = float(aud_full["billed_bits_per_sym"])
+    del m_sc
+    torch.cuda.empty_cache()
+
+    w_norm = (w_grid - w_grid.min()) / max(float(w_grid.max() - w_grid.min()), 1e-6)
+
+    ax4 = fig.add_subplot(gs_bot[0, 0])
+    ax4.imshow(img23)
+    sal_up = np.kron(w_norm, np.ones((64, 64), dtype=np.float32))[:H_img, :W_img]
+    im_hm = ax4.imshow(sal_up, cmap="magma", alpha=0.46, vmin=0.0, vmax=1.0)
+    ax4.set_xticks([])
+    ax4.set_yticks([])
+    ax4.set_title("(d) Pure Learned Importance w_g\n(kodim23, 320-ch SemHead)", fontsize=6.9)
+    cb = fig.colorbar(im_hm, ax=ax4, fraction=0.036, pad=0.025)
+    cb.ax.tick_params(labelsize=5.8)
+
+    ord_cmap = {
+        2: ("#D49B00", "2"),
+        4: ("#42949E", "4"),
+        6: ("#3775BA", "6"),
+        8: ("#0F4D92", "8"),
+    }
+
+    def _draw_bit_grid(ax: plt.Axes, b_grid: np.ndarray, title_str: str) -> None:
+        ax.imshow(img23 * 0.62 + 0.38)
+        gh, gw = b_grid.shape
+        bh, bw = H_img / gh, W_img / gw
+        for ri in range(gh):
+            for ci in range(gw):
+                bv = int(b_grid[ri, ci])
+                hex_c, txt = ord_cmap.get(bv, ("#0F4D92", str(bv)))
+                ax.add_patch(Rectangle(
+                    (ci * bw, ri * bh), bw, bh,
+                    facecolor=hex_c, alpha=0.44, edgecolor="white", linewidth=0.55,
+                ))
+                ax.text(
+                    (ci + 0.5) * bw, (ri + 0.5) * bh, txt,
+                    ha="center", va="center", fontsize=5.8, fontweight="bold",
+                    color="white" if bv >= 6 else PALETTE["black"],
+                )
+        ax.set_xlim(0, W_img)
+        ax.set_ylim(H_img, 0)
+        ax.set_xticks([])
+        ax.set_yticks([])
+        ax.set_title(title_str, fontsize=6.9)
+
+    ax5 = fig.add_subplot(gs_bot[0, 1])
+    _draw_bit_grid(
+        ax5, bits_ch,
+        f"(e) Channel-Only AMC (3.97 b/s)\nPSNR = {ps_ch:.2f} dB @ 8 dB",
+    )
+
+    ax6 = fig.add_subplot(gs_bot[0, 2])
+    _draw_bit_grid(
+        ax6, bits_sc,
+        f"(f) Ours Full SC-PBA ({bb_full:.2f} b/s)\nPSNR = {ps_full:.2f} dB (+{ps_full - ps_ch:.2f} dB)",
+    )
+
+    ord_patches = [
+        Patch(facecolor="#D49B00", edgecolor=PALETTE["black"], alpha=0.75, label="2: QPSK"),
+        Patch(facecolor="#42949E", edgecolor=PALETTE["black"], alpha=0.75, label="4: 16-QAM"),
+        Patch(facecolor="#3775BA", edgecolor=PALETTE["black"], alpha=0.75, label="6: 64-QAM"),
+        Patch(facecolor="#0F4D92", edgecolor=PALETTE["black"], alpha=0.85, label="8: 256-QAM"),
+    ]
+    ax6.legend(handles=ord_patches, loc="lower right", ncol=2, fontsize=5.4, framealpha=0.88, frameon=True, edgecolor="none")
+
+    save_pub_figure(fig, "figB8_scpba_equal_bit_budget")
+
+
+@torch.no_grad()
+def render_clean_figB4(device: torch.device) -> None:
+    """Renders Full-Res 768x512 Kodak24 Dual-ROI Visual Plate from the clean unified-power checkpoints,
+    explicitly including SwinJSCC-64QAM alongside SwinJSCC-16QAM, Swin-VQ-16QAM-Flow, BPG+5G-LDPC & Ours!"""
+    import math
+    _, k_u8, k_t = fc.load_kodak24_fullres()
+    lpips_fn = fc.build_offline_lpips_loss(device)
+    nr_eng = fc.Authentic5GNRLDPCEngine()
+    k_lad = nr_eng.get_bpg_ladders(k_u8, "kodak24")
+
+    def _badge(rec_1chw: torch.Tensor, gt_1chw: torch.Tensor) -> str:
+        ps = float(fc.batch_psnr(rec_1chw, gt_1chw).item())
+        lp = float(lpips_fn(rec_1chw * 2.0 - 1.0, gt_1chw * 2.0 - 1.0).item())
+        return f"{ps:.1f}dB | LP {lp:.3f}"
+
+    def _to_hwc(t_1chw: torch.Tensor) -> np.ndarray:
+        return t_1chw[0].detach().float().clamp(0, 1).permute(1, 2, 0).cpu().numpy()
+
+    m16 = co.CleanFixedOrVQCodec("fixed_16qam", device=device)
+    m16.load_state_dict(torch.load(co.CLEAN_CKPT / "clean_swinjscc_16qam.pt", map_location=device, weights_only=True), strict=True)
+    m16.eval()
+
+    m64 = co.CleanFixedOrVQCodec("fixed_64qam", device=device)
+    m64.load_state_dict(torch.load(co.CLEAN_CKPT / "clean_swinjscc_64qam.pt", map_location=device, weights_only=True), strict=True)
+    m64.eval()
+
+    mvq = co.CleanFixedOrVQCodec("vq_16qam_flow", device=device)
+    mvq.load_state_dict(torch.load(co.CLEAN_CKPT / "clean_swin_vq_16qam_flow.pt", map_location=device, weights_only=True), strict=True)
+    mvq.eval()
+
+    mours = co.SwinNQFlowClean(refiner_mode="flow_fm", demap_mode="soft", enable_scpba=False, device=device)
+    mours.load_state_dict(torch.load(co.CLEAN_CKPT / "clean_ours_swin_nq_flow.pt", map_location=device, weights_only=True), strict=True)
+    mours.eval()
+
+    cliff_idx = 4
+    rows_b4 = []
+    for idx_k, snr_v, rlabel, roi1, roi2 in [
+        (cliff_idx, -2.0, "Low-SNR Cliff\n(AWGN −2dB, 1/48)", (220, 165, 96, 96), (420, 220, 96, 96)),
+        (13, 13.0, "High-SNR Detail\n(AWGN 13dB, 1/48)", (210, 175, 96, 96), (430, 240, 96, 96)),
+    ]:
+        gt = k_t[idx_k].to(device)
+        rng_b = np.random.default_rng(9100 + int(snr_v) + idx_k)
+        n0_v = 10.0 ** (-snr_v / 10.0)
+        mcs = nr_eng.select_mcs_miesm(1.0 / n0_v, margin_db=0.65)
+        cap_b = 24 * nr_eng.codecs[mcs].A
+        min_bpg_bits = min(r["bits"] for r in k_lad[idx_k])
+        src_over = (min_bpg_bits > cap_b)
+        rec_bpg, _, out_b = nr_eng.transmit_image_over_channel(
+            k_lad[idx_k], tuple(k_u8[idx_k].shape), 24, 1.0 / n0_v,
+            lambda sf: (sf + (rng_b.normal(size=sf.shape) + 1j * rng_b.normal(size=sf.shape)).astype(np.complex64) * math.sqrt(n0_v * 0.5),
+                        np.full(sf.shape, n0_v, dtype=np.float32)),
+            rng_b, margin_db=0.65,
+        )
+        rec_bpg = rec_bpg.to(device)
+        bpg_badge = ("Src>TB Budget" if src_over else "LDPC CRC Fail") if out_b else _badge(rec_bpg, gt)
+
+        rec_16q = m16.forward_codec(gt, snr_v, rate_k=32, flow_steps=0, generator=torch.Generator(device=device).manual_seed(7101))
+        rec_64q = m64.forward_codec(gt, snr_v, rate_k=32, flow_steps=0, generator=torch.Generator(device=device).manual_seed(7101))
+        rec_vq = mvq.forward_codec(gt, snr_v, rate_k=32, flow_steps=2, generator=torch.Generator(device=device).manual_seed(7101))
+        rec_ours = mours.forward_codec(gt, snr_v, rate_k=32, mode_m=8, flow_steps=2, generator=torch.Generator(device=device).manual_seed(7101))
+
+        rows_b4.append({
+            "row_label": rlabel,
+            "roi1": roi1,
+            "roi2": roi2,
+            "columns": [
+                {"title": f"GT ({gt.shape[-1]}×{gt.shape[-2]})", "badge": f"kodim{idx_k+1:02d}.png", "img_hwc": _to_hwc(gt)},
+                {"title": "BPG + 5G LDPC", "badge": bpg_badge, "img_hwc": _to_hwc(rec_bpg)},
+                {"title": "SwinJSCC-16QAM", "badge": _badge(rec_16q, gt), "img_hwc": _to_hwc(rec_16q)},
+                {"title": "SwinJSCC-64QAM", "badge": _badge(rec_64q, gt), "img_hwc": _to_hwc(rec_64q)},
+                {"title": "VQ-16QAM-Flow", "badge": _badge(rec_vq, gt), "img_hwc": _to_hwc(rec_vq)},
+                {"title": "Ours: Swin-NQ-Flow", "badge": _badge(rec_ours, gt), "img_hwc": _to_hwc(rec_ours), "is_ours": True},
+            ],
+        })
+
+    _draw_visual_plate(rows_b4, "figB4_visual_rgb_plate")
+    del m16, m64, mvq, mours
+    torch.cuda.empty_cache()
+
+
+def main() -> None:
+    apply_publication_style()
+    master_p = co.CLEAN_DIR / "results_routeB_clean_master.json"
+    assert master_p.exists(), f"Missing master JSON: {master_p}"
+    m = json.loads(master_p.read_text())
+
+    prev_ab_p = fc.FORMAL_ROOT / "trackB_formal/results_trackB_ablations.json"
+    prev_ab = json.loads(prev_ab_p.read_text())
+
+    dev = torch.device("cuda:0")
+    scatters = _sample_clean_scatters(dev)
+    render_clean_figB1(m)
+    render_clean_figB2(m)
+    render_clean_figB3(m, scatters)
+    render_clean_figB4(dev)
+    render_clean_figB5(m)
+    render_clean_figB6(m, prev_ab)
+    render_clean_figB8(m)
+    print("[figures4papers CleanV3] Exported updated figB1..figB6 & figB8 PNGs + PDF/SVGs!", flush=True)
+
+
+if __name__ == "__main__":
+    main()
