@@ -140,3 +140,37 @@ def test_convex_topk_matches_exact_dp() -> None:
                 b_tk = 1 + mask.reshape(16, 3).sum(axis=-1)
             tk_val = float(sum(e_gb[g, b_tk[g] - 1] for g in range(16)))
             assert abs(tk_val - dp_val) < 1e-12
+
+
+def test_permonly_9word_rm14_packing_and_embedded_backbone() -> None:
+    # 1. Verify minimal 45-bit permutation-only header fits in exact 9 x RM(1,4) words (72 QPSK syms, 5 punctured slots/blk => 3.9609 b/sym)
+    rng = np.random.default_rng(2026)
+    _, bpsk = _build_rm14_codebook()
+    for _ in range(50):
+        perm = rng.permutation(16).tolist()
+        bits45 = _encode_perm16_lehmer45(perm)
+        assert bits45.shape == (45,)
+        w5 = bits45.reshape(9, 5)
+        w_idx = (w5[:, 0] << 4) | (w5[:, 1] << 3) | (w5[:, 2] << 2) | (w5[:, 3] << 1) | w5[:, 4]
+        tx_words = bpsk[w_idx].copy()  # [9, 16]
+        # Flip 2 bits in every RM(1,4) word -> still 100% error-free!
+        for wi in range(9):
+            flips = rng.choice(16, size=2, replace=False)
+            tx_words[wi, flips] *= -1.0
+        dec_idx = np.argmax(tx_words @ bpsk.T, axis=-1)
+        dec_bits = np.stack(
+            [(dec_idx >> 4) & 1, (dec_idx >> 3) & 1, (dec_idx >> 2) & 1, (dec_idx >> 1) & 1, dec_idx & 1],
+            axis=-1,
+        ).reshape(-1).astype(np.uint8)
+        assert _decode_perm16_lehmer45(dec_bits) == perm
+    billed_permonly = (16 * (256 - 5) * 4 + 16 * 5 * 2) / 4096.0
+    assert abs(billed_permonly - 3.9609375) < 1e-9 and billed_permonly < 4.0
+
+    # 2. Verify embedded in-repo SwinJSCC backbone imports cleanly without any external vendor directory
+    import sys
+    from pathlib import Path
+    src_dir = Path(__file__).resolve().parents[1] / "src"
+    if str(src_dir) not in sys.path:
+        sys.path.insert(0, str(src_dir))
+    from swin_nq_routeB.swinjscc_backbone.network import SwinJSCC
+    assert SwinJSCC is not None

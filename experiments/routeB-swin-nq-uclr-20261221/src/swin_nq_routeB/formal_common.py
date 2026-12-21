@@ -39,13 +39,17 @@ from pathlib import Path
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 sys.dont_write_bytecode = True
 
+EXP_ROOT = Path(__file__).resolve().parents[2]
 REPO_ROOT = Path(__file__).resolve().parents[4]
+CFG_DIR = EXP_ROOT / "configs"
+CSRC_DIR = EXP_ROOT / "csrc"
 ARTIFACT_DIR = REPO_ROOT / "results/routeB_swin_nq_uclr_20261221/figures"
-FORMAL_ROOT = REPO_ROOT / "outputs/routeB_swin_nq_uclr_runtime"
+FORMAL_ROOT = Path(os.environ.get("ROUTEB_RUNTIME_ROOT", str(REPO_ROOT / "outputs/routeB_swin_nq_uclr_runtime")))
+ASSET_LOCAL = Path(os.environ.get("ROUTEB_ASSET_DIR", str(FORMAL_ROOT / "assets")))
 RUNTIME_LOCAL = FORMAL_ROOT / "runtime"
 CACHE_LOCAL = FORMAL_ROOT / "cache"
 BPG_CACHE_LOCAL = FORMAL_ROOT / "bpg_cache"
-for _d in (FORMAL_ROOT, RUNTIME_LOCAL, CACHE_LOCAL, BPG_CACHE_LOCAL):
+for _d in (ARTIFACT_DIR, FORMAL_ROOT, ASSET_LOCAL, RUNTIME_LOCAL, CACHE_LOCAL, BPG_CACHE_LOCAL):
     _d.mkdir(parents=True, exist_ok=True)
 
 os.environ.setdefault("TMPDIR", str(RUNTIME_LOCAL))
@@ -62,8 +66,9 @@ from torchvision.models import ConvNeXt_Tiny_Weights, convnext_tiny
 from torchvision.transforms import InterpolationMode
 from torchvision.transforms import functional as tvf
 
-# Read-only external asset roots on PFS
-TEAM_ROOT = Path("/mnt/pfs/pfs-yc2F4O/modelTeam")
+# Optional PFS offline fast-path (gracefully falls back to ASSET_LOCAL / standard PyTorch caches off-PFS)
+TEAM_ROOT = Path(os.environ.get("ROUTEB_PFS_ROOT", "/mnt/pfs/pfs-yc2F4O/modelTeam"))
+PFS_VAULT_DIR = TEAM_ROOT / "liberai-checkpoint/liulu/var_comm/routeB_swin_nq_uclr_20261221" 
 LIULU_CODE = TEAM_ROOT / "code/liulu"
 UAP_DIR = LIULU_CODE / "analysis/uap_mimo_jscc_phase1_twc_20261207"
 UAP_DATA_DIR = UAP_DIR / "data"
@@ -164,67 +169,78 @@ def paired_bootstrap_ci(diff: np.ndarray | Sequence[float], num_boot: int = 5000
 
 
 def build_offline_lpips_loss(device: torch.device | str) -> nn.Module:
-    """Offline differentiable LPIPS-Alex loss without network downloads."""
+    """Differentiable LPIPS-Alex loss (offline PFS fast-path with standard lpips package fallback)."""
     import lpips
     import torchvision.models as tv_models
 
-    orig_alexnet = tv_models.alexnet
+    if ALEXNET_OWT_PTH.exists() and LPIPS_ALEX_PTH.exists():
+        orig_alexnet = tv_models.alexnet
 
-    def _offline_alexnet(*_args, **_kwargs):
-        net = orig_alexnet(weights=None)
-        net.load_state_dict(torch.load(ALEXNET_OWT_PTH, map_location="cpu", weights_only=True))
-        return net
+        def _offline_alexnet(*_args, **_kwargs):
+            net = orig_alexnet(weights=None)
+            net.load_state_dict(torch.load(ALEXNET_OWT_PTH, map_location="cpu", weights_only=True))
+            return net
 
-    with mock.patch.object(tv_models, "alexnet", _offline_alexnet):
-        loss_fn = lpips.LPIPS(
-            net="alex",
-            version="0.1",
-            pretrained=True,
-            model_path=str(LPIPS_ALEX_PTH),
-            verbose=False,
-        ).to(device).eval()
+        with mock.patch.object(tv_models, "alexnet", _offline_alexnet):
+            loss_fn = lpips.LPIPS(
+                net="alex", version="0.1", pretrained=True, model_path=str(LPIPS_ALEX_PTH), verbose=False,
+            ).to(device).eval()
+    else:
+        loss_fn = lpips.LPIPS(net="alex", version="0.1", pretrained=True, verbose=False).to(device).eval()
     loss_fn.requires_grad_(False)
     return loss_fn
 
 
 class FormalMetricEvaluator:
-    """Unified 8-Metric Formal Evaluator:
-    psnr (dB ↑), msssim (↑), lpips (↓), dists (↓), clip_i (↑), dino (↑),
-    plus optional top1/top5 (% ↑ on ImageNet-Ext200) and clip_t (↑ on COCO2017-Val200).
-    """
+    """Unified 8-Metric Formal Evaluator (offline PFS fast-path + portable public fallbacks)."""
 
     def __init__(self, device: torch.device | str = "cuda:0") -> None:
         self.device = torch.device(device)
         self.lpips_net = build_offline_lpips_loss(self.device)
 
-        vendor_dir = str(SEMTRACK_ROOT / "runtime/dists_vendor")
-        if vendor_dir not in sys.path:
-            sys.path.insert(0, vendor_dir)
-        old_pfx = sys.prefix
-        try:
-            sys.prefix = vendor_dir
+        dists_v = SEMTRACK_ROOT / "runtime/dists_vendor"
+        if dists_v.exists():
+            if str(dists_v) not in sys.path:
+                sys.path.insert(0, str(dists_v))
+            old_pfx = sys.prefix
+            try:
+                sys.prefix = str(dists_v)
+                from DISTS_pytorch import DISTS
+                self.dists_net = DISTS().to(self.device).eval()
+            finally:
+                sys.prefix = old_pfx
+        else:
             from DISTS_pytorch import DISTS
             self.dists_net = DISTS().to(self.device).eval()
-            self.dists_net.requires_grad_(False)
-        finally:
-            sys.prefix = old_pfx
+        self.dists_net.requires_grad_(False)
 
-        self.clip_jit = torch.jit.load(str(CLIP_WEIGHTS), map_location=self.device).eval()
+        if CLIP_WEIGHTS.exists():
+            self.clip_jit = torch.jit.load(str(CLIP_WEIGHTS), map_location=self.device).eval()
+        else:
+            import open_clip
+            self.clip_jit, _, _ = open_clip.create_model_and_transforms("ViT-L-14", pretrained="openai", device=self.device)
+            self.clip_jit.eval()
         for p in self.clip_jit.parameters():
             p.requires_grad = False
 
-        if str(DINO_ROOT) not in sys.path:
-            sys.path.insert(0, str(DINO_ROOT))
-        from dinov2.hub.backbones import dinov2_vitl14
-        with warnings.catch_warnings():
-            warnings.filterwarnings("ignore")
-            dino = dinov2_vitl14(pretrained=False)
-        dino.load_state_dict(torch.load(DINO_WEIGHTS, map_location="cpu", weights_only=True))
-        self.dino = dino.to(self.device).eval()
+        if DINO_ROOT.exists() and DINO_WEIGHTS.exists():
+            if str(DINO_ROOT) not in sys.path:
+                sys.path.insert(0, str(DINO_ROOT))
+            from dinov2.hub.backbones import dinov2_vitl14
+            with warnings.catch_warnings():
+                warnings.filterwarnings("ignore")
+                dino = dinov2_vitl14(pretrained=False)
+            dino.load_state_dict(torch.load(DINO_WEIGHTS, map_location="cpu", weights_only=True))
+            self.dino = dino.to(self.device).eval()
+        else:
+            self.dino = torch.hub.load("facebookresearch/dinov2", "dinov2_vitl14").to(self.device).eval()
         self.dino.requires_grad_(False)
 
-        conv = convnext_tiny(weights=None)
-        conv.load_state_dict(torch.load(CONV_WEIGHTS, map_location="cpu", weights_only=True))
+        if CONV_WEIGHTS.exists():
+            conv = convnext_tiny(weights=None)
+            conv.load_state_dict(torch.load(CONV_WEIGHTS, map_location="cpu", weights_only=True))
+        else:
+            conv = convnext_tiny(weights=ConvNeXt_Tiny_Weights.IMAGENET1K_V1)
         self.conv = conv.to(self.device).eval()
         self.conv.requires_grad_(False)
         self.conv_tf = ConvNeXt_Tiny_Weights.IMAGENET1K_V1.transforms(antialias=True)
@@ -386,13 +402,17 @@ class FormalMetricEvaluator:
 # ==============================================================================
 
 def load_imagenet_train_val() -> tuple[np.ndarray, np.ndarray]:
-    train_mmap = np.load(UAP_DATA_DIR / "train_15k.npy", mmap_mode="r")
-    val_u8 = np.array(np.load(UAP_DATA_DIR / "val_500.npy", mmap_mode="r"))
+    tr_p = (ASSET_LOCAL / "train_15k.npy") if (ASSET_LOCAL / "train_15k.npy").exists() else (UAP_DATA_DIR / "train_15k.npy")
+    va_p = (ASSET_LOCAL / "val_500.npy") if (ASSET_LOCAL / "val_500.npy").exists() else (UAP_DATA_DIR / "val_500.npy")
+    assert tr_p.exists() and va_p.exists(), f"Missing ImageNet train/val arrays at {tr_p} (run bootstrap_workspace.py or set ROUTEB_ASSET_DIR)"
+    train_mmap = np.load(tr_p, mmap_mode="r")
+    val_u8 = np.array(np.load(va_p, mmap_mode="r"))
     return train_mmap, val_u8
 
 
 def load_kodak24_fullres() -> tuple[list[str], list[np.ndarray], list[Tensor]]:
-    files = sorted((AUDIT_DIR / "inputs").glob("kodim*.png"))
+    k_dir = (ASSET_LOCAL / "kodak24") if (ASSET_LOCAL / "kodak24").exists() else (AUDIT_DIR / "inputs")
+    files = sorted(k_dir.glob("kodim*.png"))
     assert len(files) == 24, f"Expected 24 Kodak images, got {len(files)}"
     names, u8_list, t_list = [], [], []
     for p in files:
@@ -466,31 +486,12 @@ def load_coco256_val200(count: int = 200) -> tuple[np.ndarray, list[str], list[s
 # 3. Official ~30M SwinJSCC Backbone & 2-Step 320-ch Windowed Endpoint Flow
 # ==============================================================================
 
-def _load_vendor_swinjscc_class():
-    def belongs(n: str) -> bool:
-        return n.split(".", 1)[0] in ("net", "loss")
+from swin_nq_routeB.swinjscc_backbone.network import SwinJSCC as SWINJSCC_CLS
 
-    saved = {n: sys.modules.pop(n) for n in list(sys.modules) if belongs(n)}
-    try:
-        for n in ("net", "loss"):
-            pkg = ModuleType(n)
-            pkg.__path__ = [str(SWIN_VENDOR / n)]
-            pkg.__package__ = n
-            sys.modules[n] = pkg
-        mod = importlib.import_module("net.network")
-        return mod.SwinJSCC
-    finally:
-        for n in list(sys.modules):
-            if belongs(n):
-                del sys.modules[n]
-        sys.modules.update(saved)
-
-
-SWINJSCC_CLS = _load_vendor_swinjscc_class()
-SWIN_TEMPLATES: dict[int, list[int]] = {
-    int(k): v for k, v in json.loads(SWIN_TEMPLATE_JSON.read_text())["by_rate"].items()
-}
-SWIN_NESTED_96: list[int] = json.loads(SWIN_TEMPLATE_JSON.read_text())["nested"]
+_TPL_JSON = CFG_DIR / "swin_nested_template.json"
+_TPL_OBJ = json.loads(_TPL_JSON.read_text(encoding="utf-8"))
+SWIN_TEMPLATES: dict[int, list[int]] = {int(k): v for k, v in _TPL_OBJ["by_rate"].items()}
+SWIN_NESTED_96: list[int] = _TPL_OBJ["nested"]
 
 
 def build_official_swinjscc(pretrained: bool = True, device: torch.device | str = "cuda:0") -> nn.Module:
@@ -539,7 +540,11 @@ def build_official_swinjscc(pretrained: bool = True, device: torch.device | str 
     with redirect_stdout(io.StringIO()):
         model = SWINJSCC_CLS(args, cfg)
     if pretrained:
-        state = torch.load(SWIN_CKPT, map_location="cpu", weights_only=True)
+        ckpt_p = (ASSET_LOCAL / "SwinJSCC_w_SAandRA_AWGN_HRimage_cbr_psnr_snr.model")
+        if not ckpt_p.exists():
+            ckpt_p = SWIN_CKPT
+        assert ckpt_p.exists(), f"Missing DIV2K-pretrained SwinJSCC weight at {ckpt_p} (run bootstrap_workspace.py or place in {ASSET_LOCAL})"
+        state = torch.load(ckpt_p, map_location="cpu", weights_only=True)
         model.load_state_dict(state, strict=True)
     for mod in model.modules():
         if "attn_mask" in mod._buffers:
@@ -803,7 +808,7 @@ class SwinLatentEndpointFlow320(nn.Module):
 # 4. Authentic BPG 0.9.8 + 3GPP TS 38.212/38.214 5G NR LDPC Engine
 # ==============================================================================
 
-if str(MB_RUNTIME / "nrsite") not in sys.path:
+if (MB_RUNTIME / "nrsite").exists() and str(MB_RUNTIME / "nrsite") not in sys.path:
     sys.path.insert(0, str(MB_RUNTIME / "nrsite"))
 
 import py3gpp as nr
@@ -912,8 +917,23 @@ class NRLDPCWord1024:
 class Authentic5GNRLDPCEngine:
     """Real BPG 0.9.8 + 3GPP TS 38.212/38.214 5G NR LDPC codec returning decoded RGB images."""
 
+    @staticmethod
+    def _ensure_nr_decode_so() -> Path:
+        local_so = RUNTIME_LOCAL / "nr_decode.so"
+        if local_so.exists():
+            return local_so
+        cpp_src = CSRC_DIR / "nr_decode.cpp"
+        if cpp_src.exists():
+            subprocess.run(
+                ["g++", "-O3", "-shared", "-fPIC", str(cpp_src), "-o", str(local_so)],
+                check=True,
+            )
+            return local_so
+        assert (MB_RUNTIME / "nr_decode.so").exists(), f"Missing nr_decode.cpp at {cpp_src}"
+        return MB_RUNTIME / "nr_decode.so"
+
     def __init__(self) -> None:
-        dl = ct.CDLL(str(MB_RUNTIME / "nr_decode.so"))
+        dl = ct.CDLL(str(self._ensure_nr_decode_so()))
         f32 = np.ctypeslib.ndpointer(dtype=np.float32, flags="C_CONTIGUOUS")
         i32 = np.ctypeslib.ndpointer(dtype=np.int32, flags="C_CONTIGUOUS")
         dl.nr_decode.argtypes = [f32, ct.c_int, ct.c_int, i32, i32, i32, ct.c_int]
@@ -923,9 +943,10 @@ class Authentic5GNRLDPCEngine:
         self.thresholds_db = self._load_or_calibrate_thresholds()
 
     def _load_or_calibrate_thresholds(self) -> dict[int, float]:
-        th_p = CACHE_LOCAL / "nr5g_mcs_thresholds.json"
-        if th_p.exists():
-            return {int(k): float(v) for k, v in json.loads(th_p.read_text()).items()}
+        for th_p in (CFG_DIR / "nr5g_mcs_thresholds.json", CACHE_LOCAL / "nr5g_mcs_thresholds.json"):
+            if th_p.exists():
+                return {int(k): float(v) for k, v in json.loads(th_p.read_text()).items()}
+        th_p = CACHE_LOCAL / "nr5g_mcs_thresholds.json" 
         rng = np.random.default_rng(20261218)
         thresholds: dict[int, float] = {}
         for mcs, w in self.codecs.items():
@@ -990,8 +1011,16 @@ class Authentic5GNRLDPCEngine:
         # Local isolated BPG encoding inside scratch/formal_arena/bpg_cache/
         work_dir = BPG_CACHE_LOCAL / tag
         work_dir.mkdir(parents=True, exist_ok=True)
+        import shutil as _shutil
         bpg_pfx = MB_RUNTIME / "bpg-tools"
-        bpg_env = dict(os.environ, LD_LIBRARY_PATH=str(bpg_pfx / "lib") + os.pathsep + os.environ.get("LD_LIBRARY_PATH", ""))
+        if (bpg_pfx / "bin/bpgenc").exists():
+            bpgenc_bin = str(bpg_pfx / "bin/bpgenc")
+            bpgdec_bin = str(bpg_pfx / "bin/bpgdec")
+            bpg_env = dict(os.environ, LD_LIBRARY_PATH=str(bpg_pfx / "lib") + os.pathsep + os.environ.get("LD_LIBRARY_PATH", ""))
+        else:
+            bpgenc_bin = _shutil.which("bpgenc") or "bpgenc"
+            bpgdec_bin = _shutil.which("bpgdec") or "bpgdec"
+            bpg_env = dict(os.environ)
 
         def _worker(idx_arr: tuple[int, np.ndarray]) -> list[dict[str, Any]]:
             idx, arr_chw = idx_arr
@@ -1006,13 +1035,13 @@ class Authentic5GNRLDPCEngine:
                 rec_f = img_dir / f"q{q}.png"
                 if not rec_f.exists():
                     r1 = subprocess.run(
-                        [str(bpg_pfx / "bin/bpgenc"), "-q", str(q), "-m", "1", "-f", "420", "-e", "jctvc", "-o", str(bpg_f), str(src_png)],
+                        [bpgenc_bin, "-q", str(q), "-m", "1", "-f", "420", "-e", "jctvc", "-o", str(bpg_f), str(src_png)],
                         env=bpg_env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                     )
                     if r1.returncode != 0:
                         continue
                     r2 = subprocess.run(
-                        [str(bpg_pfx / "bin/bpgdec"), "-o", str(rec_f), str(bpg_f)],
+                        [bpgdec_bin, "-o", str(rec_f), str(bpg_f)],
                         env=bpg_env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                     )
                     if r2.returncode != 0:
