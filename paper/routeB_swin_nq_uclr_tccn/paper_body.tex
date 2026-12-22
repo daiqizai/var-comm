@@ -302,10 +302,10 @@ In Table~\ref{tab:multicbr_and_uclr}(a) and Fig.~\ref{fig:constellation}(e) ($10
 \input{tables/tab4_multicbr_and_uclr}
 
 \section{Component Ablations, Causal Fading Attribution, and Imperfect-CSI Analysis}
+\input{tables/tab5_soft_and_calib}
+\input{tables/tab6_scpba_causal_and_csi}
 \subsection{Iso-Parameter Refiner Audit, Soft Posterior, and Calibration}
 \emph{1) Parameter-Identical \texttt{UCLR} vs. \texttt{UCLR-FM} vs. No-Refiner:} Table~\ref{tab:multicbr_and_uclr}(b) and Fig.~\ref{fig:flow_latency}(a)--(b) compare $36{,}654{,}015$-parameter \texttt{UCLR} (w/o $\mathcal{L}_{\mathrm{FM}}$), $36{,}654{,}015$-parameter \texttt{UCLR-FM} (w/ $\mathcal{L}_{\mathrm{FM}}$), and the $33.150$M no-refiner model. Over the no-refiner baseline, \texttt{UCLR} improves PSNR across all conditions and lifts $\mathrm{CBR}=1/96$ \texttt{Clean300} Top-1 by $+3.3$ to $+5.7$~pp. Relative to \texttt{UCLR-FM}, omitting $\mathcal{L}_{\mathrm{FM}}$ improves LPIPS across all $8/8$ regimes (paired $\Delta\text{LPIPS}\in[+0.0028,+0.0100]$, all eight $95\%$ CIs $>0$) and improves PSNR across $7/8$ regimes by $0.07$--$0.25$~dB (with a $-0.005$~dB statistical tie at $\mathrm{CBR}=1/48, -2$~dB), which we hypothesize reflects avoiding conflict between straight-line latent L2 regression and the decoder's nonlinear perceptual sensitivity. Unrolling \texttt{UCLR-FM} to $50$ steps at test time (Table~\ref{tab:soft_and_calib}(b)) drops PSNR to $24.83$~dB ($244.7$~ms), consistent with train--inference step mismatch.
-
-\input{tables/tab5_soft_and_calib}
 
 \begin{figure*}[t]
 \centering
@@ -313,8 +313,6 @@ In Table~\ref{tab:multicbr_and_uclr}(a) and Fig.~\ref{fig:constellation}(e) ($10
 \caption{2,200-step \texttt{Swin-NQ} (\texttt{UCLR-FM}) demapper ablation comparing factorized 1D soft posterior against dedicated retrained Hard-ML and zero-retrain Hard-ML slicing ($\mathrm{CBR}=1/48$): (a) 256-QAM \texttt{Kodak24} PSNR, (b) order-wise soft-over-retrained-hard PSNR gain, and (c) \texttt{Clean300} Top-1.}
 \label{fig:soft_vs_hard}
 \end{figure*}
-
-\input{tables/tab6_scpba_causal_and_csi}
 
 \begin{figure*}[t]
 \centering
@@ -341,8 +339,8 @@ In Table~\ref{tab:multicbr_and_uclr}(a) and Fig.~\ref{fig:constellation}(e) ($10
 
 \begin{figure*}[t]
 \centering
-\art{figB8_scpba_equal_bit_budget}
-\caption{Causal \texttt{UCLR + SC-PBA} attribution and robustness: (a) 16-subband fading PSNR with noisy $\mathrm{RM}(1,4)$ QPSK control, (b) $8$~dB nominal CSI-error sweep, (c) $12$~dB flat-AWGN non-routed prefix allocation ($F$) vs. zero-overhead 2D checkerboard, and (d)--(f) single-realization \texttt{kodim23} (\texttt{seed 710122}, $8$~dB fading) zero-parameter latent-variance map $w_i^{\mathrm{var}}$~\eqref{eq:hf_var} and assigned subband-SNR/order maps comparing unrouted channel-only AMC ($B$, $24.74$~dB) against zero-parameter \texttt{SC-PBA} ($E$: $27.21$~dB, $+2.46$~dB; 45-bit $E'$: $27.37$~dB, $+2.63$~dB).}
+\includegraphics[width=0.96\textwidth]{figures/figB8_scpba_equal_bit_budget.pdf}
+\caption{Causal \texttt{UCLR + SC-PBA} attribution and robustness: (a) 16-subband fading PSNR with noisy $\mathrm{RM}(1,4)$ QPSK control, (b) $8$~dB nominal CSI-error sweep, (c) $12$~dB flat-AWGN non-routed prefix allocation ($F$) vs. zero-overhead 2D checkerboard, (d)--(f) \texttt{kodim23} (\texttt{seed 710122}, $8$~dB fading) zero-parameter variance map $w_i^{\mathrm{var}}$~\eqref{eq:hf_var} and subband-SNR/order maps (unmarked cells: $16$-QAM) comparing unrouted AMC ($B$, $24.74$~dB) against zero-parameter \texttt{SC-PBA} ($E$: $27.21$~dB; 45-bit $E'$: $27.37$~dB), and (g)--(j) reconstructed foreground ROI zooms ($18.1 \to 22.7/22.9$~dB, $+4.7$ to $+4.8$~dB local ROI gain).}
 \label{fig:scpba_detail}
 \end{figure*}
 

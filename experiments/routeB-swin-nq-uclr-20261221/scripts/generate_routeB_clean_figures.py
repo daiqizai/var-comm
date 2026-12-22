@@ -643,11 +643,13 @@ def render_clean_figB7(m: dict[str, Any]) -> None:
 
 def render_clean_figB8(m: dict[str, Any]) -> None:
     """Unified Fig B8: UCLR + SC-PBA Causal Matrix w/ Short-Block RM(1,4) Control (highlighting 0-Param E & 45-bit E'),
-    Imperfect CSI Sweep, Fair 2D Checkerboard AWGN Curve & kodim23 Zero-Param Variance + Subband-SNR/Order Spatial Maps."""
+    Imperfect CSI Sweep, Fair 2D Checkerboard AWGN Curve, High-Clarity kodim23 Spatial Maps & Reconstructed Eye-ROI Zooms."""
     import matplotlib.patheffects as pe
+    from matplotlib.colors import LinearSegmentedColormap
+    from mpl_toolkits.axes_grid1.inset_locator import inset_axes
 
-    fig = plt.figure(figsize=(IEEE_DBL_W, 5.42))
-    outer = GridSpec(3, 1, figure=fig, height_ratios=[0.19, 1.0, 1.05], hspace=0.50)
+    fig = plt.figure(figsize=(IEEE_DBL_W, 6.72))
+    outer = GridSpec(5, 1, figure=fig, height_ratios=[0.16, 0.93, 0.09, 1.08, 0.82], hspace=0.35)
 
     ax_leg = fig.add_subplot(outer[0])
     ax_leg.axis("off")
@@ -667,7 +669,7 @@ def render_clean_figB8(m: dict[str, Any]) -> None:
     ]
     ax_leg.legend(handles=handles, loc="center", ncol=3, columnspacing=0.72, handlelength=1.85, handletextpad=0.35, fontsize=6.15)
 
-    gs_top = outer[1].subgridspec(1, 3, wspace=0.43)
+    gs_top = outer[1].subgridspec(1, 3, wspace=0.42)
     u4 = m["exp4_uclr_scpba_causal_matrix"]
     fk = u4["fading16_4bits_kodak24"]
     f_snrs = [4, 8, 12, 16]
@@ -715,11 +717,18 @@ def render_clean_figB8(m: dict[str, Any]) -> None:
     ax3.set_title("(c) Fair Checkerboard AWGN", fontsize=7.7)
     ax3.legend(loc="lower right", fontsize=5.65, handlelength=1.5)
 
-    gs_bot = outer[2].subgridspec(1, 3, wspace=0.30)
-    from mpl_toolkits.axes_grid1.inset_locator import inset_axes
+    # Row 2: High-Clarity, Zero-Fog Spatial Maps on kodim23 (8 dB Fading, seed 710122)
+    gs_mid = outer[3].subgridspec(1, 3, wspace=0.28)
     _, k_u8, k_t = fc.load_kodak24_fullres()
     img23 = np.ascontiguousarray(k_u8[22].transpose(1, 2, 0)).astype(np.float32) / 255.0
     H_img, W_img, _ = img23.shape
+    # High-contrast, zero-fog luminance underlay so heatmap colors stay 100% pure while parrot contours stay razor-sharp
+    lum = 0.299 * img23[..., 0] + 0.587 * img23[..., 1] + 0.114 * img23[..., 2]
+    lum_sharp = np.clip(0.10 + 0.88 * ((lum - lum.min()) / max(float(lum.max() - lum.min()), 1e-6)), 0.0, 1.0)
+    gray_rgb = np.stack([lum_sharp, lum_sharp, lum_sharp], axis=-1)
+
+    roi_y0, roi_y1 = 188, 324   # 136 px tall
+    roi_x0, roi_x1 = 120, 324   # 204 px wide (exact 2:3 aspect ratio matching 512x768!)
 
     dev = torch.device("cuda:0")
     m_sc = co.SwinNQFlowClean(refiner_mode="res_nofm", demap_mode="soft", enable_scpba=True, device=dev)
@@ -735,9 +744,20 @@ def render_clean_figB8(m: dict[str, Any]) -> None:
         rec_ep, _ = m_sc.forward_scpba_clean(xt_23, 8.0, policy="fixed16_hfvar_permonly_noisy_ctrl", avg_bits_budget=4.0, subband_h_true=h_vis, return_audit=True, generator=g_n2)
         g_n3 = torch.Generator(device=dev).manual_seed(7101 * 100 + 22)
         rec_ch, aud_ch = m_sc.forward_scpba_clean(xt_23, 8.0, policy="channel_only_noisy_ctrl", avg_bits_budget=4.0, subband_h_true=h_vis, return_audit=True, generator=g_n3)
+
         ps_e = float(fc.batch_psnr(rec_e.float(), xt_23).item())
         ps_ep = float(fc.batch_psnr(rec_ep.float(), xt_23).item())
         ps_ch = float(fc.batch_psnr(rec_ch.float(), xt_23).item())
+
+        gt_roi_t = xt_23[:, :, roi_y0:roi_y1, roi_x0:roi_x1]
+        ps_roi_ch = float(fc.batch_psnr(rec_ch.float().clamp(0, 1)[:, :, roi_y0:roi_y1, roi_x0:roi_x1], gt_roi_t).item())
+        ps_roi_ep = float(fc.batch_psnr(rec_ep.float().clamp(0, 1)[:, :, roi_y0:roi_y1, roi_x0:roi_x1], gt_roi_t).item())
+        ps_roi_e = float(fc.batch_psnr(rec_e.float().clamp(0, 1)[:, :, roi_y0:roi_y1, roi_x0:roi_x1], gt_roi_t).item())
+
+        rgb_ch = np.ascontiguousarray(rec_ch[0].float().clamp(0, 1).cpu().numpy().transpose(1, 2, 0))
+        rgb_ep = np.ascontiguousarray(rec_ep[0].float().clamp(0, 1).cpu().numpy().transpose(1, 2, 0))
+        rgb_e = np.ascontiguousarray(rec_e[0].float().clamp(0, 1).cpu().numpy().transpose(1, 2, 0))
+
         w_var = aud_e["w_grid"][0].cpu().numpy()
         bits_e = aud_e["bits_spatial"][0].cpu().numpy().astype(np.int32)
         snr_e = aud_e["snr_spatial"][0].cpu().numpy()
@@ -746,76 +766,140 @@ def render_clean_figB8(m: dict[str, Any]) -> None:
     del m_sc
     torch.cuda.empty_cache()
 
-    ax4 = fig.add_subplot(gs_bot[0, 0])
-    ax4.imshow(img23)
-    sal_up = np.kron(w_var, np.ones((64, 64), dtype=np.float32))[:H_img, :W_img]
-    im_hm = ax4.imshow(sal_up, cmap="magma", alpha=0.50, vmin=0.10, vmax=2.80)
+    # (d) Spotlight + Transparent-Background Priority Map w_var (zero mosaic mud!)
+    ax4 = fig.add_subplot(gs_mid[0, 0])
+    gh, gw = w_var.shape
+    bh, bw = H_img / gh, W_img / gw
+    w_norm_blk = np.clip((w_var - 0.10) / (2.70 - 0.10), 0.0, 1.0)
+    w_up = np.kron(w_norm_blk, np.ones((64, 64), dtype=np.float32))[:H_img, :W_img]
+    # Dim background bokeh cleanly in grayscale while letting high-w_var parrot blocks shine with warm golden-flame glow
+    w_cmap = mpl.colormaps["YlOrRd"]
+    base_d = gray_rgb * (0.42 + 0.52 * w_up[..., None])
+    ax4.imshow(np.clip(base_d, 0.0, 1.0))
+    for ri in range(gh):
+        for ci in range(gw):
+            wn = float(w_norm_blk[ri, ci])
+            alp = 0.05 + 0.48 * (wn ** 1.15)
+            ax4.add_patch(Rectangle(
+                (ci * bw, ri * bh), bw, bh,
+                facecolor=w_cmap(wn)[:3], alpha=alp,
+                edgecolor=(1.0, 1.0, 1.0, 0.30), linewidth=0.40,
+            ))
+    ax4.add_patch(Rectangle(
+        (roi_x0, roi_y0), roi_x1 - roi_x0, roi_y1 - roi_y0,
+        fill=False, edgecolor="#FFD700", linewidth=1.25, linestyle="--", zorder=7,
+    ))
+    ax4.set_xlim(0, W_img)
+    ax4.set_ylim(H_img, 0)
     ax4.set_xticks([])
     ax4.set_yticks([])
-    ax4.set_title("(d) 0-Param Variance w_var\n(kodim23, Eq. (22) Priority)", fontsize=6.6, pad=3.5)
-    ax4.set_xlabel("32-ch intra-block spatial variance", fontsize=5.7, labelpad=2.5)
+    ax4.set_title("(d) 0-Param Variance w_var\n(kodim23, Eq. (22) Priority)", fontsize=6.7, pad=3.5)
+    ax4.set_xlabel("32-ch spatial variance (yellow box: ROI)", fontsize=5.65, labelpad=2.2)
     cax4 = inset_axes(
-        ax4, width="4.4%", height="100%", loc="lower left",
-        bbox_to_anchor=(1.025, 0.0, 1.0, 1.0), bbox_transform=ax4.transAxes, borderpad=0,
+        ax4, width="4.2%", height="100%", loc="lower left",
+        bbox_to_anchor=(1.022, 0.0, 1.0, 1.0), bbox_transform=ax4.transAxes, borderpad=0,
     )
-    cb4 = fig.colorbar(im_hm, cax=cax4)
+    sm_w = mpl.cm.ScalarMappable(norm=mpl.colors.Normalize(vmin=0.10, vmax=2.70), cmap=w_cmap)
+    sm_w.set_array([])
+    cb4 = fig.colorbar(sm_w, cax=cax4)
     cb4.set_ticks([0.2, 1.0, 1.8, 2.6])
-    cb4.ax.tick_params(labelsize=5.4, pad=1.4)
+    cb4.ax.tick_params(labelsize=5.35, pad=1.3)
 
+    # Custom high-clarity Red (Deep Fade) -> Clear Neutral (Mid SNR) -> Royal Blue (Clean High-SNR) colormap
+    snr_cmap = LinearSegmentedColormap.from_list(
+        "fade_clear_clean",
+        [
+            (0.00, "#B81414"),   # -8 dB: deep crimson fade
+            (0.32, "#E04B3A"),   # -1.3 dB: fade
+            (0.55, "#D9DDE2"),   # +3.5..5.5 dB: neutral light slate (near-transparent in overlay!)
+            (0.78, "#3B8AD9"),   # +8.5 dB: clean subband
+            (1.00, "#0B4F9E"),   # +13 dB: peak clean subband
+        ],
+    )
     snr_norm = mpl.colors.Normalize(vmin=-8.0, vmax=13.0)
-    snr_cmap = mpl.colormaps["RdYlBu"]
 
-    def _draw_snr_and_bit_grid(ax: plt.Axes, snr_grid: np.ndarray, b_grid: np.ndarray, title_str: str, foot_str: str) -> None:
-        ax.imshow(img23 * 0.56 + 0.44)
-        gh, gw = b_grid.shape
-        bh, bw = H_img / gh, W_img / gw
+    def _draw_clear_snr_and_order_grid(ax: plt.Axes, snr_grid: np.ndarray, b_grid: np.ndarray, title_str: str, foot_str: str) -> None:
+        ax.imshow(gray_rgb)
         for ri in range(gh):
             for ci in range(gw):
                 bv = int(b_grid[ri, ci])
                 sv = float(snr_grid[ri, ci])
                 rgba = snr_cmap(snr_norm(sv))
+                # Transparent midpoint: ZERO milky fog on moderate subbands (+2..+7 dB), vivid tint on deep fades & top subbands!
+                if sv <= 1.5:
+                    alp = min(0.54, 0.34 + 0.020 * max(0.0, 1.5 - sv))
+                elif sv >= 8.5:
+                    alp = min(0.48, 0.30 + 0.038 * (sv - 8.5))
+                else:
+                    alp = 0.07
                 ax.add_patch(Rectangle(
                     (ci * bw, ri * bh), bw, bh,
-                    facecolor=rgba[:3], alpha=0.52, edgecolor="white", linewidth=0.50,
+                    facecolor=rgba[:3], alpha=alp,
+                    edgecolor=(1.0, 1.0, 1.0, 0.38), linewidth=0.42,
                 ))
-                txt_col = "#0A2B5C" if bv >= 6 else ("#6E1414" if bv <= 2 else "#1F1F1F")
-                ax.text(
-                    (ci + 0.5) * bw, (ri + 0.5) * bh, str(bv),
-                    ha="center", va="center", fontsize=5.75, fontweight="bold",
-                    color=txt_col,
-                    path_effects=[pe.withStroke(linewidth=1.35, foreground="white")],
-                )
+                # Only stamp upgraded '6' (64-QAM) and downgraded '2' (QPSK); keep baseline 4 (16-QAM) unobstructed!
+                if bv != 4:
+                    txt_col = "#062A63" if bv >= 6 else "#7D0B0B"
+                    ax.text(
+                        (ci + 0.5) * bw, (ri + 0.5) * bh, str(bv),
+                        ha="center", va="center", fontsize=6.15, fontweight="bold",
+                        color=txt_col,
+                        path_effects=[pe.withStroke(linewidth=1.55, foreground="white")],
+                    )
+        ax.add_patch(Rectangle(
+            (roi_x0, roi_y0), roi_x1 - roi_x0, roi_y1 - roi_y0,
+            fill=False, edgecolor="#FFD700", linewidth=1.25, linestyle="--", zorder=7,
+        ))
         ax.set_xlim(0, W_img)
         ax.set_ylim(H_img, 0)
         ax.set_xticks([])
         ax.set_yticks([])
-        ax.set_title(title_str, fontsize=6.6, pad=3.5)
-        ax.set_xlabel(foot_str, fontsize=5.7, labelpad=2.5)
+        ax.set_title(title_str, fontsize=6.7, pad=3.5)
+        ax.set_xlabel(foot_str, fontsize=5.65, labelpad=2.2)
 
-    ax5 = fig.add_subplot(gs_bot[0, 1])
-    _draw_snr_and_bit_grid(
+    ax5 = fig.add_subplot(gs_mid[0, 1])
+    _draw_clear_snr_and_order_grid(
         ax5, snr_ch, bits_ch,
-        f"(e) Unrouted AMC (B, 3.97 b/s)\nPSNR = {ps_ch:.2f} dB (8 dB Fading)",
-        "Color: Subband SNR | Digits: 2/4/6 bits",
+        f"(e) Unrouted AMC (B, 3.97 b/s)\nFull PSNR = {ps_ch:.2f} dB (8 dB Fading)",
+        "Red fade (−2.5 dB) hits faces | Blank=4b",
     )
 
-    ax6 = fig.add_subplot(gs_bot[0, 2])
-    _draw_snr_and_bit_grid(
+    ax6 = fig.add_subplot(gs_mid[0, 2])
+    _draw_clear_snr_and_order_grid(
         ax6, snr_e, bits_e,
-        f"(f) Ours 0-Param SC-PBA (E / E')\nE: {ps_e:.2f} dB ({ps_e - ps_ch:+.2f}) | E': {ps_ep:.2f} dB",
-        "Digits: E orders | E' uses 4s on same SNR",
+        f"(f) Ours 0-Param SC-PBA (E / E')\nE: {ps_e:.2f} (+{ps_e - ps_ch:.2f}) | E': {ps_ep:.2f} dB",
+        "Blue + '6' (64Q) on parrots; '2' (QPSK) on bg",
     )
     cax6 = inset_axes(
-        ax6, width="4.4%", height="100%", loc="lower left",
-        bbox_to_anchor=(1.025, 0.0, 1.0, 1.0), bbox_transform=ax6.transAxes, borderpad=0,
+        ax6, width="4.2%", height="100%", loc="lower left",
+        bbox_to_anchor=(1.022, 0.0, 1.0, 1.0), bbox_transform=ax6.transAxes, borderpad=0,
     )
     sm_snr = mpl.cm.ScalarMappable(norm=snr_norm, cmap=snr_cmap)
     sm_snr.set_array([])
     cb6 = fig.colorbar(sm_snr, cax=cax6)
     cb6.set_ticks([-8, -2, 4, 10])
     cb6.set_ticklabels(["−8", "−2", "+4", "+10"])
-    cb6.ax.tick_params(labelsize=5.4, pad=1.4)
-    cb6.set_label("SB SNR (dB)", fontsize=5.7, labelpad=2.0)
+    cb6.ax.tick_params(labelsize=5.35, pad=1.3)
+    cb6.set_label("SB SNR (dB)", fontsize=5.65, labelpad=1.8)
+
+    # Row 3: Razor-Sharp Full-Color Reconstructed Parrot-Eye ROI Zooms (136x204 RGB crops)
+    gs_roi = outer[4].subgridspec(1, 4, wspace=0.14)
+    roi_panels = [
+        (img23[roi_y0:roi_y1, roi_x0:roi_x1], "(g) Ground Truth ROI\n(kodim23 Parrot Face)", "#D49B00"),
+        (rgb_ch[roi_y0:roi_y1, roi_x0:roi_x1], f"(h) Unrouted AMC (B)\nROI: {ps_roi_ch:.1f} dB ( Deep Fade )", PALETTE["teal"]),
+        (rgb_ep[roi_y0:roi_y1, roi_x0:roi_x1], f"(i) Ours 45b Route (E', 16Q)\nROI: {ps_roi_ep:.1f} dB ({ps_roi_ep - ps_roi_ch:+.1f} dB)", emerald_dark),
+        (rgb_e[roi_y0:roi_y1, roi_x0:roi_x1], f"(j) Ours SC-PBA (E, 64Q)\nROI: {ps_roi_e:.1f} dB ({ps_roi_e - ps_roi_ch:+.1f} dB)", amber_strong),
+    ]
+    for idx_p, (crop_img, c_title, b_col) in enumerate(roi_panels):
+        ax_r = fig.add_subplot(gs_roi[0, idx_p])
+        ax_r.imshow(crop_img, interpolation="nearest")
+        ax_r.set_xticks([])
+        ax_r.set_yticks([])
+        for sp in ax_r.spines.values():
+            sp.set_visible(True)
+            sp.set_edgecolor(b_col)
+            sp.set_linewidth(1.35)
+        ax_r.set_title(c_title, fontsize=6.45, pad=3.0, color=PALETTE["black"])
 
     save_pub_figure(fig, "figB8_scpba_equal_bit_budget")
 
