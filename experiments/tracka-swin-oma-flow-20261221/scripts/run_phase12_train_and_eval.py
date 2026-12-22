@@ -791,12 +791,15 @@ def run_complexity_and_latency_benchmark(
             z_sel = z320.index_select(1, ids32)
             s_data, amp_q10, grid_meta = om.pack_kch_to_frames(z_sel, rate_k=32, n_probes_per_sb=4, training=False)
             nf = s_data.shape[0]
-            if mdl.variant == "oma":
+            if mdl.variant in ("oma", "oma_frozen4ring", "oma_2ring_conjorth"):
                 p_base, slot_ids = mdl.oma.get_unit_probes(4, device=device)
                 p_sb = p_base.unsqueeze(0).expand(nf, -1, -1)
             elif mdl.variant == "hua_icl_gauss":
                 p_sb = om.make_gaussian_pilots_batch(nf, device, 4, training=False)
                 slot_ids = [0, 1, 2, 3]
+            elif mdl.variant == "hua_icl_4ring":
+                p_base, slot_ids = om.make_fixed_4ring_pilots_var(device, 4)
+                p_sb = p_base.unsqueeze(0).expand(nf, -1, -1)
             else:
                 p_base = om.make_zadoff_chu_pilots_var(device, 4)
                 p_sb = p_base.unsqueeze(0).expand(nf, -1, -1)
@@ -813,7 +816,7 @@ def run_complexity_and_latency_benchmark(
                 sigma_sym = err_var.sqrt().unsqueeze(-1).expand_as(s_hat.real)
                 sigma_ch_nf = err_var.mean(dim=-1).sqrt()
                 c_op_img = None
-            elif mdl.variant in ("hua_icl_zc", "hua_icl_gauss"):
+            elif mdl.variant in ("hua_icl_zc", "hua_icl_gauss", "hua_icl_4ring"):
                 s_hat, sigma_sym, est_snr_nf = mdl.icl_eq(p_sb, yp_sb, yd_sb)
                 sigma_ch_nf = sigma_sym.mean(dim=(1, 2))
                 c_op_img = None
@@ -1000,6 +1003,349 @@ def run_complexity_and_latency_benchmark(
 # ==============================================================================
 # 4. Complete 9-Experiment Evaluation Orchestrator (`eval_all`)
 # ==============================================================================
+
+@torch.no_grad()
+def run_exp_a11_mechanism_attribution(device: torch.device) -> dict[str, Any]:
+    """Exp A11: Pilot x Receiver Factorial Controls, Frozen vs Learned Multi-Ring Probing,
+    2-Ring Conjugate-Orthogonal Pilot Gram Analysis, WL-DA Sub-Component Ablation,
+    Clean-Payload Second-Order Circularity / Gate Audit, and Gaussian Pilot-Bank Seed Sensitivity."""
+    t0 = time.time()
+    print("[ExpA11] Loading datasets, metrics, and factorial checkpoints...", flush=True)
+    _, k_u8, k_t = fc.load_kodak24_fullres()
+    im_u8, im_lbl, _ = fc.load_imagenet_ext200(200)
+    evaluator = fc.FormalMetricEvaluator(device)
+    k_refs = evaluator.precompute_references(k_u8)
+    im_refs = evaluator.precompute_references(im_u8, gt_labels=im_lbl)
+
+    meta_lmmse = om.build_seeded_codec(20261234, "subband_lmmse", use_flow=False, device=device).eval()
+    om.load_verified_ckpt(meta_lmmse, CKPT_DIR / "meta_lmmse_mcbr.pt", device)
+
+    hua_icl_gauss = om.build_seeded_codec(20261234, "hua_icl_gauss", use_flow=False, device=device).eval()
+    om.load_verified_ckpt(hua_icl_gauss, CKPT_DIR / "hua_icl_gauss_mcbr.pt", device)
+
+    hua_icl_zc = om.build_seeded_codec(20261234, "hua_icl_zc", use_flow=False, device=device).eval()
+    om.load_verified_ckpt(hua_icl_zc, CKPT_DIR / "hua_icl_zc_mcbr.pt", device)
+
+    hua_icl_4ring = om.build_seeded_codec(20261234, "hua_icl_4ring", use_flow=False, device=device).eval()
+    om.load_verified_ckpt(hua_icl_4ring, CKPT_DIR / "hua_icl_4ring_mcbr.pt", device)
+
+    ours_a1_zc = om.build_seeded_codec(20261234, "oma", use_flow=False, fixed_zc_probes=True, device=device).eval()
+    om.load_verified_ckpt(ours_a1_zc, CKPT_DIR / "ours_a1_zc_det_mcbr.pt", device)
+
+    ours_2ring_co = om.build_seeded_codec(20261234, "oma_2ring_conjorth", use_flow=False, device=device).eval()
+    om.load_verified_ckpt(ours_2ring_co, CKPT_DIR / "ours_2ring_conjorth_det_mcbr.pt", device)
+
+    ours_frozen4 = om.build_seeded_codec(20261234, "oma_frozen4ring", use_flow=False, device=device).eval()
+    om.load_verified_ckpt(ours_frozen4, CKPT_DIR / "ours_frozen4ring_det_mcbr.pt", device)
+
+    ours_a2_4ring = om.build_seeded_codec(20261234, "oma", use_flow=False, fixed_zc_probes=False, device=device).eval()
+    om.load_verified_ckpt(ours_a2_4ring, CKPT_DIR / "ours_a2_4ring_det_mcbr.pt", device)
+
+    # 1) Analytical Pilot WL-Gram Conditioning & Radial Geometry Table (R = 4)
+    def _gram_stats(p_in: Tensor, tx_floats: int) -> dict[str, Any]:
+        p3 = p_in.unsqueeze(0) if p_in.ndim == 2 else p_in
+        g11 = p3.abs().square().sum(dim=-1)
+        g12 = (p3.conj() * p3.conj()).sum(dim=-1)
+        rho = g12.abs() / g11.clamp_min(1e-8)
+        det_ratio = (1.0 - rho.square()).clamp(0.0, 1.0)
+        slot_r = [round(float(p3[:, :, r].abs().mean().item()), 4) for r in range(p3.shape[-1])]
+        return {
+            "slot_mean_radii": slot_r,
+            "trainable_tx_floats": int(tx_floats),
+            "mean_norm_pseudo_corr": round(float(rho.mean().item()), 4),
+            "max_norm_pseudo_corr": round(float(rho.max().item()), 4),
+            "mean_wl_gram_det_ratio": round(float(det_ratio.mean().item()), 4),
+            "min_wl_gram_det_ratio": round(float(det_ratio.min().item()), 4),
+        }
+
+    pilot_gram_table = {
+        "1Ring_CAZAC_ZC": _gram_stats(om.make_zadoff_chu_pilots_var(device, 4), 0),
+        "Gaussian_SharedSeed": _gram_stats(om.make_gaussian_pilots_batch(18, device, 4, training=False, seed_base=20260501), 0),
+        "Gaussian_MC144_Diagnostic": _gram_stats(om.make_gaussian_pilots_batch(144, device, 4, training=False, seed_base=20260501), 0),
+        "2Ring_ConjOrth_Frozen": _gram_stats(ours_2ring_co.oma.get_unit_probes(4, device)[0], 0),
+        "4Ring_Staggered_Frozen": _gram_stats(ours_frozen4.oma.get_unit_probes(4, device)[0], 0),
+        "4Ring_Staggered_Learned": _gram_stats(ours_a2_4ring.oma.get_unit_probes(4, device)[0], 128),
+    }
+
+    k_gt = [xt.to(device) for xt in k_t]
+    k_groups: dict[tuple[int, int], list[int]] = {}
+    for i, xt in enumerate(k_gt):
+        k_groups.setdefault((int(xt.shape[-2]), int(xt.shape[-1])), []).append(i)
+
+    def _eval_kodak_fn(fn_batch, seeds: tuple[int, ...] = (7201, 7202, 7203, 7204, 7205)) -> dict[str, Any]:
+        per_sd = []
+        for sd in seeds:
+            g = torch.Generator(device=device).manual_seed(sd)
+            recs: list[Tensor] = [torch.empty(0)] * len(k_gt)
+            for _, idxs in k_groups.items():
+                for s in range(0, len(idxs), 3):
+                    sub = idxs[s : s + 3]
+                    xb = torch.cat([k_gt[i] for i in sub], dim=0)
+                    yb = fn_batch(xb, g)
+                    for j, orig_i in enumerate(sub):
+                        recs[orig_i] = yb[j : j + 1]
+            per_sd.append(evaluator.evaluate_dataset(recs, k_gt, k_refs))
+        keys = list(per_sd[0]["means"].keys())
+        p_img = {k: np.mean([ps["per_sample"][k] for ps in per_sd], axis=0).tolist() for k in keys}
+        return {"means": {k: round(float(np.mean(p_img[k])), 4) for k in keys}, "per_sample": p_img}
+
+    def _eval_im200_fn(fn_batch, seed: int = 8201) -> dict[str, Any]:
+        x_all = torch.from_numpy(im_u8).float().div_(255.0)
+        g = torch.Generator(device=device).manual_seed(seed)
+        recs = [fn_batch(x_all[s : min(s + 25, len(x_all))].to(device), g).cpu() for s in range(0, len(x_all), 25)]
+        return evaluator.evaluate_dataset(torch.cat(recs, dim=0), x_all, im_refs)
+
+    canonical_suite = [
+        ("C1_Clean_AWGN_10dB", "awgn", 10.0, 2.0),
+        ("C2_3GPP_Rapp_SSPA_IBO1dB", "rapp_sspa", 12.0, 1.0),
+        ("C3_Middleton_ClassA_8dB", "middleton_a", 8.0, 2.0),
+        ("C4_RF_IQImb_PhaseNoise_10dB", "iq_phasenoise", 10.0, 2.0),
+        ("C5_3GPP_Multipath_Mismatch_13to4dB", "multipath_mismatch", 4.0, 2.0),
+    ]
+
+    # 2) Pilot x Receiver Factorial Controls across C1-C5
+    print("[ExpA11] Evaluating 8-model Pilot x Receiver Factorial across C1-C5...", flush=True)
+    factorial_models = [
+        ("Meta_SwinJSCC_SubbandLMMSE", meta_lmmse),
+        ("Hua_ICL_Gauss_Swin", hua_icl_gauss),
+        ("Hua_ICL_ZC_Swin", hua_icl_zc),
+        ("Hua_ICL_4Ring_Swin", hua_icl_4ring),
+        ("Ours_A1_OMA_1RingZC_Det", ours_a1_zc),
+        ("Ours_2Ring_ConjOrth_Det", ours_2ring_co),
+        ("Ours_Frozen4Ring_Det", ours_frozen4),
+        ("Ours_A2_OMA_4Ring_Det", ours_a2_4ring),
+    ]
+    fact_k, fact_i, fact_ci_k, fact_ci_i = {}, {}, {}, {}
+    fact_pairs = [
+        ("Learned4Ring_minus_Frozen4Ring_OMA", "Ours_A2_OMA_4Ring_Det", "Ours_Frozen4Ring_Det"),
+        ("Frozen4Ring_minus_2RingConjOrth_OMA", "Ours_Frozen4Ring_Det", "Ours_2Ring_ConjOrth_Det"),
+        ("Frozen4Ring_minus_1RingZC_OMA", "Ours_Frozen4Ring_Det", "Ours_A1_OMA_1RingZC_Det"),
+        ("2RingConjOrth_minus_1RingZC_OMA", "Ours_2Ring_ConjOrth_Det", "Ours_A1_OMA_1RingZC_Det"),
+        ("Hua4Ring_minus_HuaZC", "Hua_ICL_4Ring_Swin", "Hua_ICL_ZC_Swin"),
+        ("Hua4Ring_minus_HuaGauss", "Hua_ICL_4Ring_Swin", "Hua_ICL_Gauss_Swin"),
+        ("OursFrozen4Ring_minus_Hua4Ring", "Ours_Frozen4Ring_Det", "Hua_ICL_4Ring_Swin"),
+        ("OursLearned4Ring_minus_Hua4Ring", "Ours_A2_OMA_4Ring_Det", "Hua_ICL_4Ring_Swin"),
+    ]
+    for tag_c, cname, snr_v, ibo_v in canonical_suite:
+        nom = 13.0 if cname == "multipath_mismatch" else snr_v
+        rk_map, ri_map = {}, {}
+        for m_tag, mdl in factorial_models:
+            fn = lambda xb, g, m=mdl: m.forward_codec(
+                xb,
+                lambda tx_f: om.apply_literature_named_channel(tx_f, cname, snr_db=snr_v, ibo_db=ibo_v, generator=g)[0],
+                rate_k=32, n_probes_per_sb=4, tx_nominal_snr_db=nom, flow_steps=0, alpha=0.0,
+            )
+            rk_map[m_tag] = _eval_kodak_fn(fn)
+            ri_map[m_tag] = _eval_im200_fn(fn)
+        fact_k[tag_c] = {m: v["means"] for m, v in rk_map.items()}
+        fact_i[tag_c] = {m: v["means"] for m, v in ri_map.items()}
+        fact_ci_k[tag_c] = {
+            p_name: {
+                met: fc.paired_bootstrap_ci(np.array(rk_map[ma]["per_sample"][met]) - np.array(rk_map[mb]["per_sample"][met]))
+                for met in ("psnr", "msssim", "lpips")
+            }
+            for p_name, ma, mb in fact_pairs
+        }
+        fact_ci_i[tag_c] = {
+            p_name: {
+                met: fc.paired_bootstrap_ci(np.array(ri_map[ma]["per_sample"][met]) - np.array(ri_map[mb]["per_sample"][met]))
+                for met in ("psnr", "top1")
+            }
+            for p_name, ma, mb in fact_pairs
+        }
+        print(
+            f"  [Fact {tag_c}] Kodak PSNR: Hua(Gauss/ZC/4R)="
+            f"{fact_k[tag_c]['Hua_ICL_Gauss_Swin']['psnr']:.2f}/"
+            f"{fact_k[tag_c]['Hua_ICL_ZC_Swin']['psnr']:.2f}/"
+            f"{fact_k[tag_c]['Hua_ICL_4Ring_Swin']['psnr']:.2f} | "
+            f"OMA(1R-ZC/2R-CO/Froz4R/Lrn4R)="
+            f"{fact_k[tag_c]['Ours_A1_OMA_1RingZC_Det']['psnr']:.2f}/"
+            f"{fact_k[tag_c]['Ours_2Ring_ConjOrth_Det']['psnr']:.2f}/"
+            f"{fact_k[tag_c]['Ours_Frozen4Ring_Det']['psnr']:.2f}/"
+            f"{fact_k[tag_c]['Ours_A2_OMA_4Ring_Det']['psnr']:.2f}",
+            flush=True,
+        )
+
+    # 3) WL-DA Sub-Component Decomposition + Empirical Gate Activation Audit across C1-C5
+    print("[ExpA11] Running WL-DA 5-mode decomposition & clean-payload circularity / gate audit...", flush=True)
+    wlda_modes = [
+        ("LMMSE_Anchor_Only", "lmmse_only"),
+        ("ClosedForm_2x2_PilotWLGram_Only", "wl_gram_closedform"),
+        ("ClosedForm_WLDA_NoNeural", "wlda_closedform"),
+        ("Neural_OMA_Without_WLDA", "oma_no_wlda"),
+        ("Full_Ours_Det", "full"),
+    ]
+    wlda_k, wlda_i, wlda_ci_k = {}, {}, {}
+    gate_stats_by_ch = {}
+    wlda_pairs = [
+        ("PilotWLGram_minus_LMMSEAnchor", "ClosedForm_2x2_PilotWLGram_Only", "LMMSE_Anchor_Only"),
+        ("ClosedFormWLDA_minus_LMMSEAnchor", "ClosedForm_WLDA_NoNeural", "LMMSE_Anchor_Only"),
+        ("ClosedFormWLDA_minus_PilotWLGram", "ClosedForm_WLDA_NoNeural", "ClosedForm_2x2_PilotWLGram_Only"),
+        ("OMAWithoutWLDA_minus_LMMSEAnchor", "Neural_OMA_Without_WLDA", "LMMSE_Anchor_Only"),
+        ("FullOMA_minus_OMAWithoutWLDA", "Full_Ours_Det", "Neural_OMA_Without_WLDA"),
+        ("FullOMA_minus_ClosedFormWLDA", "Full_Ours_Det", "ClosedForm_WLDA_NoNeural"),
+    ]
+    for tag_c, cname, snr_v, ibo_v in canonical_suite:
+        nom = 13.0 if cname == "multipath_mismatch" else snr_v
+        wk_map, wi_map = {}, {}
+        g_list, eta_list = [], []
+        for m_lbl, eq_m in wlda_modes:
+            def _fn_w(xb: Tensor, g: torch.Generator, em: str = eq_m) -> Tensor:
+                if em == "full":
+                    yb, aud = ours_a2_4ring.forward_codec(
+                        xb,
+                        lambda tx_f: om.apply_literature_named_channel(tx_f, cname, snr_db=snr_v, ibo_db=ibo_v, generator=g)[0],
+                        rate_k=32, n_probes_per_sb=4, tx_nominal_snr_db=nom, flow_steps=0, alpha=0.0,
+                        eq_mode=em, return_audit=True,
+                    )
+                    g_list.extend(aud["g_wl_nf"].detach().float().cpu().tolist())
+                    eta_list.extend(aud["eta_da_abs_nf"].detach().float().cpu().tolist())
+                    return yb
+                return ours_a2_4ring.forward_codec(
+                    xb,
+                    lambda tx_f: om.apply_literature_named_channel(tx_f, cname, snr_db=snr_v, ibo_db=ibo_v, generator=g)[0],
+                    rate_k=32, n_probes_per_sb=4, tx_nominal_snr_db=nom, flow_steps=0, alpha=0.0, eq_mode=em,
+                )
+
+            wk_map[m_lbl] = _eval_kodak_fn(_fn_w)
+            wi_map[m_lbl] = _eval_im200_fn(
+                lambda xb, g, em=eq_m: ours_a2_4ring.forward_codec(
+                    xb,
+                    lambda tx_f: om.apply_literature_named_channel(tx_f, cname, snr_db=snr_v, ibo_db=ibo_v, generator=g)[0],
+                    rate_k=32, n_probes_per_sb=4, tx_nominal_snr_db=nom, flow_steps=0, alpha=0.0, eq_mode=em,
+                )
+            )
+        wlda_k[tag_c] = {m: v["means"] for m, v in wk_map.items()}
+        wlda_i[tag_c] = {m: v["means"] for m, v in wi_map.items()}
+        wlda_ci_k[tag_c] = {
+            p_name: {
+                met: fc.paired_bootstrap_ci(np.array(wk_map[ma]["per_sample"][met]) - np.array(wk_map[mb]["per_sample"][met]))
+                for met in ("psnr", "lpips")
+            }
+            for p_name, ma, mb in wlda_pairs
+        }
+        g_arr = np.array(g_list, dtype=np.float64)
+        e_arr = np.array(eta_list, dtype=np.float64)
+        gate_stats_by_ch[tag_c] = {
+            "num_frames": int(len(g_arr)),
+            "mean_eta_da_abs": round(float(np.mean(e_arr)), 4),
+            "p95_eta_da_abs": round(float(np.percentile(e_arr, 95)), 4),
+            "frac_gate_nonzero_pct": round(float(np.mean(g_arr > 0.0) * 100.0), 2),
+            "frac_gate_saturated_pct": round(float(np.mean(g_arr >= 0.99) * 100.0), 2),
+            "mean_g_wl": round(float(np.mean(g_arr)), 4),
+        }
+        print(
+            f"  [WLDA {tag_c}] Kodak PSNR: LMMSE={wlda_k[tag_c]['LMMSE_Anchor_Only']['psnr']:.2f} "
+            f"| 2x2Gram={wlda_k[tag_c]['ClosedForm_2x2_PilotWLGram_Only']['psnr']:.2f} "
+            f"| ClosedWLDA={wlda_k[tag_c]['ClosedForm_WLDA_NoNeural']['psnr']:.2f} "
+            f"| NoWLDA_OMA={wlda_k[tag_c]['Neural_OMA_Without_WLDA']['psnr']:.2f} "
+            f"| Full={wlda_k[tag_c]['Full_Ours_Det']['psnr']:.2f} "
+            f"(g_wl>0: {gate_stats_by_ch[tag_c]['frac_gate_nonzero_pct']:.1f}%, mean_g={gate_stats_by_ch[tag_c]['mean_g_wl']:.3f})",
+            flush=True,
+        )
+
+    # 4) Clean Transmitted SwinJSCC Payload Second-Order Circularity & Noise-Free Identity Gate Audit
+    def _audit_clean_circularity(x_batches: list[Tensor]) -> dict[str, Any]:
+        s_list, g_id_list, eta_id_list = [], [], []
+        for xb in x_batches:
+            _, aud = ours_a2_4ring.forward_codec(
+                xb, lambda tx_f: tx_f, rate_k=32, n_probes_per_sb=4,
+                tx_nominal_snr_db=10.0, flow_steps=0, alpha=0.0, return_audit=True,
+            )
+            s_list.append(aud["s_payload_clean"].detach().cpu())
+            g_id_list.extend(aud["g_wl_nf"].detach().float().cpu().tolist())
+            eta_id_list.extend(aud["eta_da_abs_nf"].detach().float().cpu().tolist())
+        s_all = torch.cat(s_list, dim=0)  # [Nf, 16, 252]
+        sb_pwr = s_all.abs().square().mean(dim=(0, 2)).numpy()
+        c2_sb = (s_all * s_all).mean(dim=-1)  # [Nf, 16]
+        c2_sb_abs = c2_sb.abs().numpy()
+        half_wb_c2_abs = (0.5 * c2_sb.mean(dim=-1).abs()).numpy()
+        g_id_arr = np.array(g_id_list, dtype=np.float64)
+        e_id_arr = np.array(eta_id_list, dtype=np.float64)
+        return {
+            "num_frames": int(s_all.shape[0]),
+            "subband_power_min": round(float(np.min(sb_pwr)), 4),
+            "subband_power_max": round(float(np.max(sb_pwr)), 4),
+            "subband_power_std_16sb": round(float(np.std(sb_pwr)), 4),
+            "per_subband_c2_abs_mean": round(float(np.mean(c2_sb_abs)), 4),
+            "per_subband_c2_abs_p95": round(float(np.percentile(c2_sb_abs, 95)), 4),
+            "half_wideband_c2_abs_mean": round(float(np.mean(half_wb_c2_abs)), 4),
+            "half_wideband_c2_abs_p95": round(float(np.percentile(half_wb_c2_abs, 95)), 4),
+            "half_wideband_c2_abs_max": round(float(np.max(half_wb_c2_abs)), 4),
+            "identity_channel_eta_da_abs_mean": round(float(np.mean(e_id_arr)), 4),
+            "identity_channel_eta_da_abs_p95": round(float(np.percentile(e_id_arr, 95)), 4),
+            "identity_channel_eta_da_abs_max": round(float(np.max(e_id_arr)), 4),
+            "identity_channel_gate_nonzero_pct": round(float(np.mean(g_id_arr > 0.0) * 100.0), 2),
+        }
+
+    k_batches = [torch.cat([k_gt[i] for i in idxs[s : s + 3]], dim=0) for _, idxs in k_groups.items() for s in range(0, len(idxs), 3)]
+    x_im_all = torch.from_numpy(im_u8).float().div_(255.0)
+    im_batches = [x_im_all[s : s + 25].to(device) for s in range(0, 200, 25)]
+    clean_circ = {
+        "gate_threshold_eta0": 0.042,
+        "kodak24": _audit_clean_circularity(k_batches),
+        "imagenet_ext200": _audit_clean_circularity(im_batches),
+        "canonical_channels_kodak24_gate_activity": gate_stats_by_ch,
+    }
+    print(
+        f"  [CleanCirc] Kodak24 0.5*|mean_b c2|: mean={clean_circ['kodak24']['half_wideband_c2_abs_mean']:.4f}, "
+        f"p95={clean_circ['kodak24']['half_wideband_c2_abs_p95']:.4f}, "
+        f"identity g_wl>0={clean_circ['kodak24']['identity_channel_gate_nonzero_pct']:.2f}% | "
+        f"ImageNet-Ext200 mean={clean_circ['imagenet_ext200']['half_wideband_c2_abs_mean']:.4f}, "
+        f"p95={clean_circ['imagenet_ext200']['half_wideband_c2_abs_p95']:.4f}, "
+        f"identity g_wl>0={clean_circ['imagenet_ext200']['identity_channel_gate_nonzero_pct']:.2f}%",
+        flush=True,
+    )
+
+    # 5) Independent Gaussian Pilot-Bank Realization Sensitivity for Hua-ICL (Gaussian)
+    bank_seeds = (20260501, 20261501, 20262501, 20263501, 20264501)
+    gauss_bank_sens = {}
+    for tag_c, cname, snr_v, ibo_v in [
+        ("C2_3GPP_Rapp_SSPA_IBO1dB", "rapp_sspa", 12.0, 1.0),
+        ("C5_3GPP_Multipath_Mismatch_13to4dB", "multipath_mismatch", 4.0, 2.0),
+    ]:
+        nom = 13.0 if cname == "multipath_mismatch" else snr_v
+        psnrs = []
+        for b_sd in bank_seeds:
+            ev_b = _eval_kodak_fn(
+                lambda xb, g, bs=b_sd: hua_icl_gauss.forward_codec(
+                    xb,
+                    lambda tx_f: om.apply_literature_named_channel(tx_f, cname, snr_db=snr_v, ibo_db=ibo_v, generator=g)[0],
+                    rate_k=32, n_probes_per_sb=4, tx_nominal_snr_db=nom, flow_steps=0, alpha=0.0, gauss_seed_base=bs,
+                )
+            )
+            psnrs.append(round(float(ev_b["means"]["psnr"]), 4))
+        gauss_bank_sens[tag_c] = {
+            "pilot_bank_seeds": list(bank_seeds),
+            "kodak24_psnr_per_bank_seed": psnrs,
+            "mean_psnr": round(float(np.mean(psnrs)), 4),
+            "std_psnr": round(float(np.std(psnrs)), 4),
+            "min_psnr": round(float(np.min(psnrs)), 4),
+            "max_psnr": round(float(np.max(psnrs)), 4),
+        }
+        print(
+            f"  [GaussBankSens {tag_c}] 5 pilot banks PSNR={psnrs} (mean={gauss_bank_sens[tag_c]['mean_psnr']:.4f} +- {gauss_bank_sens[tag_c]['std_psnr']:.4f})",
+            flush=True,
+        )
+
+    return {
+        "elapsed_sec": round(time.time() - t0, 1),
+        "pilot_gram_conditioning_R4": pilot_gram_table,
+        "pilot_receiver_factorial": {
+            "kodak24": fact_k,
+            "imagenet_ext200": fact_i,
+            "kodak24_paired_bootstrap_ci95": fact_ci_k,
+            "imagenet_paired_bootstrap_ci95": fact_ci_i,
+        },
+        "wlda_subcomponent_ablation": {
+            "kodak24": wlda_k,
+            "imagenet_ext200": wlda_i,
+            "kodak24_paired_bootstrap_ci95": wlda_ci_k,
+        },
+        "clean_payload_circularity_and_gate_audit": clean_circ,
+        "gaussian_pilot_bank_seed_sensitivity": gauss_bank_sens,
+    }
+
 
 @torch.no_grad()
 def run_full_phase3_evaluation(device: torch.device) -> None:
@@ -1388,11 +1734,11 @@ def run_full_phase3_evaluation(device: torch.device) -> None:
         flush=True,
     )
 
-    # --- Exp A10: In-Band [32, 10, 12] Extended Primitive BCH Coded 10-Bit AGC Verification ---
-    print("[EvalAll] Running Exp A10: In-Band [32, 10, 12] eBCH-Coded vs Uncoded vs Ideal 10-Bit AGC Verification...", flush=True)
+    # --- Exp A10: In-Band [32, 10, 12] BCH-Subcode Coded 10-Bit AGC Verification ---
+    print("[EvalAll] Running Exp A10: In-Band [32, 10, 12] BCH-Subcode vs Uncoded vs Ideal 10-Bit AGC Verification...", flush=True)
     _, d_min_rm = om.get_rm32_10_12_qpsk_codebook(device)
     agc_verify: dict[str, Any] = {
-        "code_spec": "Griesmer-optimal [32, 10, 12] extended primitive BCH (eBCH, g=0x1626d5, d_min=12) over 16 QPSK symbols (1 sym/subband, 0.391% frame budget punctured from payload)",
+        "code_spec": "Minimum-distance-optimal [32, 10, 12] binary linear subcode of extended primitive BCH [32, 11, 12] (g=0x1626d5 + overall even parity, d_min=12) over 16 QPSK symbols (1 sym/subband, 0.391% extra punctured payload budget, 1.953% combined pilot+header overhead)",
         "verified_min_hamming_distance": int(d_min_rm),
         "channels": {},
     }
@@ -1500,6 +1846,7 @@ def run_full_phase3_evaluation(device: torch.device) -> None:
         "exp_a8_complexity_and_latency": complexity_table,
         "exp_a9_operator_pca_and_impulse": diag_pca_imp,
         "exp_a10_inband_agc_coding": agc_verify,
+        "exp_a11_mechanism_attribution": run_exp_a11_mechanism_attribution(device),
         "learned_probe_geometry": probe_geometry,
     }
     out_p = RES_DIR / "results_trackA_phase3_complete.json"
@@ -1617,7 +1964,22 @@ def run_smoke_test(device: torch.device) -> None:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--stage", required=True, choices=("smoke", "train_baselines", "train_ours", "train_all", "eval_all", "update_diag_a9"))
+    ap.add_argument(
+        "--stage",
+        required=True,
+        choices=(
+            "smoke",
+            "train_baselines",
+            "train_ours",
+            "train_a11_frozen4ring",
+            "train_a11_2ring_conjorth",
+            "train_a11_hua4ring",
+            "train_all",
+            "eval_all",
+            "update_diag_a9",
+            "update_exp_a11",
+        ),
+    )
     ap.add_argument("--steps_det", type=int, default=2200)
     ap.add_argument("--steps_flow", type=int, default=1600)
     args = ap.parse_args()
@@ -1642,19 +2004,49 @@ def main() -> None:
             flush=True,
         )
         return
+    if args.stage == "update_exp_a11":
+        exp_a11 = run_exp_a11_mechanism_attribution(device)
+        out_p = RES_DIR / "results_trackA_phase3_complete.json"
+        res_obj = json.loads(out_p.read_text())
+        res_obj["exp_a11_mechanism_attribution"] = exp_a11
+        fc.save_json(res_obj, out_p)
+        print(f"[UpdateExpA11] Updated {out_p} in {exp_a11['elapsed_sec']:.1f}s!", flush=True)
+        return
 
-    if args.stage in ("train_baselines", "train_ours", "train_all"):
+    if args.stage in (
+        "train_baselines",
+        "train_ours",
+        "train_a11_frozen4ring",
+        "train_a11_2ring_conjorth",
+        "train_a11_hua4ring",
+        "train_all",
+    ):
         train_mmap, _ = fc.load_imagenet_train_val()
     else:
         train_mmap = None
+
+    if args.stage == "train_a11_frozen4ring":
+        train_stage1a_det_model("ours_frozen4ring_det_mcbr", "oma_frozen4ring", train_mmap, device, steps=args.steps_det, seed=20261234)
+        return
+    if args.stage == "train_a11_2ring_conjorth":
+        train_stage1a_det_model("ours_2ring_conjorth_det_mcbr", "oma_2ring_conjorth", train_mmap, device, steps=args.steps_det, seed=20261234)
+        return
+    if args.stage == "train_a11_hua4ring":
+        train_stage1a_det_model("hua_icl_4ring_mcbr", "hua_icl_4ring", train_mmap, device, steps=args.steps_det, seed=20261234)
+        return
 
     if args.stage in ("train_baselines", "train_all"):
         train_stage1a_det_model("meta_lmmse_mcbr", "subband_lmmse", train_mmap, device, steps=args.steps_det, seed=20261234)
         train_stage1a_det_model("hua_icl_gauss_mcbr", "hua_icl_gauss", train_mmap, device, steps=args.steps_det, seed=20261234)
         train_stage1a_det_model("hua_icl_zc_mcbr", "hua_icl_zc", train_mmap, device, steps=args.steps_det, seed=20261234)
+        if args.stage == "train_all":
+            train_stage1a_det_model("hua_icl_4ring_mcbr", "hua_icl_4ring", train_mmap, device, steps=args.steps_det, seed=20261234)
 
     if args.stage in ("train_ours", "train_all"):
         train_stage1a_det_model("ours_a1_zc_det_mcbr", "oma", train_mmap, device, fixed_zc_probes=True, steps=args.steps_det, seed=20261234)
+        if args.stage == "train_all":
+            train_stage1a_det_model("ours_2ring_conjorth_det_mcbr", "oma_2ring_conjorth", train_mmap, device, steps=args.steps_det, seed=20261234)
+            train_stage1a_det_model("ours_frozen4ring_det_mcbr", "oma_frozen4ring", train_mmap, device, steps=args.steps_det, seed=20261234)
         train_stage1a_det_model("ours_a2_4ring_det_mcbr", "oma", train_mmap, device, fixed_zc_probes=False, steps=args.steps_det, seed=20261234)
 
         lpips_fn = fc.build_offline_lpips_loss(device)

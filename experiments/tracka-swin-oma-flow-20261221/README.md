@@ -1,6 +1,7 @@
 # Track A: Swin-OMA-Flow
 
-**Structured Multi-Amplitude Pilot Probing and Controllable Latent Refinement for Wireless Image JSCC Under RF Impairments**
+**Structured Pilot Probing and Controllable Latent Refinement for Impairment-Adaptive Image JSCC**
+*(Targeted at IEEE Transactions on Cognitive Communications and Networking — Discrete-Time Symbol-Level Multi-Subchannel Baseband JSCC)*
 
 ## 1. Clone & Continue Immediately
 
@@ -23,7 +24,7 @@ All pure-Python & C++ sources (`src/swinjscc_backbone/`, `src/csrc/nr_decode.cpp
 # Optional: materialize local copies (or fast symlinks via `--link`) of checkpoints & caches into this clone
 bash scripts/sync_assets.sh --link    # or: bash scripts/sync_assets.sh --pull
 
-# Run full smoke test, regenerate all 7 figures, verify 117 table rows, compile IEEE PDF, and run pytest
+# Run full smoke test, regenerate all 7 figures, verify 134 table rows, compile IEEE PDF, and run pytest
 bash scripts/run_tracka_pipeline.sh
 ```
 
@@ -41,7 +42,7 @@ bash scripts/sync_assets.sh --push-to-pfs
    ```bash
    bash scripts/run_tracka_pipeline.sh
    ```
-   This runs `pytest` (unit tests including weight-free `SwinTrackACodecV2(..., pretrained=False)` forward/Step-0 LMMSE floor equivalence, zero-pilot WL numerical stability, exhaustive `[32,10,12]` distance-12 codebook verification, and automatic `nr_decode.cpp -> nr_decode.so` C++ compilation), full gradient/CAZAC/puncturing smoke verification, `figA0`/`A1`/`A2`/`A3`/`A5`/`A6` generation, 117-row table verification, and IEEE `IEEEtran` LaTeX generation/compilation.
+   This runs `pytest` (unit tests including weight-free `SwinTrackACodecV2(..., pretrained=False)` forward/Step-0 LMMSE floor equivalence, `Exp A11` frozen 4-ring & 2-ring conjugate-orthogonal $G_{12}=0$ verification, zero-pilot WL numerical stability, exhaustive `[32,10,12]` distance-12 codebook verification, and automatic `nr_decode.cpp -> nr_decode.so` C++ compilation), full gradient/CAZAC/puncturing smoke verification, `figA0`/`A1`/`A2`/`A3`/`A5`/`A6` generation, 134-row table verification, and IEEE `IEEEtran` LaTeX generation/compilation.
 3. **To run full pretrained evaluation or re-train from official DIV2K SwinJSCC**:
    Run `bash scripts/sync_assets.sh` to display exact local placement paths under `weights/`, `checkpoints/`, and `data/` (or override via `TRACKA_CKPT_DIR`, `TRACKA_DATA_DIR`, `SWINJSCC_PRETRAINED_CKPT`, `BPG_TOOLS_PREFIX`).
 
@@ -59,11 +60,11 @@ bash scripts/sync_assets.sh --push-to-pfs
   - `swin_chan_stats_train64.json`: Training-only (`train_15k[:64]`) per-channel mean/std statistics.
   - `nr5g_mcs_thresholds.json`: Calibrated 27-MCS 3GPP 5G NR LDPC SINR thresholds.
 - `scripts/`:
-  - `run_phase12_train_and_eval.py`: `--stage smoke | train_baselines | train_ours | train_all | eval_all | update_diag_a9`.
+  - `run_phase12_train_and_eval.py`: `--stage smoke | train_baselines | train_ours | train_a11_frozen4ring | train_a11_2ring_conjorth | train_a11_hua4ring | train_all | eval_all | update_diag_a9 | update_exp_a11`.
   - `generate_trackA_phase12_figures.py`: Programmatic IEEE double-column (`7.14 in`) `figures4papers` figure generator (`figA0`–`figA6`).
   - `build_ieee_latex_manuscript.py`: Programmatic `IEEEtran` LaTeX manuscript generator from `results/results_trackA_phase3_complete.json`.
-  - `build_verified_guide_tables.py`, `build_chinese_report.py` & `verify_guide_numbers.py`: Verbatim 117-row Markdown table & Chinese report generators and parity auditor.
+  - `build_verified_guide_tables.py`, `build_chinese_report.py` & `verify_guide_numbers.py`: Verbatim 134-row Markdown table & Chinese report generators and parity auditor.
   - `sync_assets.sh`: One-command checkpoint/cache sync utility (`--pull | --link | --status | --push-to-pfs`).
   - `run_tracka_pipeline.sh`: End-to-end verification, figure build, LaTeX compile, and pytest runner.
 - `tests/test_tracka_swin_oma_flow.py`: Path hygiene, C++ LDPC auto-build, CAZAC/interleaving bijection, weight-free codec forward, and JSON/table parity tests.
-- `results/`, `figures/`, `paper_ieee/`, `FINAL_REPORT_TRACKA_SWIN_OMA_FLOW_zh.md`: Authoritative JSON metrics, 600-DPI PNG + vector PDF figures, 11-page `IEEEtran` manuscript & PDF, and Chinese technical report.
+- `results/`, `figures/`, `paper_ieee/`, `FINAL_REPORT_TRACKA_SWIN_OMA_FLOW_zh.md`: Authoritative JSON metrics, 600-DPI PNG + vector PDF figures, `IEEEtran` manuscript & PDF (`<= 13` pages, `IEEE TCCN` format), and Chinese technical report.

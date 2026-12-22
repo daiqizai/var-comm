@@ -13,7 +13,7 @@ mkdir -p "$EXP_DIR/checkpoints" "$EXP_DIR/weights" "$EXP_DIR/cache" "$EXP_DIR/da
 if [[ "$MODE" == "--status" ]]; then
   echo "[TrackA] Local experiment root : $EXP_DIR"
   echo "[TrackA] PFS archive root      : $PFS_ARCHIVE (exists=$([[ -d "$PFS_ARCHIVE" ]] && echo yes || echo no))"
-  echo "[TrackA] Local checkpoints     : $(find "$EXP_DIR/checkpoints" -maxdepth 1 -name '*.pt' | wc -l) / 8 .pt files"
+  echo "[TrackA] Local checkpoints     : $(find "$EXP_DIR/checkpoints" -maxdepth 1 -name '*.pt' | wc -l) / 11 .pt files"
   echo "[TrackA] Local Swin backbone   : $([[ -f "$EXP_DIR/weights/SwinJSCC_w_SAandRA_AWGN_HRimage_cbr_psnr_snr.model" ]] && echo present || echo fallback/missing)"
   echo "[TrackA] Local cache items     : $(find "$EXP_DIR/cache" -maxdepth 1 -type f -o -type l | wc -l) files"
   exit 0
@@ -26,7 +26,7 @@ For an external GPU machine, place assets under:
   1. Official SwinJSCC pretrained backbone (optional if training from scratch with pretrained=False):
      $EXP_DIR/weights/SwinJSCC_w_SAandRA_AWGN_HRimage_cbr_psnr_snr.model
   2. Trained Track-A checkpoints (for evaluation / Fig. A4 reproduction):
-     $EXP_DIR/checkpoints/{meta_lmmse_mcbr,hua_icl_gauss_mcbr,hua_icl_zc_mcbr,ours_a1_zc_det_mcbr,ours_a2_4ring_det_mcbr,ours_a3_direct_refiner_head,ours_full_oma_flow_head,hua_icl_gauss_flow_head}.pt
+     $EXP_DIR/checkpoints/{meta_lmmse_mcbr,hua_icl_gauss_mcbr,hua_icl_zc_mcbr,hua_icl_4ring_mcbr,ours_a1_zc_det_mcbr,ours_2ring_conjorth_det_mcbr,ours_frozen4ring_det_mcbr,ours_a2_4ring_det_mcbr,ours_a3_direct_refiner_head,ours_full_oma_flow_head,hua_icl_gauss_flow_head}.pt
   3. Datasets (for full training / evaluation):
      - $EXP_DIR/data/train_15k.npy & val_500.npy       (uint8 [N, 3, 256, 256])
      - $EXP_DIR/data/kodak24/kodim01.png..kodim24.png  (or cache/kodak24_fullres.pt)

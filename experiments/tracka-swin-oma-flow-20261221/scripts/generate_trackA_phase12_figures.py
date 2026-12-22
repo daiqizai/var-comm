@@ -227,8 +227,8 @@ def render_figA0(res: dict[str, Any]) -> None:
     # Held-Out RF / Wireless Channel Box
     _box(
         78.5, 33.1, 19.5, 14.4,
-        "Held-Out Physical\nRF / Wireless Link",
-        "• C1: Clean AWGN\n• C2: Rapp SSPA + AM/PM\n• C3: Middleton-A Impulses\n• C4: Widely-Linear I/Q + PN\n• C5: 4-Tap Fading + Stale CQI",
+        "Symbol-Level Baseband\nRF / Wireless Link",
+        "• C1: Clean AWGN\n• C2: Rapp SSPA + AM/PM\n• C3: Middleton-A Impulses\n• C4: Widely-Linear I/Q + SB Φ\n• C5: 4-Tap Fading + Stale CQI",
         fc_col="#FDF2F1", ec_col=PALETTE["red_strong"], title_dy=2.7, body_fs=5.25,
     )
 
@@ -280,8 +280,8 @@ def render_figA0(res: dict[str, Any]) -> None:
     # 5. Latent Unpack + Stage-1B Operator-Guided 320-ch Refiner
     _box(
         50.3, 14.2, 23.6, 11.2,
-        "320-ch Latent Unpack &\nOperator-Guided Refiner $v_\\psi$",
-        "Unpack $\\mathbf{z}_0, \\Sigma, \\mathbf{M}_k$ ($320\\times H_s\\times W_s$)\nCross-Attn on $\\mathrm{Proj}(\\mathbf{C}_{\\mathrm{op}}) + \\mathbf{c}_{\\mathrm{cond}}$\n• 2-Step Velocity Flow (NFE=2)\n• or 1-Pass DirectRefiner (0-Diff)",
+        "320-ch Latent Unpack &\nControllable Refiner $v_\\psi$",
+        "Unpack $\\mathbf{z}_0, \\Sigma, \\mathbf{M}_k$ ($320\\times H_s\\times W_s$)\n• 1-Pass DirectRefiner (Primary)\n• or 2-Step Velocity Flow\n   Cross-Attn $\\mathrm{Proj}(\\mathbf{C}_{\\mathrm{op}}) + \\mathbf{c}_{\\mathrm{cond}}$",
         fc_col="#F3EFF8", ec_col=PALETTE["violet"], title_dy=2.35, body_fs=5.1,
     )
 
@@ -384,7 +384,7 @@ def render_figA1(res: dict[str, Any]) -> None:
         ("C1_Clean_AWGN_10dB", "Clean\nAWGN"),
         ("C2_3GPP_Rapp_SSPA_IBO1dB", "Rapp\n1dB"),
         ("C3_Middleton_ClassA_8dB", "Mid-A\n8dB"),
-        ("C4_RF_IQImb_PhaseNoise_10dB", "RF I/Q\n+PN"),
+        ("C4_RF_IQImb_PhaseNoise_10dB", "RF I/Q\n+SB Φ"),
         ("C5_3GPP_Multipath_Mismatch_13to4dB", "Fading\nCQI"),
     ]
     x_pos = np.arange(len(conds))
@@ -425,7 +425,7 @@ def render_figA2(res: dict[str, Any]) -> None:
         ("C1_Clean_AWGN_10dB", "Clean AWGN"),
         ("C2_3GPP_Rapp_SSPA_IBO1dB", "3GPP Rapp (1dB)"),
         ("C3_Middleton_ClassA_8dB", "Middleton-A (8dB)"),
-        ("C4_RF_IQImb_PhaseNoise_10dB", "RF I/Q + PN"),
+        ("C4_RF_IQImb_PhaseNoise_10dB", "RF I/Q + SB Φ"),
         ("C5_3GPP_Multipath_Mismatch_13to4dB", "Fading + CQI"),
     ]
     y_base = np.arange(len(all_tags))[::-1]
@@ -473,7 +473,7 @@ def render_figA2(res: dict[str, Any]) -> None:
         ax2.bar(x_ab + off, vals, width=bw * 0.90, color=vcol, edgecolor=PALETTE["black"], linewidth=0.38, hatch=vhatch, label=vlbl, zorder=3)
     style_grid(ax2, "y")
     ax2.set_xticks(x_ab)
-    ax2.set_xticklabels(["Rapp\n1dB", "Mid-A\n8dB", "I/Q+\nPN", "Fading\nCQI"])
+    ax2.set_xticklabels(["Rapp\n1dB", "Mid-A\n8dB", "I/Q+\nSB Φ", "Fading\nCQI"])
     ax2.set_ylim(0.0, 0.60)
     ax2.set_ylabel("Kodak24 LPIPS-Alex (↓)")
     ax2.set_title("(b) Matched Frontend & Flow Ablation", fontsize=7.7)
@@ -542,7 +542,7 @@ def render_figA3(res: dict[str, Any]) -> None:
         ("Clean AWGN", "Clean AWGN", PALETTE["blue_main"], "o"),
         ("3GPP Rapp SSPA (IBO=1dB)", "Rapp (1dB)", PALETTE["red_strong"], "s"),
         ("Middleton Class-A (A=0.1)", "Middleton-A", PALETTE["gold"], "^"),
-        ("RF I/Q Imb. + Phase Noise", "RF I/Q + PN", PALETTE["violet"], "D"),
+        ("RF I/Q Imb. + Phase Noise", "RF I/Q + SB Φ", PALETTE["violet"], "D"),
         ("3GPP 16-SB Multipath", "16-SB Fading", PALETTE["teal"], "P"),
     ]
     lda_dict = op_data["lda_4d_points_heldout"]
@@ -863,8 +863,9 @@ def render_figA6(res: dict[str, Any]) -> None:
     lat_items = [
         ("Official_SwinJSCC_Std", "Official Swin"),
         ("Hua_ICL_Gauss_Swin", "Hua-ICL (Gauss)"),
-        ("Ours_OMA_Det_Alpha0 (0-Step)", "Ours (α=0)"),
-        ("Ours_Swin_OMA_Flow_2Step (Default)", "Ours (2-Step)"),
+        ("Ours_OMA_Det_Alpha0 (0-Step)", "Ours (α=0, Det)"),
+        ("Ours_OMA_DirectRefiner (1-Pass)", "Ours (1-Pass Dir.)"),
+        ("Ours_Swin_OMA_Flow_2Step (Default)", "Ours (2-Step Flow)"),
         ("Ref_50Step_SameFlow_Euler", "Same Flow (50)"),
     ]
     y_l = np.arange(len(lat_items))[::-1]

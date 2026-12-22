@@ -451,6 +451,18 @@ def make_gaussian_pilots_batch(
     return p / nrm
 
 
+def _select_multiring_slot_ids(n_probes_per_sb: int) -> list[int]:
+    if n_probes_per_sb == 4:
+        return [0, 1, 2, 3]
+    if n_probes_per_sb == 2:
+        return [0, 3]
+    if n_probes_per_sb == 1:
+        return [1]
+    if n_probes_per_sb == 8:
+        return [0, 1, 2, 3, 4, 5, 6, 7]
+    return list(range(n_probes_per_sb))
+
+
 def make_multiring_bank_init(device: torch.device) -> Tensor:
     r4 = torch.tensor([0.42, 0.82, 1.15, 1.48], device=device, dtype=torch.float32)
     r4 = r4 / r4.square().mean().sqrt()
@@ -462,6 +474,37 @@ def make_multiring_bank_init(device: torch.device) -> Tensor:
     phases8 = torch.cat([ph_first4, ph_next4], dim=1)
     p_c = torch.polar(rings8[None, :].expand(N_SUBBANDS, 8), phases8)
     return torch.stack([p_c.real, p_c.imag], dim=-1)
+
+
+def make_2ring_conjorth_bank_init(device: torch.device) -> Tensor:
+    """Deterministic 2-radius conjugate-orthogonal pilot bank [16, 8, 2]:
+    For R=4 (slots 0..3), p_b = exp(j*psi_b) * [r_low, j*r_low, r_high, j*r_high],
+    providing two radial amplitudes (0.5510, 1.3024) with exact zero subband pilot
+    pseudo-correlation sum_r (p_{b,r}^*)^2 == 0 (strictly diagonal 2x2 WL-Gram)."""
+    r2 = torch.tensor([0.55, 1.30], device=device, dtype=torch.float32)
+    r2 = r2 / r2.square().mean().sqrt()
+    r_low, r_high = r2[0], r2[1]
+    rings4 = torch.stack([r_low, r_low, r_high, r_high], dim=0)
+    rings8 = torch.cat([rings4, rings4], dim=0)
+    sb_idx = torch.arange(N_SUBBANDS, device=device, dtype=torch.float32)[:, None]
+    psi_sb = sb_idx * 0.39
+    base_ph4 = torch.tensor([0.0, 0.5 * math.pi, 0.0, 0.5 * math.pi], device=device, dtype=torch.float32)[None, :]
+    ph_first4 = psi_sb + base_ph4
+    ph_next4 = psi_sb + 0.25 * math.pi + base_ph4
+    phases8 = torch.cat([ph_first4, ph_next4], dim=1)
+    p_c = torch.polar(rings8[None, :].expand(N_SUBBANDS, 8), phases8)
+    return torch.stack([p_c.real, p_c.imag], dim=-1)
+
+
+def make_fixed_4ring_pilots_var(device: torch.device, n_probes_per_sb: int = 4) -> tuple[Tensor, list[int]]:
+    """Deterministic unit-power 4-ring concentric pilot sequence [16, R] (0 trainable TX floats)."""
+    bank = make_multiring_bank_init(device)
+    slot_ids = _select_multiring_slot_ids(n_probes_per_sb)
+    idx_t = torch.tensor(slot_ids, device=device, dtype=torch.long)
+    sel = bank.index_select(1, idx_t)
+    p = torch.complex(sel[..., 0].float(), sel[..., 1].float())
+    nrm = p.abs().square().mean().clamp_min(1e-8).sqrt()
+    return p / nrm, slot_ids
 
 
 def subband_robust_lmmse_var(p_sb: Tensor, yp_sb: Tensor, yd_sb: Tensor) -> tuple[Tensor, Tensor, Tensor, Tensor]:
@@ -499,11 +542,14 @@ def subband_widely_linear_da_var(
     yp_sb: Tensor,
     yd_sb: Tensor,
     s_lmmse_lin: Tensor,
+    *,
+    gram_only: bool = False,
 ) -> tuple[Tensor, Tensor, Tensor]:
     """Closed-form O(N) 2x2 Widely-Linear Pilot Gram + Data-Aided Subband Second-Order Circularity Estimator.
-    Eliminates unequal-radius pilot conjugate leakage and estimates per-subband phase jumps + I/Q mirror
-    interference using O(N) soft-clipped payload moments (m2_sb, c2_sb) without O(N^2) intra-subband attention.
-    Gated by wideband circularity threshold `g_wl` so `ds_wl == 0` whenever empirical |eta_0| <= 0.042."""
+    Mitigates conjugate pilot contamination via an identifiable 2x2 augmented pilot Gram anchor and estimates
+    per-subband phase offsets + I/Q mirror interference using O(N) soft-clipped payload moments (m2_sb, c2_sb)
+    without O(N^2) intra-subband attention. Gated by wideband circularity threshold `g_wl` so `ds_wl == 0`
+    whenever empirical |eta_0| <= 0.042."""
     _, _, r_c = p_sb.shape
     g11 = p_sb.abs().square().sum(dim=-1)
     g12 = (p_sb.conj() * p_sb.conj()).sum(dim=-1)
@@ -526,6 +572,17 @@ def subband_widely_linear_da_var(
         res_p = yp_sb - h1_p.unsqueeze(-1) * p_sb
         dof = 0.5
     n0_wl = (res_p.abs().square().sum(dim=-1) / dof).mean(dim=-1, keepdim=True).clamp(1e-4, 6.0)
+
+    if gram_only:
+        eta_p_wb = (h1_p.conj() * h2_p).mean(dim=-1, keepdim=True)
+        p_tot_g = h1_p.abs().square() + h2_p.abs().square() + n0_wl
+        q_tot_g = 2.0 * h1_p * h2_p
+        det_wg = (p_tot_g.square() - q_tot_g.abs().square()).clamp_min(1e-5)
+        diff_hg = h1_p.abs().square() - h2_p.abs().square()
+        w1_g = h1_p.conj() * (diff_hg + n0_wl) / det_wg
+        w2_g = -h2_p * (diff_hg - n0_wl) / det_wg
+        s_wl_gram = w1_g.unsqueeze(-1) * yd_sb + w2_g.unsqueeze(-1) * yd_sb.conj()
+        return s_wl_gram - s_lmmse_lin, eta_p_wb, torch.ones_like(n0_wl)
 
     yd_clip = _soft_clip_complex(yd_sb, 3.2)
     m2_sb = yd_clip.abs().square().mean(dim=-1)
@@ -626,11 +683,24 @@ class MultiRingOperatorFrontendV2(nn.Module):
       - Detached uncertainty readouts (`unc_ch_head`, `unc_sym_head`) prevent uncertainty supervision from biasing
         end-to-end Image-MSE optimization."""
 
-    def __init__(self, op_dim: int = 192, num_latents: int = 8, fixed_zc_probes: bool = False) -> None:
+    def __init__(
+        self,
+        op_dim: int = 192,
+        num_latents: int = 8,
+        fixed_zc_probes: bool = False,
+        freeze_probes: bool = False,
+        conj_orth_2ring: bool = False,
+    ) -> None:
         super().__init__()
         self.fixed_zc_probes = fixed_zc_probes
+        self.freeze_probes = freeze_probes
+        self.conj_orth_2ring = conj_orth_2ring
         if fixed_zc_probes:
             self.register_buffer("probe_bank", torch.zeros((N_SUBBANDS, 8, 2), dtype=torch.float32))
+        elif conj_orth_2ring:
+            self.register_buffer("probe_bank", make_2ring_conjorth_bank_init(torch.device("cpu")))
+        elif freeze_probes:
+            self.register_buffer("probe_bank", make_multiring_bank_init(torch.device("cpu")))
         else:
             self.probe_bank = nn.Parameter(make_multiring_bank_init(torch.device("cpu")))
 
@@ -687,17 +757,7 @@ class MultiRingOperatorFrontendV2(nn.Module):
             slot_ids = list(range(n_probes_per_sb))
             return make_zadoff_chu_pilots_var(dev, n_probes_per_sb), slot_ids
 
-        if n_probes_per_sb == 4:
-            slot_ids = [0, 1, 2, 3]
-        elif n_probes_per_sb == 2:
-            slot_ids = [0, 3]
-        elif n_probes_per_sb == 1:
-            slot_ids = [1]
-        elif n_probes_per_sb == 8:
-            slot_ids = [0, 1, 2, 3, 4, 5, 6, 7]
-        else:
-            slot_ids = list(range(n_probes_per_sb))
-
+        slot_ids = _select_multiring_slot_ids(n_probes_per_sb)
         idx_t = torch.tensor(slot_ids, device=self.probe_bank.device, dtype=torch.long)
         sel = self.probe_bank.index_select(1, idx_t)
         p = torch.complex(sel[..., 0].float(), sel[..., 1].float())
@@ -712,7 +772,9 @@ class MultiRingOperatorFrontendV2(nn.Module):
         *,
         slot_ids: list[int] | None = None,
         permute_probes: bool = False,
+        eq_mode: str = "full",
     ) -> dict[str, Tensor]:
+        assert eq_mode in ("full", "lmmse_only", "wl_gram_closedform", "wlda_closedform", "oma_no_wlda")
         nf, _, r_cnt = p_sb.shape
         n_data = yd_sb.shape[-1]
         dev = yd_sb.device
@@ -753,7 +815,14 @@ class MultiRingOperatorFrontendV2(nn.Module):
 
         # Closed-form O(N) 2x2 Widely-Linear Gram + Data-Aided Subband Circularity Innovation
         ds_wl_raw, eta_da_wb, g_wl_act = subband_widely_linear_da_var(p_sb, yp_use, yd_sb, s_lmmse_lin)
-        ds_wl_c = _soft_clip_complex(ds_wl_raw, 3.0)
+        if eq_mode == "oma_no_wlda":
+            ds_wl_c = torch.zeros_like(ds_wl_raw)
+            eta_da_feat = torch.zeros_like(eta_da_wb)
+            g_wl_feat = torch.zeros_like(g_wl_act)
+        else:
+            ds_wl_c = _soft_clip_complex(ds_wl_raw, 3.0)
+            eta_da_feat = eta_da_wb
+            g_wl_feat = g_wl_act
 
         # Radial probe gain ratio relative to subband linear response (reveals PA AM/AM & AM/PM across rings)
         ratios = yp_use / (p_sb + 1e-6 * torch.exp(1j * p_sb.angle()))
@@ -770,8 +839,8 @@ class MultiRingOperatorFrontendV2(nn.Module):
             iq_cross_sb.real.clamp(-2.0, 2.0).unsqueeze(-1).expand_as(sb_grid),
             iq_cross_sb.imag.clamp(-2.0, 2.0).unsqueeze(-1).expand_as(sb_grid),
             iq_cross_wb.real.clamp(-2.0, 2.0).unsqueeze(-1).expand_as(sb_grid),
-            eta_da_wb.real.clamp(-2.0, 2.0).unsqueeze(-1).expand_as(sb_grid),
-            eta_da_wb.imag.clamp(-2.0, 2.0).unsqueeze(-1).expand_as(sb_grid),
+            eta_da_feat.real.clamp(-2.0, 2.0).unsqueeze(-1).expand_as(sb_grid),
+            eta_da_feat.imag.clamp(-2.0, 2.0).unsqueeze(-1).expand_as(sb_grid),
             sb_grid,
         ], dim=-1)
 
@@ -800,9 +869,9 @@ class MultiRingOperatorFrontendV2(nn.Module):
         z_out = torch.log1p(s_lmmse_lin.abs().square() / (1.0 + n0_med.unsqueeze(-1))).clamp_max(5.5)
         kap_d = kappa_tail.unsqueeze(-1).expand_as(ev_d)
         gf_d = g_frame.view(nf, 1, 1).expand_as(ev_d)
-        gwl_d = g_wl_act.view(nf, 1, 1).expand_as(ev_d)
-        iq_re_d = eta_da_wb.real.clamp(-2.0, 2.0).unsqueeze(-1).expand_as(ev_d)
-        iq_im_d = eta_da_wb.imag.clamp(-2.0, 2.0).unsqueeze(-1).expand_as(ev_d)
+        gwl_d = g_wl_feat.view(nf, 1, 1).expand_as(ev_d)
+        iq_re_d = eta_da_feat.real.clamp(-2.0, 2.0).unsqueeze(-1).expand_as(ev_d)
+        iq_im_d = eta_da_feat.imag.clamp(-2.0, 2.0).unsqueeze(-1).expand_as(ev_d)
 
         sym_basis = torch.stack([
             sl_c.real, sl_c.imag,
@@ -824,7 +893,18 @@ class MultiRingOperatorFrontendV2(nn.Module):
         gate_tot = g_frame.view(nf, 1, 1).float() * g_sym
         d_re = gate_tot * (1.60 * torch.tanh(raw_out[..., 0].float()))
         d_im = gate_tot * (1.60 * torch.tanh(raw_out[..., 1].float()))
-        s_hat = s_lmmse_lin + torch.complex(d_re, d_im)
+        if eq_mode == "lmmse_only":
+            s_hat = s_lmmse_lin
+            est_snr_db = blind_snr_lin
+        elif eq_mode == "wl_gram_closedform":
+            ds_gram, _, _ = subband_widely_linear_da_var(p_sb, yp_use, yd_sb, s_lmmse_lin, gram_only=True)
+            s_hat = s_lmmse_lin + ds_gram
+            est_snr_db = blind_snr_lin
+        elif eq_mode == "wlda_closedform":
+            s_hat = s_lmmse_lin + ds_wl_raw
+            est_snr_db = blind_snr_lin
+        else:
+            s_hat = s_lmmse_lin + torch.complex(d_re, d_im)
 
         # Detached supervised error-magnitude predictions (zero gradient pull on MSE backbone/frontend)
         ch_unc_raw = self.unc_ch_head(c_global.detach()).squeeze(-1).float()
@@ -842,6 +922,8 @@ class MultiRingOperatorFrontendV2(nn.Module):
             "c_op": c_op,
             "c_global": c_global,
             "g_frame": g_frame,
+            "g_wl": g_wl_act.squeeze(-1),
+            "eta_da_abs": eta_da_wb.abs().squeeze(-1),
             "kappa_tail": kappa_tail.squeeze(-1),
         }
 
@@ -935,7 +1017,16 @@ class SwinTrackACodecV2(nn.Module):
         device: torch.device | str = "cuda:0",
     ) -> None:
         super().__init__()
-        assert variant in ("subband_lmmse", "hua_icl", "hua_icl_zc", "hua_icl_gauss", "oma")
+        assert variant in (
+            "subband_lmmse",
+            "hua_icl",
+            "hua_icl_zc",
+            "hua_icl_gauss",
+            "hua_icl_4ring",
+            "oma",
+            "oma_frozen4ring",
+            "oma_2ring_conjorth",
+        )
         assert flow_guidance in ("full", "vanilla", "direct_refiner", "hua_flow")
         self.variant = "hua_icl_zc" if variant == "hua_icl" else variant
         self.use_flow = use_flow
@@ -950,10 +1041,16 @@ class SwinTrackACodecV2(nn.Module):
         for i in (0, 1):
             self.encoder.layers[i].requires_grad_(False)
 
-        if self.variant in ("hua_icl_zc", "hua_icl_gauss"):
+        if self.variant in ("hua_icl_zc", "hua_icl_gauss", "hua_icl_4ring"):
             self.icl_eq = HuaICLSubbandEqualizerV2(d_model=128, nhead=4, num_layers=3).to(device)
-        elif self.variant == "oma":
-            self.oma = MultiRingOperatorFrontendV2(op_dim=192, num_latents=8, fixed_zc_probes=fixed_zc_probes).to(device)
+        elif self.variant in ("oma", "oma_frozen4ring", "oma_2ring_conjorth"):
+            self.oma = MultiRingOperatorFrontendV2(
+                op_dim=192,
+                num_latents=8,
+                fixed_zc_probes=fixed_zc_probes,
+                freeze_probes=(self.variant == "oma_frozen4ring"),
+                conj_orth_2ring=(self.variant == "oma_2ring_conjorth"),
+            ).to(device)
 
         if use_flow:
             # Identical instantiated module capacity across `full`, `direct_refiner`, and `hua_flow`!
@@ -995,6 +1092,8 @@ class SwinTrackACodecV2(nn.Module):
         flow_steps: int = 2,
         alpha: float = 1.0,
         permute_probes: bool = False,
+        eq_mode: str = "full",
+        gauss_seed_base: int = 20260501,
         agc_mode: str = "ideal_10bit",  # "ideal_10bit" | "inband_rm32_16sym" | "inband_uncoded_5sym"
         return_audit: bool = False,
     ) -> Tensor | tuple[Tensor, dict[str, Any]]:
@@ -1025,12 +1124,17 @@ class SwinTrackACodecV2(nn.Module):
             q_idx_true = amp_to_10bit_index(amp_q10_true)
             s_hdr_tx = encode_inband_agc_qpsk(q_idx_true, agc_mode, dev)
             s_data = torch.cat([s_hdr_tx, s_payload], dim=-1)  # [Nf, 16, 256 - R]
-        if self.variant == "oma":
+        if self.variant in ("oma", "oma_frozen4ring", "oma_2ring_conjorth"):
             p_base, slot_ids = self.oma.get_unit_probes(n_probes_per_sb=n_probes_per_sb, device=dev)
             p_sb = p_base.unsqueeze(0).expand(nf, -1, -1)
         elif self.variant == "hua_icl_gauss":
-            p_sb = make_gaussian_pilots_batch(nf, dev, n_probes_per_sb=n_probes_per_sb, training=is_base_train)
+            p_sb = make_gaussian_pilots_batch(
+                nf, dev, n_probes_per_sb=n_probes_per_sb, training=is_base_train, seed_base=gauss_seed_base,
+            )
             slot_ids = list(range(n_probes_per_sb))
+        elif self.variant == "hua_icl_4ring":
+            p_base, slot_ids = make_fixed_4ring_pilots_var(dev, n_probes_per_sb=n_probes_per_sb)
+            p_sb = p_base.unsqueeze(0).expand(nf, -1, -1)
         else:
             p_base = make_zadoff_chu_pilots_var(dev, n_probes_per_sb=n_probes_per_sb)
             p_sb = p_base.unsqueeze(0).expand(nf, -1, -1)
@@ -1049,12 +1153,14 @@ class SwinTrackACodecV2(nn.Module):
         c_op_img = None
         c_glob_img = None
         sigma_sym_raw = None
+        g_wl_nf = None
+        eta_da_abs_nf = None
 
         if self.variant == "subband_lmmse":
             s_hat, _, err_var, est_snr_nf = subband_robust_lmmse_var(p_sb, yp_sb, yd_sb)
             sigma_sym = err_var.sqrt().unsqueeze(-1).expand_as(s_hat.real)
             sigma_ch_nf = err_var.mean(dim=-1).sqrt()
-        elif self.variant in ("hua_icl_zc", "hua_icl_gauss"):
+        elif self.variant in ("hua_icl_zc", "hua_icl_gauss", "hua_icl_4ring"):
             s_hat, sigma_sym, est_snr_nf = self.icl_eq(p_sb, yp_sb, yd_sb)
             sigma_ch_nf = sigma_sym.mean(dim=(1, 2))
             if self.icl_eq.training and any(p.requires_grad for p in self.icl_eq.parameters()):
@@ -1062,12 +1168,16 @@ class SwinTrackACodecV2(nn.Module):
                 err_mag = (s_hat.detach() - s_data.detach()).abs().clamp(0.0, 2.5)
                 unc_loss = F.l1_loss(sigma_sym, err_mag)
         else:
-            oma_out = self.oma(p_sb, yp_sb, yd_sb, slot_ids=slot_ids, permute_probes=permute_probes)
+            oma_out = self.oma(
+                p_sb, yp_sb, yd_sb, slot_ids=slot_ids, permute_probes=permute_probes, eq_mode=eq_mode,
+            )
             s_hat = oma_out["s_hat"]
             sigma_sym = oma_out["sigma_sym"]
             sigma_sym_raw = sigma_sym
             est_snr_nf = oma_out["est_snr_db"]
             sigma_ch_nf = oma_out["sigma_ch"]
+            g_wl_nf = oma_out["g_wl"]
+            eta_da_abs_nf = oma_out["eta_da_abs"]
             frames_per_img = nf // b
             c_op_img = oma_out["c_op"].view(b, frames_per_img, 8, 192).mean(dim=1)
             c_glob_img = oma_out["c_global"].view(b, frames_per_img, 192).mean(dim=1)
@@ -1173,6 +1283,9 @@ class SwinTrackACodecV2(nn.Module):
                 "sigma_ch": sigma_ch_img,
                 "c_global": c_glob_img,
                 "sigma_sym_raw": sigma_sym_raw,
+                "g_wl_nf": g_wl_nf,
+                "eta_da_abs_nf": eta_da_abs_nf,
+                "s_payload_clean": s_payload,
                 "agc_exact_ok": agc_exact_ok,
                 "agc_total_frames": agc_total_frames,
             }

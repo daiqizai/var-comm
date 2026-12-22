@@ -97,7 +97,7 @@ def build_all_tables(res: dict[str, Any]) -> str:
         ("C1_Clean_AWGN_10dB", "**`C1` Clean AWGN**<br>(`10 dB`)"),
         ("C2_3GPP_Rapp_SSPA_IBO1dB", "**`C2` 3GPP Rapp**<br>(`IBO=1 dB, 12 dB`)"),
         ("C3_Middleton_ClassA_8dB", "**`C3` Middleton-A**<br>($A=0.1,\\Gamma=0.01,8\\text{ dB}$)"),
-        ("C4_RF_IQImb_PhaseNoise_10dB", "**`C4` RF I/Q + 相噪**<br>($\\epsilon=0.22,\\Delta\\phi=14^\\circ,10\\text{ dB}$)"),
+        ("C4_RF_IQImb_PhaseNoise_10dB", "**`C4` RF I/Q + 子带相移**<br>($\\epsilon=0.22,\\Delta\\phi=14^\\circ,10\\text{ dB}$)"),
         ("C5_3GPP_Multipath_Mismatch_13to4dB", "**`C5` 多径+过期 CQI**<br>(`名义 13 dB → 真实 4 dB`)"),
     ]
     row_defs = [
@@ -242,6 +242,54 @@ def build_all_tables(res: dict[str, Any]) -> str:
                 f"| `{rm_d['kodak24_her_pct']:.3f}%` / `{rm_d['imagenet_her_pct']:.3f}%` "
                 f"| **`{rm_d['kodak24_psnr']:.2f} dB`** "
                 f"| **`{rm_f['kodak24_lpips']:.4f}`** / `{rm_f['imagenet_top1']:.1f}%` |"
+            )
+        lines.append("")
+
+    # 10. Exp A11 Mechanism Attribution: Pilot x Receiver Factorial & WL-DA Decomposition (if available)
+    if "exp_a11_mechanism_attribution" in res:
+        a11 = res["exp_a11_mechanism_attribution"]
+        pg = a11["pilot_gram_conditioning_R4"]
+        fk = a11["pilot_receiver_factorial"]["kodak24"]
+        fi = a11["pilot_receiver_factorial"]["imagenet_ext200"]
+        lines.append("### Table A11a: Pilot × Receiver Factorial Controls & WL-Gram Conditioning (CBR = 1/48, R = 4)")
+        lines.append("| 导频 × 接收机受控因子组合 | 激活可训练导频标量 | 导频伪相关均值 $\\bar{\\rho}_{\\mathrm{pseudo}}$ / 最小行列式比 | `C1 AWGN` PSNR | `C2 Rapp (1 dB)` Kodak PSNR / ImageNet Top-1 | `C3 Mid-A` PSNR | `C4 RF I/Q+子带相移` PSNR | `C5 多径+CQI` PSNR |")
+        lines.append("| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |")
+        fact_rows = [
+            ("Meta_SwinJSCC_SubbandLMMSE", "`单环 ZC + Subband-LMMSE`", pg["1Ring_CAZAC_ZC"]),
+            ("Hua_ICL_Gauss_Swin", "`Gaussian + Hua-ICL`", pg["Gaussian_SharedSeed"]),
+            ("Hua_ICL_ZC_Swin", "`单环 ZC + Hua-ICL`", pg["1Ring_CAZAC_ZC"]),
+            ("Hua_ICL_4Ring_Swin", "**`冻结四环 + Hua-ICL (交叉对照)`**", pg["4Ring_Staggered_Frozen"]),
+            ("Ours_A1_OMA_1RingZC_Det", "`单环 ZC + Gated-OMA`", pg["1Ring_CAZAC_ZC"]),
+            ("Ours_2Ring_ConjOrth_Det", "**`冻结双环共轭正交 + Gated-OMA`**", pg["2Ring_ConjOrth_Frozen"]),
+            ("Ours_Frozen4Ring_Det", "**`冻结四环 (0 可训练导频) + Gated-OMA`**", pg["4Ring_Staggered_Frozen"]),
+            ("Ours_A2_OMA_4Ring_Det", "**`学习四环 (128 导频参数) + Gated-OMA`**", pg["4Ring_Staggered_Learned"]),
+        ]
+        for m_key, m_lbl, g_st in fact_rows:
+            tx_p = f"`{g_st['trainable_tx_floats']}`"
+            gram_s = f"`{g_st['mean_norm_pseudo_corr']:.3f}` / `{g_st['min_wl_gram_det_ratio']:.3f}`"
+            c1_s = f"{fk['C1_Clean_AWGN_10dB'][m_key]['psnr']:.2f} dB"
+            c2_s = f"**{fk['C2_3GPP_Rapp_SSPA_IBO1dB'][m_key]['psnr']:.2f} dB** / {fi['C2_3GPP_Rapp_SSPA_IBO1dB'][m_key]['top1']:.1f}%"
+            c3_s = f"{fk['C3_Middleton_ClassA_8dB'][m_key]['psnr']:.2f} dB"
+            c4_s = f"{fk['C4_RF_IQImb_PhaseNoise_10dB'][m_key]['psnr']:.2f} dB"
+            c5_s = f"{fk['C5_3GPP_Multipath_Mismatch_13to4dB'][m_key]['psnr']:.2f} dB"
+            lines.append(f"| {m_lbl} | {tx_p} | {gram_s} | {c1_s} | {c2_s} | {c3_s} | {c4_s} | {c5_s} |")
+        lines.append("")
+
+        wk = a11["wlda_subcomponent_ablation"]["kodak24"]
+        gs_ch = a11["clean_payload_circularity_and_gate_audit"]["canonical_channels_kodak24_gate_activity"]
+        lines.append("### Table A11b: WL-DA Sub-Component Decomposition & Circularity Gate Activity (Kodak24)")
+        lines.append("| 物理信道条件 (`CBR=1/48`) | `LMMSE Anchor` PSNR | `2×2 Pilot WL-Gram` PSNR | `Closed-Form WL-DA (无神经残差)` PSNR | `Neural OMA (无 WL-DA)` PSNR | **`Full Ours-Det`** PSNR | 门控激活率 $P(g_{\\mathrm{WL}}>0)$ / 饱和率 $P(g_{\\mathrm{WL}}\\ge 0.99)$ / 均值 $\\bar{g}_{\\mathrm{WL}}$ |")
+        lines.append("| :--- | :---: | :---: | :---: | :---: | :---: | :---: |")
+        for c_key, c_disp in cond_labels:
+            w_row = wk[c_key]
+            g_row = gs_ch[c_key]
+            lines.append(
+                f"| {c_disp} | {w_row['LMMSE_Anchor_Only']['psnr']:.2f} dB "
+                f"| {w_row['ClosedForm_2x2_PilotWLGram_Only']['psnr']:.2f} dB "
+                f"| {w_row['ClosedForm_WLDA_NoNeural']['psnr']:.2f} dB "
+                f"| {w_row['Neural_OMA_Without_WLDA']['psnr']:.2f} dB "
+                f"| **`{w_row['Full_Ours_Det']['psnr']:.2f} dB`** "
+                f"| `{g_row['frac_gate_nonzero_pct']:.1f}%` / `{g_row['frac_gate_saturated_pct']:.1f}%` / `{g_row['mean_g_wl']:.3f}` |"
             )
         lines.append("")
 
