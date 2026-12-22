@@ -642,26 +642,30 @@ def render_clean_figB7(m: dict[str, Any]) -> None:
 
 
 def render_clean_figB8(m: dict[str, Any]) -> None:
-    """Unified Fig B8: UCLR + SC-PBA Causal Matrix w/ Short-Block RM(1,4) Control (including 45-bit Perm-Only E'/D'),
-    Imperfect CSI NMSE Sweep, Fair 2D Checkerboard AWGN Curve & kodim23 Spatial Maps."""
-    fig = plt.figure(figsize=(IEEE_DBL_W, 5.40))
-    outer = GridSpec(3, 1, figure=fig, height_ratios=[0.19, 1.0, 1.04], hspace=0.50)
+    """Unified Fig B8: UCLR + SC-PBA Causal Matrix w/ Short-Block RM(1,4) Control (highlighting 0-Param E & 45-bit E'),
+    Imperfect CSI Sweep, Fair 2D Checkerboard AWGN Curve & kodim23 Zero-Param Variance + Subband-SNR/Order Spatial Maps."""
+    import matplotlib.patheffects as pe
+
+    fig = plt.figure(figsize=(IEEE_DBL_W, 5.42))
+    outer = GridSpec(3, 1, figure=fig, height_ratios=[0.19, 1.0, 1.05], hspace=0.50)
 
     ax_leg = fig.add_subplot(outer[0])
     ax_leg.axis("off")
+    emerald_dark = "#1F8A5B"
+    amber_strong = "#C87D00"
     series = [
-        ("G_Joint_SCPBA_Full_NoisyCtrl", "G: Ours Full UCLR + SC-PBA (Noisy RM(1,4), 3.94 b/s)", PALETTE["blue_main"], "o", "-", 1.95),
-        ("Ep_Fixed16_HFVarPermOnly_NoisyCtrl", "E': Fixed 16-QAM + Zero-Param 45b Route (3.96 b/s)", PALETTE["green_2"], "h", "--", 1.50),
-        ("Dp_Fixed16_LearnedPermOnly_NoisyCtrl", "D': Fixed 16-QAM + Learned 45b Route (3.96 b/s)", PALETTE["blue_secondary"], "p", "-.", 1.45),
-        ("B_ChannelOnly_NoisyCtrl", "B: Channel-Only AMC Bit-Loading (Noisy RM(1,4), 3.97 b/s)", PALETTE["teal"], "^", "-.", 1.45),
+        ("Ep_Fixed16_HFVarPermOnly_NoisyCtrl", "E': Ours 0-Param 45b Route (Fix16, 3.96 b/s)", emerald_dark, "h", "--", 1.85),
+        ("E_HFVar_Heuristic_NoisyCtrl", "E: Ours 0-Param SC-PBA (Mixed+Route, 3.94 b/s)", amber_strong, "D", "-", 1.75),
+        ("G_Joint_SCPBA_Full_NoisyCtrl", "G: Learned SemHead SC-PBA (3.94 b/s)", PALETTE["blue_main"], "o", "-", 1.70),
+        ("B_ChannelOnly_NoisyCtrl", "B: Channel-Only AMC (Noisy RM(1,4), 3.97 b/s)", PALETTE["teal"], "^", "-.", 1.45),
         ("A_Uniform_Fixed_16QAM", "A: Uniform Fixed 16-QAM (Zero Ctrl, 4.00 b/s)", PALETTE["violet"], "v", ":", 1.40),
         ("Swin_VQ_16QAM_Flow", "Swin-VQ-16QAM-Flow (4.00 b/s)", PALETTE["red_strong"], "s", "-", 1.45),
     ]
     handles = [
-        Line2D([0], [0], color=col, marker=mk, linestyle=ls, linewidth=lw, markersize=4.1, label=lbl)
+        Line2D([0], [0], color=col, marker=mk, linestyle=ls, linewidth=lw, markersize=4.0, label=lbl)
         for _, lbl, col, mk, ls, lw in series
     ]
-    ax_leg.legend(handles=handles, loc="center", ncol=2, columnspacing=0.95, handlelength=1.95, fontsize=6.35)
+    ax_leg.legend(handles=handles, loc="center", ncol=3, columnspacing=0.72, handlelength=1.85, handletextpad=0.35, fontsize=6.15)
 
     gs_top = outer[1].subgridspec(1, 3, wspace=0.43)
     u4 = m["exp4_uclr_scpba_causal_matrix"]
@@ -671,7 +675,8 @@ def render_clean_figB8(m: dict[str, Any]) -> None:
     ax1 = fig.add_subplot(gs_top[0, 0])
     for key, _, col, mk, ls, lw in series:
         ys = [fk[key][str(s)]["psnr"] for s in f_snrs]
-        ax1.plot(f_snrs, ys, color=col, marker=mk, linestyle=ls, linewidth=lw, markersize=3.9, zorder=5 if key.startswith("G_") else 3)
+        z_ord = 6 if key.startswith("E") else (5 if key.startswith("G_") else 3)
+        ax1.plot(f_snrs, ys, color=col, marker=mk, linestyle=ls, linewidth=lw, markersize=3.8, zorder=z_ord)
     style_grid(ax1, "both")
     ax1.set_xticks(f_snrs)
     ax1.set_xlabel("16-SB Fading SNR (dB)")
@@ -682,13 +687,16 @@ def render_clean_figB8(m: dict[str, Any]) -> None:
     csi_d = u4["imperfect_csi_8dB_kodak24"]
     csi_keys = [("Perfect", "Perf."), ("NMSE_-25dB", "−25"), ("NMSE_-20dB", "−20"), ("NMSE_-15dB", "−15"), ("NMSE_-10dB", "−10")]
     x_c = np.arange(len(csi_keys))
-    for key, _, col, mk, ls, lw in series[:5]:
+    for key, _, col, mk, ls, lw in series:
+        if key not in csi_d["Perfect"]:
+            continue
         ys = [csi_d[ck][key]["psnr"] for ck, _ in csi_keys]
-        ax2.plot(x_c, ys, color=col, marker=mk, linestyle=ls, linewidth=lw, markersize=3.8)
+        z_ord = 6 if key.startswith("Ep_") else (5 if key.startswith("G_") else 3)
+        ax2.plot(x_c, ys, color=col, marker=mk, linestyle=ls, linewidth=lw, markersize=3.8, zorder=z_ord)
     style_grid(ax2, "both")
     ax2.set_xticks(x_c)
     ax2.set_xticklabels([cl for _, cl in csi_keys], fontsize=6.4)
-    ax2.set_xlabel("CSI Error NMSE (dB, @ 8 dB)")
+    ax2.set_xlabel("Nominal CSI Error (dB, @ 8 dB)")
     ax2.set_ylabel("Kodak24 PSNR (dB ↑)")
     ax2.set_title("(b) Imperfect CSI Robustness", fontsize=7.7)
 
@@ -707,7 +715,8 @@ def render_clean_figB8(m: dict[str, Any]) -> None:
     ax3.set_title("(c) Fair Checkerboard AWGN", fontsize=7.7)
     ax3.legend(loc="lower right", fontsize=5.65, handlelength=1.5)
 
-    gs_bot = outer[2].subgridspec(1, 3, wspace=0.28)
+    gs_bot = outer[2].subgridspec(1, 3, wspace=0.30)
+    from mpl_toolkits.axes_grid1.inset_locator import inset_axes
     _, k_u8, k_t = fc.load_kodak24_fullres()
     img23 = np.ascontiguousarray(k_u8[22].transpose(1, 2, 0)).astype(np.float32) / 255.0
     H_img, W_img, _ = img23.shape
@@ -721,79 +730,92 @@ def render_clean_figB8(m: dict[str, Any]) -> None:
         g_vis = torch.Generator(device=dev).manual_seed(7101 * 100 + 22)
         h_vis = co.tb.sample_16subband_multipath_h(1, dev, g_vis)
         g_n1 = torch.Generator(device=dev).manual_seed(7101 * 100 + 22)
-        rec_full, aud_full = m_sc.forward_scpba_clean(xt_23, 8.0, policy="joint_scpba_noisy_ctrl", avg_bits_budget=4.0, subband_h_true=h_vis, return_audit=True, generator=g_n1)
+        rec_e, aud_e = m_sc.forward_scpba_clean(xt_23, 8.0, policy="hfvar_heuristic_noisy_ctrl", avg_bits_budget=4.0, subband_h_true=h_vis, return_audit=True, generator=g_n1)
         g_n2 = torch.Generator(device=dev).manual_seed(7101 * 100 + 22)
-        rec_ch, aud_ch = m_sc.forward_scpba_clean(xt_23, 8.0, policy="channel_only_noisy_ctrl", avg_bits_budget=4.0, subband_h_true=h_vis, return_audit=True, generator=g_n2)
-        ps_full = float(fc.batch_psnr(rec_full.float(), xt_23).item())
+        rec_ep, _ = m_sc.forward_scpba_clean(xt_23, 8.0, policy="fixed16_hfvar_permonly_noisy_ctrl", avg_bits_budget=4.0, subband_h_true=h_vis, return_audit=True, generator=g_n2)
+        g_n3 = torch.Generator(device=dev).manual_seed(7101 * 100 + 22)
+        rec_ch, aud_ch = m_sc.forward_scpba_clean(xt_23, 8.0, policy="channel_only_noisy_ctrl", avg_bits_budget=4.0, subband_h_true=h_vis, return_audit=True, generator=g_n3)
+        ps_e = float(fc.batch_psnr(rec_e.float(), xt_23).item())
+        ps_ep = float(fc.batch_psnr(rec_ep.float(), xt_23).item())
         ps_ch = float(fc.batch_psnr(rec_ch.float(), xt_23).item())
-        w_grid = aud_full["w_grid"][0].cpu().numpy()
-        bits_sc = aud_full["bits_spatial"][0].cpu().numpy().astype(np.int32)
+        w_var = aud_e["w_grid"][0].cpu().numpy()
+        bits_e = aud_e["bits_spatial"][0].cpu().numpy().astype(np.int32)
+        snr_e = aud_e["snr_spatial"][0].cpu().numpy()
         bits_ch = aud_ch["bits_spatial"][0].cpu().numpy().astype(np.int32)
-        bb_full = float(aud_full["billed_bits_per_sym"])
+        snr_ch = aud_ch["snr_spatial"][0].cpu().numpy()
     del m_sc
     torch.cuda.empty_cache()
 
-    w_norm = (w_grid - w_grid.min()) / max(float(w_grid.max() - w_grid.min()), 1e-6)
-
     ax4 = fig.add_subplot(gs_bot[0, 0])
     ax4.imshow(img23)
-    sal_up = np.kron(w_norm, np.ones((64, 64), dtype=np.float32))[:H_img, :W_img]
-    im_hm = ax4.imshow(sal_up, cmap="magma", alpha=0.46, vmin=0.0, vmax=1.0)
+    sal_up = np.kron(w_var, np.ones((64, 64), dtype=np.float32))[:H_img, :W_img]
+    im_hm = ax4.imshow(sal_up, cmap="magma", alpha=0.50, vmin=0.10, vmax=2.80)
     ax4.set_xticks([])
     ax4.set_yticks([])
-    ax4.set_title("(d) Learned Importance w_g\n(kodim23, 320-ch SemHead)", fontsize=6.9)
-    cb = fig.colorbar(im_hm, ax=ax4, fraction=0.036, pad=0.025)
-    cb.ax.tick_params(labelsize=5.8)
+    ax4.set_title("(d) 0-Param Variance w_var\n(kodim23, Eq. (22) Priority)", fontsize=6.6, pad=3.5)
+    ax4.set_xlabel("32-ch intra-block spatial variance", fontsize=5.7, labelpad=2.5)
+    cax4 = inset_axes(
+        ax4, width="4.4%", height="100%", loc="lower left",
+        bbox_to_anchor=(1.025, 0.0, 1.0, 1.0), bbox_transform=ax4.transAxes, borderpad=0,
+    )
+    cb4 = fig.colorbar(im_hm, cax=cax4)
+    cb4.set_ticks([0.2, 1.0, 1.8, 2.6])
+    cb4.ax.tick_params(labelsize=5.4, pad=1.4)
 
-    ord_cmap = {
-        2: ("#D49B00", "2"),
-        4: ("#42949E", "4"),
-        6: ("#3775BA", "6"),
-        8: ("#0F4D92", "8"),
-    }
+    snr_norm = mpl.colors.Normalize(vmin=-8.0, vmax=13.0)
+    snr_cmap = mpl.colormaps["RdYlBu"]
 
-    def _draw_bit_grid(ax: plt.Axes, b_grid: np.ndarray, title_str: str) -> None:
-        ax.imshow(img23 * 0.62 + 0.38)
+    def _draw_snr_and_bit_grid(ax: plt.Axes, snr_grid: np.ndarray, b_grid: np.ndarray, title_str: str, foot_str: str) -> None:
+        ax.imshow(img23 * 0.56 + 0.44)
         gh, gw = b_grid.shape
         bh, bw = H_img / gh, W_img / gw
         for ri in range(gh):
             for ci in range(gw):
                 bv = int(b_grid[ri, ci])
-                hex_c, txt = ord_cmap.get(bv, ("#0F4D92", str(bv)))
+                sv = float(snr_grid[ri, ci])
+                rgba = snr_cmap(snr_norm(sv))
                 ax.add_patch(Rectangle(
                     (ci * bw, ri * bh), bw, bh,
-                    facecolor=hex_c, alpha=0.44, edgecolor="white", linewidth=0.55,
+                    facecolor=rgba[:3], alpha=0.52, edgecolor="white", linewidth=0.50,
                 ))
+                txt_col = "#0A2B5C" if bv >= 6 else ("#6E1414" if bv <= 2 else "#1F1F1F")
                 ax.text(
-                    (ci + 0.5) * bw, (ri + 0.5) * bh, txt,
-                    ha="center", va="center", fontsize=5.8, fontweight="bold",
-                    color="white" if bv >= 6 else PALETTE["black"],
+                    (ci + 0.5) * bw, (ri + 0.5) * bh, str(bv),
+                    ha="center", va="center", fontsize=5.75, fontweight="bold",
+                    color=txt_col,
+                    path_effects=[pe.withStroke(linewidth=1.35, foreground="white")],
                 )
         ax.set_xlim(0, W_img)
         ax.set_ylim(H_img, 0)
         ax.set_xticks([])
         ax.set_yticks([])
-        ax.set_title(title_str, fontsize=6.9)
+        ax.set_title(title_str, fontsize=6.6, pad=3.5)
+        ax.set_xlabel(foot_str, fontsize=5.7, labelpad=2.5)
 
     ax5 = fig.add_subplot(gs_bot[0, 1])
-    _draw_bit_grid(
-        ax5, bits_ch,
-        f"(e) Channel-Only AMC (3.97 b/s)\nPSNR = {ps_ch:.2f} dB @ 8 dB",
+    _draw_snr_and_bit_grid(
+        ax5, snr_ch, bits_ch,
+        f"(e) Unrouted AMC (B, 3.97 b/s)\nPSNR = {ps_ch:.2f} dB (8 dB Fading)",
+        "Color: Subband SNR | Digits: 2/4/6 bits",
     )
 
     ax6 = fig.add_subplot(gs_bot[0, 2])
-    _draw_bit_grid(
-        ax6, bits_sc,
-        f"(f) Ours UCLR+SC-PBA ({bb_full:.2f} b/s)\nPSNR = {ps_full:.2f} dB ({ps_full - ps_ch:+.2f} dB)",
+    _draw_snr_and_bit_grid(
+        ax6, snr_e, bits_e,
+        f"(f) Ours 0-Param SC-PBA (E / E')\nE: {ps_e:.2f} dB ({ps_e - ps_ch:+.2f}) | E': {ps_ep:.2f} dB",
+        "Digits: E orders | E' uses 4s on same SNR",
     )
-
-    ord_patches = [
-        Patch(facecolor="#D49B00", edgecolor=PALETTE["black"], alpha=0.75, label="2: QPSK"),
-        Patch(facecolor="#42949E", edgecolor=PALETTE["black"], alpha=0.75, label="4: 16-QAM"),
-        Patch(facecolor="#3775BA", edgecolor=PALETTE["black"], alpha=0.75, label="6: 64-QAM"),
-        Patch(facecolor="#0F4D92", edgecolor=PALETTE["black"], alpha=0.85, label="8: 256-QAM"),
-    ]
-    ax6.legend(handles=ord_patches, loc="lower right", ncol=2, fontsize=5.4, framealpha=0.88, frameon=True, edgecolor="none")
+    cax6 = inset_axes(
+        ax6, width="4.4%", height="100%", loc="lower left",
+        bbox_to_anchor=(1.025, 0.0, 1.0, 1.0), bbox_transform=ax6.transAxes, borderpad=0,
+    )
+    sm_snr = mpl.cm.ScalarMappable(norm=snr_norm, cmap=snr_cmap)
+    sm_snr.set_array([])
+    cb6 = fig.colorbar(sm_snr, cax=cax6)
+    cb6.set_ticks([-8, -2, 4, 10])
+    cb6.set_ticklabels(["−8", "−2", "+4", "+10"])
+    cb6.ax.tick_params(labelsize=5.4, pad=1.4)
+    cb6.set_label("SB SNR (dB)", fontsize=5.7, labelpad=2.0)
 
     save_pub_figure(fig, "figB8_scpba_equal_bit_budget")
 

@@ -1371,11 +1371,16 @@ class SwinNQFlowClean(nn.Module):
             d_own = (s_data.unsqueeze(-1) - own_pam[:, :, None, None, :]).abs().masked_fill(~own_mask[:, :, None, None, :], 1e9).min(dim=-1).values
             data_energy = (s_data[..., 0].square() + s_data[..., 1].square()).sum(dim=(1, 2))  # [Nf]
             pwr_frames = (data_energy + float(16 * n_ctrl)) / 4096.0  # [Nf] exact total physical frame power!
+            true_g2_f = h_true_f.abs().square().clamp_min(1e-5)
+            true_snr_f_db = 10.0 * torch.log10(true_g2_f / n0_f)
+            snr_f_spatial = torch.gather(true_snr_f_db, 1, torch.argsort(tx_slot_to_blk, dim=-1))
+            snr_spatial = snr_f_spatial.view(b, nf_per_img, 16).permute(0, 2, 1).contiguous().view(b, gh, gw)
             return x_rec, {
                 "aux_loss": reg_loss,
                 "fm_loss": fm_loss,
                 "w_grid": w_grid.detach(),
                 "bits_spatial": (b_spatial * 2).detach(),
+                "snr_spatial": snr_spatial.detach(),
                 "billed_bits_per_sym": float(tx_img_bits_per_sym.mean().item()),
                 "ctrl_err_frames": ctrl_err_frames,
                 "ctrl_tot_frames": ctrl_tot_frames,
