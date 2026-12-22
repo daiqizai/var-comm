@@ -63,6 +63,83 @@ def quantize_frame_amp_10bit(amp: Tensor, training: bool = False) -> Tensor:
     return torch.pow(2.0, -4.0 + 6.5 * u_use)
 
 
+def amp_to_10bit_index(amp: Tensor) -> Tensor:
+    log2_a = torch.log2(amp.reshape(-1).clamp(2.0 ** -4.0, 2.0 ** 2.5))
+    u = ((log2_a + 4.0) / 6.5).clamp(0.0, 1.0)
+    return torch.round(u * 1023.0).to(dtype=torch.long).clamp(0, 1023)
+
+
+def index_10bit_to_amp(q_idx: Tensor) -> Tensor:
+    u = q_idx.to(dtype=torch.float32).clamp(0.0, 1023.0) / 1023.0
+    return torch.pow(2.0, -4.0 + 6.5 * u).view(-1, 1, 1)
+
+
+_RM32_10_12_CACHE: dict[tuple[str, int], tuple[Tensor, int]] = {}
+
+
+def get_rm32_10_12_qpsk_codebook(device: torch.device) -> tuple[Tensor, int]:
+    """Builds a minimum-distance-optimal [32, 10, 12] binary linear subcode of the extended primitive
+    BCH [32, 11, 12] code (generator polynomial g(x) = 0x1626d5 over GF(2) plus overall even parity,
+    verified d_min = 12 = d_max(32, 10)) mapped onto 16 unit-energy QPSK symbols (1 symbol per subband)."""
+    key = (str(device), int(device.index or 0) if device.type == "cuda" else -1)
+    if key in _RM32_10_12_CACHE:
+        return _RM32_10_12_CACHE[key]
+    g_poly = [1, 0, 1, 0, 1, 0, 1, 1, 0, 1, 1, 0, 0, 1, 0, 0, 0, 1, 1, 0, 1]  # BCH(31, 11, 11), deg 20
+    rows = []
+    for shift in range(10):
+        r = [0] * 32
+        for j, c in enumerate(g_poly):
+            r[shift + j] = c
+        r[31] = sum(r[:31]) & 1
+        rows.append(r)
+    gen_rows = torch.tensor(rows, dtype=torch.long)  # [10, 32] over GF(2)
+    msgs = ((torch.arange(1024, dtype=torch.long)[:, None] >> torch.arange(10, dtype=torch.long)[None, :]) & 1)
+    cwords = (msgs @ gen_rows) & 1  # [1024, 32]
+    d_min = int(cwords[1:].sum(dim=-1).min().item())
+    assert d_min == 12, f"Expected [32, 10, 12] code d_min=12, got {d_min}"
+    bpsk = (1.0 - 2.0 * cwords.float()) / math.sqrt(2.0)
+    qpsk_cb = torch.complex(bpsk[:, 0::2], bpsk[:, 1::2]).to(device)  # [1024, 16], |c| == 1.0
+    _RM32_10_12_CACHE[key] = (qpsk_cb, d_min)
+    return qpsk_cb, d_min
+
+
+def encode_inband_agc_qpsk(q_idx: Tensor, mode: str, device: torch.device) -> Tensor:
+    """Encodes `q_idx` [Nf] in {0..1023} into 16 unit-power QPSK header symbols [Nf, 16, 1]."""
+    nf = q_idx.numel()
+    if mode == "inband_rm32_16sym":
+        cb, _ = get_rm32_10_12_qpsk_codebook(device)
+        return cb.index_select(0, q_idx.reshape(-1)).unsqueeze(-1)
+    if mode == "inband_uncoded_5sym":
+        bits = ((q_idx.reshape(nf, 1) >> torch.arange(10, device=device, dtype=torch.long)[None, :]) & 1).float()
+        bpsk5 = (1.0 - 2.0 * bits) / math.sqrt(2.0)
+        q5 = torch.complex(bpsk5[:, 0::2], bpsk5[:, 1::2])  # [Nf, 5]
+        # Place the 5 uncoded QPSK symbols on evenly spaced subbands [0, 3, 6, 9, 12], repeating deterministic QPSK padding elsewhere
+        pad_p = make_zadoff_chu_pilots_var(device, 1).squeeze(-1).unsqueeze(0).expand(nf, -1).clone()
+        pad_p[:, [0, 3, 6, 9, 12]] = q5
+        return pad_p.unsqueeze(-1)
+    raise ValueError(f"Unknown in-band AGC mode: {mode}")
+
+
+def decode_inband_agc_qpsk(s_hdr: Tensor, sigma_hdr: Tensor, mode: str) -> Tensor:
+    """Decodes equalized header symbols `s_hdr` [Nf, 16] back to 10-bit integer index `q_hat` [Nf]."""
+    dev = s_hdr.device
+    if mode == "inband_rm32_16sym":
+        cb, _ = get_rm32_10_12_qpsk_codebook(dev)  # [1024, 16]
+        s_clip = _soft_clip_complex(s_hdr, 2.2)
+        w = 1.0 / sigma_hdr.float().square().clamp(0.01, 2.25)  # [Nf, 16]
+        ws = s_clip * w
+        corr = ws.real @ cb.real.T + ws.imag @ cb.imag.T  # [Nf, 1024]
+        return corr.argmax(dim=-1)
+    if mode == "inband_uncoded_5sym":
+        q5 = s_hdr[:, [0, 3, 6, 9, 12]]  # [Nf, 5]
+        b_even = (q5.real < 0.0).long()
+        b_odd = (q5.imag < 0.0).long()
+        bits = torch.stack([b_even, b_odd], dim=-1).reshape(s_hdr.shape[0], 10)
+        weights = (1 << torch.arange(10, device=dev, dtype=torch.long))[None, :]
+        return (bits * weights).sum(dim=-1).clamp(0, 1023)
+    raise ValueError(f"Unknown in-band AGC mode: {mode}")
+
+
 def apply_meta_training_random_operator_v2(
     x_sb: Tensor,
     snr_db: Tensor,
@@ -417,6 +494,75 @@ def _soft_clip_complex(z: Tensor, limit: float = 3.0) -> Tensor:
     return z * (limit * torch.tanh(mag / limit) / mag)
 
 
+def subband_widely_linear_da_var(
+    p_sb: Tensor,
+    yp_sb: Tensor,
+    yd_sb: Tensor,
+    s_lmmse_lin: Tensor,
+) -> tuple[Tensor, Tensor, Tensor]:
+    """Closed-form O(N) 2x2 Widely-Linear Pilot Gram + Data-Aided Subband Second-Order Circularity Estimator.
+    Eliminates unequal-radius pilot conjugate leakage and estimates per-subband phase jumps + I/Q mirror
+    interference using O(N) soft-clipped payload moments (m2_sb, c2_sb) without O(N^2) intra-subband attention.
+    Gated by wideband circularity threshold `g_wl` so `ds_wl == 0` whenever empirical |eta_0| <= 0.042."""
+    _, _, r_c = p_sb.shape
+    g11 = p_sb.abs().square().sum(dim=-1)
+    g12 = (p_sb.conj() * p_sb.conj()).sum(dim=-1)
+    det_g = g11.square() - g12.abs().square()
+    z1 = (p_sb.conj() * yp_sb).sum(dim=-1)
+    z2 = (p_sb * yp_sb).sum(dim=-1)
+    if r_c >= 2:
+        cond_ok = (det_g > 0.15 * g11.square()).to(dtype=g11.dtype)
+        det_safe = torch.where(det_g > 0.15 * g11.square(), det_g, g11.square()).clamp_min(1e-5)
+        h1_2x2 = (g11 * z1 - g12 * z2) / det_safe
+        h2_2x2 = (g11 * z2 - g12.conj() * z1) / det_safe
+        h1_1d = z1 / g11.clamp_min(1e-6)
+        h1_p = cond_ok * h1_2x2 + (1.0 - cond_ok) * h1_1d
+        h2_p = cond_ok * h2_2x2
+        res_p = yp_sb - h1_p.unsqueeze(-1) * p_sb - h2_p.unsqueeze(-1) * p_sb.conj()
+        dof = max(float(r_c) - 1.5, 0.5)
+    else:
+        h1_p = z1 / g11.clamp_min(1e-6)
+        h2_p = torch.zeros_like(h1_p)
+        res_p = yp_sb - h1_p.unsqueeze(-1) * p_sb
+        dof = 0.5
+    n0_wl = (res_p.abs().square().sum(dim=-1) / dof).mean(dim=-1, keepdim=True).clamp(1e-4, 6.0)
+
+    yd_clip = _soft_clip_complex(yd_sb, 3.2)
+    m2_sb = yd_clip.abs().square().mean(dim=-1)
+    c2_sb = (yd_clip * yd_clip).mean(dim=-1)
+
+    h1_abs = h1_p.abs()
+    u1_p = torch.where(h1_abs > 1e-6, h1_p / h1_abs.clamp_min(1e-6), torch.ones_like(h1_p))
+    eta_raw_wb = (0.5 * (u1_p.conj().square()) * c2_sb).mean(dim=-1, keepdim=True)
+    g_wl = ((eta_raw_wb.abs() - 0.042).clamp_min(0.0) / 0.032).clamp(0.0, 1.0)
+
+    ratio_2phi = c2_sb / (2.0 * eta_raw_wb + 1e-5 * torch.exp(1j * eta_raw_wb.angle()))
+    dphi = 0.5 * torch.angle(ratio_2phi * (u1_p.conj().square()))
+    u1_ref = u1_p * torch.exp(1j * (0.85 * g_wl * dphi))
+
+    eta_da_wb = (0.5 * (u1_ref.conj().square()) * c2_sb).mean(dim=-1, keepdim=True)
+    sig_pwr_da = (m2_sb - n0_wl).clamp_min(1e-4)
+    disc = (sig_pwr_da.square() - 4.0 * (g_wl * eta_da_wb.abs()).square()).clamp_min(0.0).sqrt()
+    h1_mag_da = (0.5 * (sig_pwr_da + disc)).clamp_min(1e-4).sqrt()
+    w_mag = 0.85 * g_wl
+    h1_ref = u1_ref * ((1.0 - w_mag) * h1_p.abs() + w_mag * h1_mag_da)
+
+    h2_tx = eta_da_wb / (h1_ref.conj() + 1e-5 * u1_ref.conj())
+    h2_sb = 0.5 * c2_sb / (h1_ref + 1e-5 * u1_ref)
+    coh = (eta_da_wb.abs() / (0.5 * c2_sb.abs().mean(dim=-1, keepdim=True)).clamp_min(1e-5)).clamp(0.0, 1.0)
+    h2_ref = g_wl * (coh * h2_tx + (1.0 - coh) * 0.50 * h2_sb)
+
+    p_tot = h1_ref.abs().square() + h2_ref.abs().square() + n0_wl
+    q_tot = 2.0 * h1_ref * h2_ref
+    det_w = (p_tot.square() - q_tot.abs().square()).clamp_min(1e-5)
+    diff_h = h1_ref.abs().square() - h2_ref.abs().square()
+    w1 = h1_ref.conj() * (diff_h + n0_wl) / det_w
+    w2 = -h2_ref * (diff_h - n0_wl) / det_w
+    s_wl = w1.unsqueeze(-1) * yd_sb + w2.unsqueeze(-1) * yd_sb.conj()
+    ds_wl = g_wl.unsqueeze(-1) * (s_wl - s_lmmse_lin)
+    return ds_wl, eta_da_wb, g_wl
+
+
 class HuaICLSubbandEqualizerV2(nn.Module):
     """Hua-inspired subband In-Context Transformer equalizer supporting both normalized Gaussian
     pilots (Hua et al., IEEE TWC 2026) and CAZAC Zadoff-Chu pilots, with detached uncertainty readout."""
@@ -488,7 +634,7 @@ class MultiRingOperatorFrontendV2(nn.Module):
         else:
             self.probe_bank = nn.Parameter(make_multiring_bank_init(torch.device("cpu")))
 
-        self.probe_in = nn.Linear(16, op_dim)
+        self.probe_in = nn.Linear(18, op_dim)
         self.sb_pos = nn.Parameter(torch.randn(1, N_SUBBANDS, 1, op_dim) * 0.02)
         self.ring_pos = nn.Parameter(torch.randn(1, 1, 8, op_dim) * 0.02)
         enc_layer = nn.TransformerEncoderLayer(
@@ -508,7 +654,7 @@ class MultiRingOperatorFrontendV2(nn.Module):
 
         self.sb_ctx_proj = nn.Linear(op_dim * 2, 96)
         self.sym_net = nn.Sequential(
-            nn.Linear(18 + 96, 144),
+            nn.Linear(21 + 96, 144),
             nn.GELU(),
             nn.Linear(144, 96),
             nn.GELU(),
@@ -528,7 +674,7 @@ class MultiRingOperatorFrontendV2(nn.Module):
         nn.init.zeros_(self.unc_ch_head[-1].bias)
 
         self.unc_sym_head = nn.Sequential(
-            nn.Linear(18 + 96 + 2, 64),
+            nn.Linear(21 + 96 + 2, 64),
             nn.GELU(),
             nn.Linear(64, 1),
         )
@@ -605,6 +751,10 @@ class MultiRingOperatorFrontendV2(nn.Module):
         iq_cross_sb = h_ls_raw.conj() * g2_raw
         iq_cross_wb = iq_cross_sb.mean(dim=-1, keepdim=True)
 
+        # Closed-form O(N) 2x2 Widely-Linear Gram + Data-Aided Subband Circularity Innovation
+        ds_wl_raw, eta_da_wb, g_wl_act = subband_widely_linear_da_var(p_sb, yp_use, yd_sb, s_lmmse_lin)
+        ds_wl_c = _soft_clip_complex(ds_wl_raw, 3.0)
+
         # Radial probe gain ratio relative to subband linear response (reveals PA AM/AM & AM/PM across rings)
         ratios = yp_use / (p_sb + 1e-6 * torch.exp(1j * p_sb.angle()))
         h_ref = h_ls_raw.unsqueeze(-1) + 1e-5 * torch.exp(1j * h_ls_raw.angle().unsqueeze(-1))
@@ -620,12 +770,14 @@ class MultiRingOperatorFrontendV2(nn.Module):
             iq_cross_sb.real.clamp(-2.0, 2.0).unsqueeze(-1).expand_as(sb_grid),
             iq_cross_sb.imag.clamp(-2.0, 2.0).unsqueeze(-1).expand_as(sb_grid),
             iq_cross_wb.real.clamp(-2.0, 2.0).unsqueeze(-1).expand_as(sb_grid),
+            eta_da_wb.real.clamp(-2.0, 2.0).unsqueeze(-1).expand_as(sb_grid),
+            eta_da_wb.imag.clamp(-2.0, 2.0).unsqueeze(-1).expand_as(sb_grid),
             sb_grid,
         ], dim=-1)
 
         ring_idx_t = torch.tensor(slot_ids, device=dev, dtype=torch.long)
         pos_emb = (self.sb_pos + self.ring_pos.index_select(2, ring_idx_t)).reshape(1, N_SUBBANDS * r_cnt, -1)
-        h_probes = self.op_tr(self.probe_in(p_feats.reshape(nf, N_SUBBANDS * r_cnt, 16)) + pos_emb)
+        h_probes = self.op_tr(self.probe_in(p_feats.reshape(nf, N_SUBBANDS * r_cnt, 18)) + pos_emb)
         q_lat = self.latent_queries.expand(nf, -1, -1)
         c_op, _ = self.pool_attn(q_lat, h_probes, h_probes, need_weights=False)
         c_global = c_op.mean(dim=1)
@@ -648,8 +800,9 @@ class MultiRingOperatorFrontendV2(nn.Module):
         z_out = torch.log1p(s_lmmse_lin.abs().square() / (1.0 + n0_med.unsqueeze(-1))).clamp_max(5.5)
         kap_d = kappa_tail.unsqueeze(-1).expand_as(ev_d)
         gf_d = g_frame.view(nf, 1, 1).expand_as(ev_d)
-        iq_re_d = iq_cross_wb.real.clamp(-2.0, 2.0).unsqueeze(-1).expand_as(ev_d)
-        iq_im_d = iq_cross_wb.imag.clamp(-2.0, 2.0).unsqueeze(-1).expand_as(ev_d)
+        gwl_d = g_wl_act.view(nf, 1, 1).expand_as(ev_d)
+        iq_re_d = eta_da_wb.real.clamp(-2.0, 2.0).unsqueeze(-1).expand_as(ev_d)
+        iq_im_d = eta_da_wb.imag.clamp(-2.0, 2.0).unsqueeze(-1).expand_as(ev_d)
 
         sym_basis = torch.stack([
             sl_c.real, sl_c.imag,
@@ -657,9 +810,10 @@ class MultiRingOperatorFrontendV2(nn.Module):
             ml2 * sl_c.real, ml2 * sl_c.imag,
             sls_c.real, -sls_c.imag,
             ds_sb.real, ds_sb.imag,
+            ds_wl_c.real, ds_wl_c.imag,
             yd_c.real, yd_c.imag,
             iq_re_d, iq_im_d,
-            z_out, kap_d, ev_d, gf_d,
+            z_out, kap_d, ev_d, gf_d, gwl_d,
         ], dim=-1)
 
         ctx_exp = ctx_sb.unsqueeze(2).expand(nf, N_SUBBANDS, n_data, 96)
@@ -841,8 +995,10 @@ class SwinTrackACodecV2(nn.Module):
         flow_steps: int = 2,
         alpha: float = 1.0,
         permute_probes: bool = False,
+        agc_mode: str = "ideal_10bit",  # "ideal_10bit" | "inband_rm32_16sym" | "inband_uncoded_5sym"
         return_audit: bool = False,
     ) -> Tensor | tuple[Tensor, dict[str, Any]]:
+        assert agc_mode in ("ideal_10bit", "inband_rm32_16sym", "inband_uncoded_5sym")
         b, _, h, w = x.shape
         hs, ws = h // 16, w // 16
         dev = x.device
@@ -857,10 +1013,18 @@ class SwinTrackACodecV2(nn.Module):
         z_sel = z_clean_320.index_select(1, ids_k)
 
         is_base_train = self.encoder.layers[2].blocks[0].mlp.fc1.weight.requires_grad and self.training
-        s_data, amp_q10, grid_meta = pack_kch_to_frames(
-            z_sel, rate_k=rate_k, n_probes_per_sb=n_probes_per_sb, training=is_base_train,
+        extra_hdr_slot = 0 if agc_mode == "ideal_10bit" else 1
+        s_payload, amp_q10_true, grid_meta = pack_kch_to_frames(
+            z_sel, rate_k=rate_k, n_probes_per_sb=n_probes_per_sb + extra_hdr_slot, training=is_base_train,
         )
-        nf = s_data.shape[0]
+        nf = s_payload.shape[0]
+        q_idx_true = None
+        if agc_mode == "ideal_10bit":
+            s_data = s_payload
+        else:
+            q_idx_true = amp_to_10bit_index(amp_q10_true)
+            s_hdr_tx = encode_inband_agc_qpsk(q_idx_true, agc_mode, dev)
+            s_data = torch.cat([s_hdr_tx, s_payload], dim=-1)  # [Nf, 16, 256 - R]
         if self.variant == "oma":
             p_base, slot_ids = self.oma.get_unit_probes(n_probes_per_sb=n_probes_per_sb, device=dev)
             p_sb = p_base.unsqueeze(0).expand(nf, -1, -1)
@@ -914,7 +1078,21 @@ class SwinTrackACodecV2(nn.Module):
                 err_ch_rms = err_mag.square().mean(dim=(1, 2)).clamp_min(1e-8).sqrt()
                 unc_loss = F.l1_loss(sigma_sym, err_mag) + F.l1_loss(sigma_ch_nf, err_ch_rms)
 
-        zk_hat, sig_k = unpack_frames_to_kch(s_hat, sigma_sym, amp_q10, grid_meta)
+        agc_exact_ok = nf
+        agc_total_frames = nf
+        if agc_mode == "ideal_10bit":
+            amp_q10 = amp_q10_true
+            s_hat_pay = s_hat
+            sigma_pay = sigma_sym
+        else:
+            assert q_idx_true is not None
+            q_hat = decode_inband_agc_qpsk(s_hat[:, :, 0], sigma_sym[:, :, 0], agc_mode)
+            agc_exact_ok = int((q_hat == q_idx_true).sum().item())
+            amp_q10 = index_10bit_to_amp(q_hat)
+            s_hat_pay = s_hat[:, :, 1:]
+            sigma_pay = sigma_sym[:, :, 1:]
+
+        zk_hat, sig_k = unpack_frames_to_kch(s_hat_pay, sigma_pay, amp_q10, grid_meta)
         frames_per_img = nf // b
         est_snr_img = est_snr_nf.view(b, frames_per_img).mean(dim=1)
         sigma_ch_img = sigma_ch_nf.view(b, frames_per_img).mean(dim=1)
@@ -995,6 +1173,8 @@ class SwinTrackACodecV2(nn.Module):
                 "sigma_ch": sigma_ch_img,
                 "c_global": c_glob_img,
                 "sigma_sym_raw": sigma_sym_raw,
+                "agc_exact_ok": agc_exact_ok,
+                "agc_total_frames": agc_total_frames,
             }
         return x_rec
 

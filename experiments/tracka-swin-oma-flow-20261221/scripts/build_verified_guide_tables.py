@@ -221,6 +221,30 @@ def build_all_tables(res: dict[str, Any]) -> str:
             f"| `{r['img256_total_ms']:.2f} ms` | `{r['kodak768x512_total_ms']:.2f} ms` |"
         )
     lines.append("")
+
+    # 9. Exp A10 In-Band [32, 10, 12] BCH-Subcode Coded 10-Bit AGC Verification (if available)
+    if "exp_a10_inband_agc_coding" in res:
+        agc10 = res["exp_a10_inband_agc_coding"]
+        lines.append(f"### Table A10: In-Band [32, 10, 12] BCH-Subcode Coded 10-Bit AGC Verification (d_min = {agc10['verified_min_hamming_distance']})")
+        lines.append("| 物理信道条件 (`CBR=1/48`) | `Ideal 10-bit` Det PSNR / Flow LPIPS | `Uncoded In-Band QPSK` HER% / Det PSNR / Flow LPIPS | **`[32,10,12] BCH 子码 (0.39% 预算)`** Kodak HER% / ImageNet HER% | **`[32,10,12] BCH 子码`** Det PSNR | **`[32,10,12] BCH 子码`** Flow LPIPS / Top-1 |")
+        lines.append("| :--- | :---: | :---: | :---: | :---: | :---: |")
+        for c_key, c_disp in cond_labels:
+            ch_d = agc10["channels"][c_key]
+            id_d = ch_d["Ideal_OutOfBand_10bit"]["Ours_Det_Alpha0"]
+            id_f = ch_d["Ideal_OutOfBand_10bit"]["Ours_Flow_Alpha1"]
+            un_d = ch_d["InBand_Uncoded_10bit_QPSK"]["Ours_Det_Alpha0"]
+            un_f = ch_d["InBand_Uncoded_10bit_QPSK"]["Ours_Flow_Alpha1"]
+            rm_d = ch_d["InBand_RM32_10_12_QPSK"]["Ours_Det_Alpha0"]
+            rm_f = ch_d["InBand_RM32_10_12_QPSK"]["Ours_Flow_Alpha1"]
+            lines.append(
+                f"| {c_disp} | {id_d['kodak24_psnr']:.2f} dB / {id_f['kodak24_lpips']:.4f} "
+                f"| {un_d['kodak24_her_pct']:.2f}% / {un_d['kodak24_psnr']:.2f} dB / {un_f['kodak24_lpips']:.4f} "
+                f"| `{rm_d['kodak24_her_pct']:.3f}%` / `{rm_d['imagenet_her_pct']:.3f}%` "
+                f"| **`{rm_d['kodak24_psnr']:.2f} dB`** "
+                f"| **`{rm_f['kodak24_lpips']:.4f}`** / `{rm_f['imagenet_top1']:.1f}%` |"
+            )
+        lines.append("")
+
     return "\n".join(lines)
 
 

@@ -37,7 +37,7 @@ import matplotlib.pyplot as plt
 from matplotlib import font_manager
 from matplotlib.gridspec import GridSpec
 from matplotlib.lines import Line2D
-from matplotlib.patches import Rectangle
+from matplotlib.patches import Circle, FancyArrowPatch, FancyBboxPatch, Rectangle
 import numpy as np
 import torch
 
@@ -121,6 +121,194 @@ def save_pub_figure(fig: plt.Figure, stem: str) -> None:
     fig.savefig(svg_p, bbox_inches="tight", pad_inches=0.04)
     plt.close(fig)
     print(f"  [figures4papers] Exported {png_p.name} (600 DPI) + vector PDF/SVG", flush=True)
+
+
+# ==============================================================================
+# Fig A0: End-to-End System Architecture & 16-Subband 4-Ring Frame Protocol
+# ==============================================================================
+
+def render_figA0(res: dict[str, Any]) -> None:
+    fig = plt.figure(figsize=(IEEE_DBL_W, 3.68))
+    ax = fig.add_axes([0.0, 0.0, 1.0, 1.0])
+    ax.set_xlim(0.0, 100.0)
+    ax.set_ylim(0.0, 51.5)
+    ax.set_aspect("equal")
+    ax.axis("off")
+
+    def _box(
+        x: float, y: float, w: float, h: float, title: str, body: str = "",
+        *, fc_col: str = "#F7FAFD", ec_col: str = PALETTE["blue_main"],
+        lw: float = 0.95, ls: str = "-", title_col: str | None = None,
+        title_fs: float = 6.35, body_fs: float = 5.45, r: float = 0.9,
+        title_dy: float | None = None,
+    ) -> None:
+        patch = FancyBboxPatch(
+            (x, y), w, h,
+            boxstyle=f"round,pad=0.18,rounding_size={r}",
+            facecolor=fc_col, edgecolor=ec_col, linewidth=lw, linestyle=ls, zorder=2,
+        )
+        ax.add_patch(patch)
+        t_col = title_col or ec_col
+        if body:
+            ty = y + h - (title_dy if title_dy is not None else 1.95)
+            ax.text(x + w * 0.5, ty, title, ha="center", va="center", fontsize=title_fs, fontweight="bold", color=t_col, zorder=4)
+            ax.text(x + w * 0.5, y + (ty - y) * 0.47, body, ha="center", va="center", fontsize=body_fs, color=PALETTE["black"], linespacing=1.24, zorder=4)
+        else:
+            ax.text(x + w * 0.5, y + h * 0.5, title, ha="center", va="center", fontsize=title_fs, fontweight="bold", color=t_col, linespacing=1.18, zorder=4)
+
+    def _arr(x0: float, y0: float, x1: float, y1: float, *, col: str = PALETTE["black"], lw: float = 0.95, ls: str = "-", rad: float = 0.0) -> None:
+        cs = f"arc3,rad={rad}" if abs(rad) > 1e-4 else "arc3,rad=0.0"
+        ap = FancyArrowPatch(
+            (x0, y0), (x1, y1),
+            arrowstyle="-|>,head_length=3.2,head_width=1.95",
+            connectionstyle=cs, color=col, linewidth=lw, linestyle=ls, zorder=5,
+        )
+        ax.add_patch(ap)
+
+    radii = res.get("learned_probe_geometry", {}).get("radii_per_ring_mean", [0.41, 0.78, 1.11, 1.41])
+    r_str = ", ".join(f"{r:.2f}" for r in radii)
+
+    # Tier backgrounds
+    _box(0.8, 31.6, 98.4, 19.1, "", fc_col="#F9FBFE", ec_col="#C6D5E8", lw=0.75, r=1.1)
+    ax.text(2.0, 49.4, "(a) Transmitter: Multi-CBR Nested Swin Encoding & 16-Subband 4-Ring Pilot Frame Protocol", ha="left", va="center", fontsize=6.9, fontweight="bold", color=PALETTE["blue_main"], zorder=4)
+
+    _box(0.8, 0.7, 98.4, 28.7, "", fc_col="#FAFCFA", ec_col="#C9DEC9", lw=0.75, r=1.1)
+    ax.text(2.0, 28.15, "(b) Receiver: Zero-Residual Gated WL-DA Operator Frontend (Stage 1A) & Single-Model α-Controllable Refinement (Stage 1B)", ha="left", va="center", fontsize=6.85, fontweight="bold", color=PALETTE["blue_main"], zorder=4)
+
+    # --- Top Tier (TX -> Frame Protocol -> Physical Channel) ---
+    _box(
+        2.0, 33.1, 18.0, 14.4,
+        "Source & SwinJSCC\nEncoder $E_\\phi$",
+        "RGB $\\mathbf{x}\\in[0,1]^{3\\times H\\times W}$\nModNet($\\gamma_{\\mathrm{nom}}, k$)\n$\\to \\mathbf{z}_{\\mathrm{clean}}\\in\\mathbb{R}^{320\\times H_s\\times W_s}$\nFixed Support $\\mathcal{I}_k$ ($k\\in\\{32,64,96\\}$)",
+        fc_col="#EDF4FC", ec_col=PALETTE["blue_main"], title_dy=2.7, body_fs=5.2,
+    )
+    _arr(20.3, 40.3, 22.9, 40.3, col=PALETTE["blue_main"])
+
+    _box(
+        23.2, 33.1, 21.6, 14.4,
+        "Bijective 16-SB Framer\n& 10-Bit Frame AGC",
+        "Cyclic Subband Interleave:\n$b = (r_{\\mathrm{tok}} + \\mathrm{iq})\\ \\mathrm{mod}\\ 16$\nTail Puncturing ($R$ slots/SB)\n10-Bit $\\log_2$ AGC $\\hat{a}_f$\n(or [32,10,12] eBCH In-Band)",
+        fc_col="#EDF7F8", ec_col=PALETTE["teal"], title_dy=2.7, body_fs=5.25,
+    )
+    _arr(45.1, 40.3, 47.7, 40.3, col=PALETTE["teal"])
+
+    # Frame Structure + 4-Ring Constellation Visual Block
+    _box(48.0, 33.1, 27.4, 14.4, "", fc_col="#FFFFFF", ec_col=PALETTE["blue_secondary"], lw=0.95)
+    ax.text(61.7, 46.15, "4,096-Sym Frame $\\mathbf{X}_f$ ($\\mathbb{E}[|X|^2]=1$)", ha="center", va="center", fontsize=6.25, fontweight="bold", color=PALETTE["blue_main"], zorder=4)
+
+    # Mini 8x10 frame grid on left of block (comfortably above bottom border!)
+    gx0, gy0, gw, gh = 48.9, 36.7, 12.4, 7.7
+    n_rows, n_cols = 8, 10
+    cw, ch_cell = gw / n_cols, gh / n_rows
+    ring_c = [PALETTE["teal"], PALETTE["blue_secondary"], PALETTE["gold"], PALETTE["blue_main"]]
+    for r_i in range(n_rows):
+        for c_i in range(n_cols):
+            if c_i < 2:
+                fcol = ring_c[(r_i + c_i) % 4]
+            elif c_i == 2:
+                fcol = "#F7DFA0"
+            else:
+                fcol = "#DCE9F7" if (r_i + c_i) % 2 == 0 else "#C5DBF2"
+            ax.add_patch(Rectangle((gx0 + c_i * cw, gy0 + r_i * ch_cell), cw * 0.90, ch_cell * 0.86, facecolor=fcol, edgecolor="white", linewidth=0.25, zorder=3))
+    ax.text(gx0 + 1.0 * cw, 35.15, "4-Ring\n(1.56%)", ha="center", va="center", fontsize=4.65, fontweight="bold", color=PALETTE["blue_main"])
+    ax.text(gx0 + 6.3 * cw, 35.15, "Interleaved Payload\n(16×252 Syms)", ha="center", va="center", fontsize=4.65, color=PALETTE["slate"])
+
+    # Mini concentric 4-ring polar target on right of block
+    cx_p, cy_p, rad_max = 68.75, 40.6, 3.55
+    for idx_r, rv in enumerate([0.32, 0.56, 0.79, 1.0]):
+        circ = Circle((cx_p, cy_p), rad_max * rv, fill=False, edgecolor=ring_c[idx_r], linestyle="--", linewidth=0.72, zorder=3)
+        ax.add_patch(circ)
+        ang = 0.4 + idx_r * 1.45
+        ax.scatter([cx_p + rad_max * rv * np.cos(ang)], [cy_p + rad_max * rv * np.sin(ang)], s=10.5, color=ring_c[idx_r], edgecolors=PALETTE["black"], linewidths=0.3, zorder=5)
+    ax.text(cx_p, 35.1, f"$r$=[{r_str}]", ha="center", va="center", fontsize=4.45, fontweight="bold", color=PALETTE["black"])
+
+    _arr(75.7, 40.3, 78.2, 40.3, col=PALETTE["red_strong"])
+
+    # Held-Out RF / Wireless Channel Box
+    _box(
+        78.5, 33.1, 19.5, 14.4,
+        "Held-Out Physical\nRF / Wireless Link",
+        "• C1: Clean AWGN\n• C2: Rapp SSPA + AM/PM\n• C3: Middleton-A Impulses\n• C4: Widely-Linear I/Q + PN\n• C5: 4-Tap Fading + Stale CQI",
+        fc_col="#FDF2F1", ec_col=PALETTE["red_strong"], title_dy=2.7, body_fs=5.25,
+    )
+
+    # Vertical Turn Arrow from Channel (Top-Right) down left margin (x=1.35) into Closed-Form Anchors (zero header collision!)
+    ax.plot([88.25, 88.25, 1.35, 1.35], [32.9, 30.45, 30.45, 20.0], color=PALETTE["red_strong"], linewidth=0.95, linestyle="-", zorder=4)
+    _arr(1.35, 20.0, 2.05, 20.0, col=PALETTE["red_strong"])
+    ax.text(50.0, 30.45, "Received Frame $\\mathbf{Y}_f = [\\mathbf{Y}^{(p)}\\ (16\\times R\\ \\mathrm{Probes}),\\ \\mathbf{Y}^{(d)}\\ (16\\times N_d\\ \\mathrm{Payload})]$", ha="center", va="center", fontsize=5.45, fontweight="bold", color=PALETTE["red_strong"], bbox=dict(boxstyle="round,pad=0.14", facecolor="white", edgecolor="none", alpha=0.95), zorder=5)
+
+    # --- Bottom Tier (RX Stage-1A & Stage-1B) ---
+    # 1. Dual Closed-Form Anchor Box (Top-Left of RX)
+    _box(
+        2.3, 14.8, 19.0, 10.6,
+        "Closed-Form Anchors",
+        "1) Unclipped Subband-LMMSE\n    $\\hat{\\mathbf{S}}_{\\mathrm{LMMSE}},\\ \\nu_b,\\ \\hat{\\gamma}_{\\mathrm{lin}}$\n2) $O(N)$ 2×2 WL-Gram + $c_{2,b}$\n    Circularity $\\Delta\\hat{\\mathbf{S}}_{\\mathrm{WL}},\\ \\bar{\\eta}_{\\mathrm{DA}}$",
+        fc_col="#EDF7F8", ec_col=PALETTE["teal"], title_dy=1.85, body_fs=5.15,
+    )
+
+    # 2. Wideband 4-Ring Operator Transformer (Bottom-Left of RX)
+    _box(
+        2.3, 3.1, 19.0, 10.3,
+        "Wideband Operator\nTransformer (3-L, 192d)",
+        "$16R$ Probe + $\\bar{\\eta}_{\\mathrm{DA}}$ Tokens\n$\\to$ 8-Query Pool $\\mathbf{C}_{\\mathrm{op}}, \\mathbf{c}_{\\mathrm{glob}}$\n$\\to$ Blind $\\hat{\\gamma}_{\\mathrm{est}}$ & Frame Gate $g_f$",
+        fc_col="#EDF4FC", ec_col=PALETTE["blue_main"], title_dy=2.35, body_fs=5.15,
+    )
+    _arr(11.8, 14.6, 11.8, 13.6, col=PALETTE["teal"])
+    _arr(21.6, 20.1, 24.3, 20.1, col=PALETTE["teal"])
+    _arr(21.6, 8.2, 24.3, 16.0, col=PALETTE["blue_main"], rad=-0.12)
+
+    # 3. Zero-Init Gated Symbol Residual Equalizer
+    _box(
+        24.6, 14.2, 21.8, 11.2,
+        "Zero-Residual Gated\nSymbol Equalizer $f_\\theta$",
+        "21-d Basis (Odd Radial, $\\hat{\\mathbf{S}}_{\\mathrm{LS}}^*$,\n$\\Delta\\hat{\\mathbf{S}}_{\\mathrm{WL}}$) + Subband Context $\\mathbf{c}_b$\n$\\hat{\\mathbf{S}} = \\hat{\\mathbf{S}}_{\\mathrm{LMMSE}} + g_f g_{\\mathrm{sym}}\\Delta\\mathbf{S}_\\theta$\n(Step-0 Init: $\\Delta\\mathbf{S}_\\theta \\equiv \\mathbf{0}$ Exact!)",
+        fc_col="#EDF4FC", ec_col=PALETTE["blue_main"], title_dy=2.35, body_fs=5.1,
+    )
+
+    # 4. Stop-Gradient Error-Magnitude Readouts (Dashed Box below Equalizer!)
+    _box(
+        24.6, 3.3, 21.8, 9.3,
+        "Stop-Gradient sg[·] Readouts",
+        "$h_{\\mathrm{ch}}(\\mathrm{sg}[\\mathbf{c}_{\\mathrm{glob}}]) \\to \\hat{\\sigma}_{\\mathrm{ch}}$\n$h_{\\mathrm{sym}}(\\mathrm{sg}[\\mathbf{u},\\Delta\\mathbf{S}]) \\to \\hat{\\sigma}_{\\mathrm{sym}}$\n$\\nabla_{\\phi,\\theta}\\mathcal{L}_{\\mathrm{unc}} \\equiv \\mathbf{0}$ (Pure MSE!)",
+        fc_col="#FFF9EC", ec_col=PALETTE["orange"], lw=1.0, ls="--", title_fs=5.95, title_dy=1.75, body_fs=5.1,
+    )
+    _arr(35.5, 14.0, 35.5, 12.8, col=PALETTE["orange"], ls="--")
+
+    _arr(46.7, 19.8, 50.0, 19.8, col=PALETTE["blue_main"])
+    _arr(46.7, 7.9, 50.0, 17.2, col=PALETTE["orange"], ls="--", rad=-0.08)
+
+    # 5. Latent Unpack + Stage-1B Operator-Guided 320-ch Refiner
+    _box(
+        50.3, 14.2, 23.6, 11.2,
+        "320-ch Latent Unpack &\nOperator-Guided Refiner $v_\\psi$",
+        "Unpack $\\mathbf{z}_0, \\Sigma, \\mathbf{M}_k$ ($320\\times H_s\\times W_s$)\nCross-Attn on $\\mathrm{Proj}(\\mathbf{C}_{\\mathrm{op}}) + \\mathbf{c}_{\\mathrm{cond}}$\n• 2-Step Velocity Flow (NFE=2)\n• or 1-Pass DirectRefiner (0-Diff)",
+        fc_col="#F3EFF8", ec_col=PALETTE["violet"], title_dy=2.35, body_fs=5.1,
+    )
+
+    # Clean corridor routing for Operator Context C_op (along y=1.55 -> up gap x=48.45 -> into Refiner left edge!)
+    ax.plot([21.5, 23.0, 23.0, 48.45, 48.45], [5.4, 5.4, 1.55, 1.55, 15.2], color=PALETTE["violet"], linewidth=0.9, linestyle="-.", zorder=3)
+    _arr(48.45, 15.2, 50.1, 15.2, col=PALETTE["violet"])
+    ax.text(35.7, 1.62, "Operator Context $\\mathbf{C}_{\\mathrm{op}}$ & Blind $\\hat{\\gamma}_{\\mathrm{est}}$", ha="center", va="center", fontsize=4.85, color=PALETTE["violet"], fontweight="bold", bbox=dict(boxstyle="round,pad=0.10", facecolor="#FAFCFA", edgecolor="none"), zorder=4)
+
+    # 6. Continuous Alpha Switch & Rank-24 LoRA SwinJSCC Decoder
+    _box(
+        50.3, 3.3, 23.6, 9.3,
+        "Single-Model D–P Control ($\\alpha\\in[0,1]$)",
+        "$\\mathbf{z}_{\\mathrm{dec}}(\\alpha) = (1 - \\alpha)\\mathbf{z}_0 + \\alpha\\mathbf{z}_{\\mathrm{perc}}$\n$\\alpha = 0$: Exact Bypass to Ours-Det\n$\\alpha \\in (0,1]$: Smooth Fidelity–Perception",
+        fc_col="#EEF8EE", ec_col=PALETTE["green_3"], title_fs=5.9, title_dy=1.75, body_fs=5.1,
+    )
+    _arr(62.1, 14.0, 62.1, 12.8, col=PALETTE["violet"])
+    _arr(74.2, 7.9, 76.7, 11.8, col=PALETTE["green_3"], rad=0.08)
+    _arr(74.2, 19.8, 76.7, 16.2, col=PALETTE["blue_secondary"], rad=-0.08)
+
+    _box(
+        77.0, 5.4, 21.0, 17.6,
+        "SwinJSCC Decoder $D_\\psi$\n+ $\\alpha$-Scaled Rank-24 LoRA",
+        "Linear Projections:\n$\\mathbf{W}_{\\mathrm{dec}}(\\alpha) = \\mathbf{W}_0 + \\alpha\\,\\mathbf{B}\\mathbf{A}$\nModNet($\\hat{\\gamma}_{\\mathrm{est}}$)\n\nOutput Reconstruction:\n$\\hat{\\mathbf{x}}(\\alpha) \\in [0,1]^{3\\times H\\times W}$",
+        fc_col="#EDF4FC", ec_col=PALETTE["blue_main"], title_dy=2.7, body_fs=5.25,
+    )
+
+    save_pub_figure(fig, "figA0_system_architecture")
 
 
 # ==============================================================================
@@ -699,13 +887,20 @@ def render_figA6(res: dict[str, Any]) -> None:
 
 
 def _can_render_figA4_live() -> bool:
-    return (
+    has_ckpts = (
         fc.has_swin_pretrained_ckpt()
         and fc.resolve_ckpt_path("hua_icl_gauss_mcbr.pt", required=False) is not None
         and fc.resolve_ckpt_path("ours_a2_4ring_det_mcbr.pt", required=False) is not None
         and fc.resolve_ckpt_path("ours_full_oma_flow_head.pt", required=False) is not None
         and fc.nr is not None
     )
+    if not has_ckpts:
+        return False
+    try:
+        fc.load_kodak24_fullres()
+        return True
+    except Exception:
+        return False
 
 
 def main() -> None:
@@ -722,6 +917,7 @@ def main() -> None:
     apply_publication_style()
     res_p = rp.RES_DIR / "results_trackA_phase3_complete.json"
     res = json.loads(res_p.read_text())
+    render_figA0(res)
     render_figA1(res)
     render_figA2(res)
     render_figA3(res)

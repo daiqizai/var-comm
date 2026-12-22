@@ -6,6 +6,7 @@ set -euo pipefail
 EXP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PFS_ARCHIVE="${TRACKA_PFS_ARCHIVE:-/mnt/pfs/pfs-yc2F4O/modelTeam/liberai-checkpoint/liulu/var_comm/tracka_swin_oma_flow_20261221}"
 MODE="${1:---pull}"
+FORCE="${2:-}"
 
 mkdir -p "$EXP_DIR/checkpoints" "$EXP_DIR/weights" "$EXP_DIR/cache" "$EXP_DIR/data"
 
@@ -41,12 +42,21 @@ fi
 if [[ "$MODE" == "--link" ]]; then
   echo "[TrackA] Linking gitignored checkpoints, backbone, and caches from $PFS_ARCHIVE ..."
   for f in "$PFS_ARCHIVE/checkpoints/"*.pt; do
-    ln -sfn "$f" "$EXP_DIR/checkpoints/$(basename "$f")"
+    dst="$EXP_DIR/checkpoints/$(basename "$f")"
+    if [[ -f "$dst" && ! -L "$dst" && "$FORCE" != "--force" ]]; then
+      echo "[TrackA] ERROR: Refusing to replace regular local checkpoint $dst with symlink (pass '--link --force' to override)." >&2
+      exit 1
+    fi
+    ln -sfn "$f" "$dst"
   done
   ln -sfn "$PFS_ARCHIVE/backbone/SwinJSCC_w_SAandRA_AWGN_HRimage_cbr_psnr_snr.model" \
     "$EXP_DIR/weights/SwinJSCC_w_SAandRA_AWGN_HRimage_cbr_psnr_snr.model"
   for f in "$PFS_ARCHIVE/cache/"*; do
-    ln -sfn "$f" "$EXP_DIR/cache/$(basename "$f")"
+    dst="$EXP_DIR/cache/$(basename "$f")"
+    if [[ -f "$dst" && ! -L "$dst" && "$FORCE" != "--force" ]]; then
+      continue
+    fi
+    ln -sfn "$f" "$dst"
   done
   echo "[TrackA] Linked all assets into $EXP_DIR!"
 elif [[ "$MODE" == "--pull" ]]; then
@@ -59,9 +69,14 @@ elif [[ "$MODE" == "--push-to-pfs" ]]; then
   echo "[TrackA] Archiving local checkpoints/*.pt and cache/* back to $PFS_ARCHIVE ..."
   mkdir -p "$PFS_ARCHIVE/checkpoints" "$PFS_ARCHIVE/cache"
   cp -af "$EXP_DIR/checkpoints/"*.pt "$PFS_ARCHIVE/checkpoints/"
-  cp -af "$EXP_DIR/cache/"* "$PFS_ARCHIVE/cache/" 2>/dev/null || true
+  shopt -s nullglob
+  cache_files=("$EXP_DIR/cache/"*)
+  if (( ${#cache_files[@]} > 0 )); then
+    cp -af "${cache_files[@]}" "$PFS_ARCHIVE/cache/"
+  fi
+  shopt -u nullglob
   echo "[TrackA] Updated persistent PFS archive at $PFS_ARCHIVE!"
 else
-  echo "Usage: bash scripts/sync_assets.sh [--pull | --link | --status | --push-to-pfs]"
+  echo "Usage: bash scripts/sync_assets.sh [--pull | --link [--force] | --status | --push-to-pfs]"
   exit 1
 fi

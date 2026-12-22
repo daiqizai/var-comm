@@ -890,8 +890,26 @@ def run_complexity_and_latency_benchmark(
         dec_bpg = bpg_tmp / "bench_dec.bpg"
         out_png = bpg_tmp / "bench_out.png"
         Image.fromarray(arr_chw.transpose(1, 2, 0)).save(src_png)
-        bpg_pfx = fc.MB_RUNTIME / "bpg-tools"
-        bpg_env = dict(os.environ, LD_LIBRARY_PATH=str(bpg_pfx / "lib") + os.pathsep + os.environ.get("LD_LIBRARY_PATH", ""))
+        import shutil as _shutil
+        env_bpg = os.environ.get("BPG_TOOLS_PREFIX", "").strip()
+        if env_bpg and (Path(env_bpg) / "bin/bpgenc").exists():
+            bpgenc_bin = str(Path(env_bpg) / "bin/bpgenc")
+            bpgdec_bin = str(Path(env_bpg) / "bin/bpgdec")
+            bpg_env = dict(os.environ, LD_LIBRARY_PATH=str(Path(env_bpg) / "lib") + os.pathsep + os.environ.get("LD_LIBRARY_PATH", ""))
+        elif _shutil.which("bpgenc") and _shutil.which("bpgdec"):
+            bpgenc_bin = str(_shutil.which("bpgenc"))
+            bpgdec_bin = str(_shutil.which("bpgdec"))
+            bpg_env = dict(os.environ)
+        elif fc._pfs_ok(fc.PFS_ARCHIVE / "runtime/bpg-tools/bin/bpgenc"):
+            bpg_pfx = fc.PFS_ARCHIVE / "runtime/bpg-tools"
+            bpgenc_bin = str(bpg_pfx / "bin/bpgenc")
+            bpgdec_bin = str(bpg_pfx / "bin/bpgdec")
+            bpg_env = dict(os.environ, LD_LIBRARY_PATH=str(bpg_pfx / "lib") + os.pathsep + os.environ.get("LD_LIBRARY_PATH", ""))
+        else:
+            bpg_pfx = fc.MB_RUNTIME / "bpg-tools"
+            bpgenc_bin = str(bpg_pfx / "bin/bpgenc")
+            bpgdec_bin = str(bpg_pfx / "bin/bpgdec")
+            bpg_env = dict(os.environ, LD_LIBRARY_PATH=str(bpg_pfx / "lib") + os.pathsep + os.environ.get("LD_LIBRARY_PATH", ""))
         var_c = get_nr_var_codecs(nr_eng, 1008)[14]
         rng_nr = np.random.default_rng(77)
 
@@ -900,7 +918,7 @@ def run_complexity_and_latency_benchmark(
             dec_bpg.unlink(missing_ok=True)
             t0 = time.perf_counter()
             subprocess.run(
-                [str(bpg_pfx / "bin/bpgenc"), "-q", str(qp_fit), "-m", "1", "-f", "420", "-e", "jctvc", "-o", str(out_bpg), str(src_png)],
+                [bpgenc_bin, "-q", str(qp_fit), "-m", "1", "-f", "420", "-e", "jctvc", "-o", str(out_bpg), str(src_png)],
                 env=bpg_env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True,
             )
             raw_bytes = out_bpg.read_bytes()
@@ -919,7 +937,7 @@ def run_complexity_and_latency_benchmark(
             assert dec_bytes == raw_bytes, "Decoded BPG byte round-trip mismatch!"
             dec_bpg.write_bytes(dec_bytes)
             subprocess.run(
-                [str(bpg_pfx / "bin/bpgdec"), "-o", str(out_png), str(dec_bpg)],
+                [bpgdec_bin, "-o", str(out_png), str(dec_bpg)],
                 env=bpg_env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True,
             )
             t2 = time.perf_counter()
@@ -992,10 +1010,9 @@ def run_full_phase3_evaluation(device: torch.device) -> None:
     co_u8, co_caps, _ = fc.load_coco256_val200(200)
 
     # Programmatically verify 0/200 calibration48 & train/val overlap!
-    cal_npz = np.load(fc.AUDIT_DIR / "inputs/calibration48.npz", allow_pickle=False)
-    cal_h = {hashlib.sha256(np.ascontiguousarray(cal_npz["pixels"][i])).hexdigest() for i in range(len(cal_npz["pixels"]))}
+    cal_ids, cal_h = fc.load_calibration48_manifest()
     im_h = {hashlib.sha256(np.ascontiguousarray(im_u8[i])).hexdigest() for i in range(len(im_u8))}
-    assert len(im_h & cal_h) == 0, f"Calibration48 overlap detected: {len(im_h & cal_h)}"
+    assert len(im_h & cal_h) == 0 and len(set(im_ids) & cal_ids) == 0, "Calibration48 overlap detected!"
 
     evaluator = fc.FormalMetricEvaluator(device)
     k_refs = evaluator.precompute_references(k_u8)
@@ -1371,6 +1388,77 @@ def run_full_phase3_evaluation(device: torch.device) -> None:
         flush=True,
     )
 
+    # --- Exp A10: In-Band [32, 10, 12] Extended Primitive BCH Coded 10-Bit AGC Verification ---
+    print("[EvalAll] Running Exp A10: In-Band [32, 10, 12] eBCH-Coded vs Uncoded vs Ideal 10-Bit AGC Verification...", flush=True)
+    _, d_min_rm = om.get_rm32_10_12_qpsk_codebook(device)
+    agc_verify: dict[str, Any] = {
+        "code_spec": "Griesmer-optimal [32, 10, 12] extended primitive BCH (eBCH, g=0x1626d5, d_min=12) over 16 QPSK symbols (1 sym/subband, 0.391% frame budget punctured from payload)",
+        "verified_min_hamming_distance": int(d_min_rm),
+        "channels": {},
+    }
+    for tag_c, cname, snr_v, ibo_v in canonical_suite:
+        nom = 13.0 if cname == "multipath_mismatch" else snr_v
+        ch_agc: dict[str, Any] = {}
+        for mode_tag, agc_m in [
+            ("Ideal_OutOfBand_10bit", "ideal_10bit"),
+            ("InBand_Uncoded_10bit_QPSK", "inband_uncoded_5sym"),
+            ("InBand_RM32_10_12_QPSK", "inband_rm32_16sym"),
+        ]:
+            m_entry: dict[str, Any] = {}
+            for m_lbl, fs, alp in [("Ours_Det_Alpha0", 0, 0.0), ("Ours_Flow_Alpha1", 2, 1.0)]:
+                ok_k, tot_k = [0], [0]
+
+                def _fn_k(xb: Tensor, g: torch.Generator, f=fs, a=alp, am=agc_m) -> Tensor:
+                    yb, aud = ours_full.forward_codec(
+                        xb,
+                        lambda tx_f: om.apply_literature_named_channel(tx_f, cname, snr_db=snr_v, ibo_db=ibo_v, generator=g)[0],
+                        rate_k=32, n_probes_per_sb=4, tx_nominal_snr_db=nom, flow_steps=f, alpha=a,
+                        agc_mode=am, return_audit=True,
+                    )
+                    ok_k[0] += int(aud["agc_exact_ok"])
+                    tot_k[0] += int(aud["agc_total_frames"])
+                    return yb
+
+                rk_m = _eval_kodak_fn(_fn_k)["means"]
+                her_k = round(100.0 * (1.0 - ok_k[0] / float(max(tot_k[0], 1))), 4)
+
+                ok_i, tot_i = [0], [0]
+
+                def _fn_i(xb: Tensor, g: torch.Generator, f=fs, a=alp, am=agc_m) -> Tensor:
+                    yb, aud = ours_full.forward_codec(
+                        xb,
+                        lambda tx_f: om.apply_literature_named_channel(tx_f, cname, snr_db=snr_v, ibo_db=ibo_v, generator=g)[0],
+                        rate_k=32, n_probes_per_sb=4, tx_nominal_snr_db=nom, flow_steps=f, alpha=a,
+                        agc_mode=am, return_audit=True,
+                    )
+                    ok_i[0] += int(aud["agc_exact_ok"])
+                    tot_i[0] += int(aud["agc_total_frames"])
+                    return yb
+
+                ri_m = _eval_256_fn(im_u8, im_refs, _fn_i)["means"]
+                her_i = round(100.0 * (1.0 - ok_i[0] / float(max(tot_i[0], 1))), 4)
+                m_entry[m_lbl] = {
+                    "kodak24_her_pct": her_k,
+                    "kodak24_frames": tot_k[0],
+                    "kodak24_psnr": rk_m["psnr"],
+                    "kodak24_lpips": rk_m["lpips"],
+                    "imagenet_her_pct": her_i,
+                    "imagenet_frames": tot_i[0],
+                    "imagenet_psnr": ri_m["psnr"],
+                    "imagenet_lpips": ri_m["lpips"],
+                    "imagenet_top1": ri_m["top1"],
+                }
+            ch_agc[mode_tag] = m_entry
+        agc_verify["channels"][tag_c] = ch_agc
+        rm_det = ch_agc["InBand_RM32_10_12_QPSK"]["Ours_Det_Alpha0"]
+        id_det = ch_agc["Ideal_OutOfBand_10bit"]["Ours_Det_Alpha0"]
+        un_det = ch_agc["InBand_Uncoded_10bit_QPSK"]["Ours_Det_Alpha0"]
+        print(
+            f"  [InBandAGC {tag_c}] RM32 HER={rm_det['kodak24_her_pct']:.3f}% (PSNR={rm_det['kodak24_psnr']:.2f} vs Ideal={id_det['kodak24_psnr']:.2f}) "
+            f"| Uncoded HER={un_det['kodak24_her_pct']:.2f}% (PSNR={un_det['kodak24_psnr']:.2f})",
+            flush=True,
+        )
+
     summary_out = {
         "protocol": {
             "backbone": "Official DIV2K-pretrained SwinJSCC-Base (w/ SA&RA, 33.07M, fixed-support protocol adaptation)",
@@ -1411,6 +1499,7 @@ def run_full_phase3_evaluation(device: torch.device) -> None:
         "exp_a7_overhead_and_nfe_sweeps": {"probe_overhead_sweep": probe_sweep, "flow_nfe_sweep": nfe_sweep},
         "exp_a8_complexity_and_latency": complexity_table,
         "exp_a9_operator_pca_and_impulse": diag_pca_imp,
+        "exp_a10_inband_agc_coding": agc_verify,
         "learned_probe_geometry": probe_geometry,
     }
     out_p = RES_DIR / "results_trackA_phase3_complete.json"
@@ -1554,7 +1643,10 @@ def main() -> None:
         )
         return
 
-    train_mmap, _ = fc.load_imagenet_train_val()
+    if args.stage in ("train_baselines", "train_ours", "train_all"):
+        train_mmap, _ = fc.load_imagenet_train_val()
+    else:
+        train_mmap = None
 
     if args.stage in ("train_baselines", "train_all"):
         train_stage1a_det_model("meta_lmmse_mcbr", "subband_lmmse", train_mmap, device, steps=args.steps_det, seed=20261234)

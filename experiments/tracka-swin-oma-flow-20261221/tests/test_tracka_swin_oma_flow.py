@@ -15,6 +15,7 @@ import torch
 import formal_common as fc
 import oma_v2_models as om
 import build_verified_guide_tables as bg
+import build_ieee_latex_manuscript as bl
 
 
 def test_repo_self_contained_paths_and_bundled_sources() -> None:
@@ -67,6 +68,46 @@ def test_weight_free_codec_instantiation_and_step0_lmmse_floor() -> None:
     y_fl = m_om.forward_codec(x, lambda f: om.apply_literature_named_channel(f, "rapp_sspa", snr_db=12.0, ibo_db=1.0)[0], rate_k=32, flow_steps=2, alpha=1.0)
     assert y_fl.shape == (1, 3, 256, 256) and torch.isfinite(y_fl).all()
 
+    # Verify [32, 10, 12] in-band AGC code d_min == 12 and 4,096-symbol frame invariance
+    cb, d_min = om.get_rm32_10_12_qpsk_codebook(dev)
+    assert cb.shape == (1024, 16) and d_min == 12
+    all_q = torch.arange(1024, device=dev, dtype=torch.long)
+    tx_hdr = om.encode_inband_agc_qpsk(all_q, "inband_rm32_16sym", dev).squeeze(-1)
+    q_dec = om.decode_inband_agc_qpsk(tx_hdr, torch.full_like(tx_hdr.real, 0.2), "inband_rm32_16sym")
+    assert torch.equal(q_dec, all_q)
+    y_ib, aud_ib = m_om.forward_codec(
+        x,
+        lambda f: (assert_4096(f), om.apply_literature_named_channel(f, "iq_phasenoise", snr_db=10.0)[0])[1],
+        rate_k=32, flow_steps=2, alpha=1.0, agc_mode="inband_rm32_16sym", return_audit=True,
+    )
+    assert y_ib.shape == (1, 3, 256, 256) and aud_ib["agc_exact_ok"] == 1
+
+
+def assert_4096(tx_frame: torch.Tensor) -> None:
+    assert tx_frame.shape[1:] == (16, 256)
+
+
+def test_wl_zero_pilot_and_exhaustive_agc_codebook_distance() -> None:
+    dev = torch.device("cpu")
+    p_sb = om.make_zadoff_chu_pilots_var(dev, 4).unsqueeze(0).expand(2, -1, -1)
+    yp_zero = torch.zeros((2, 16, 4), dtype=torch.complex64)
+    yd_rand = torch.complex(torch.randn((2, 16, 252)), torch.randn((2, 16, 252)))
+    s_lm, _, _, _ = om.subband_robust_lmmse_var(p_sb, yp_zero, yd_rand)
+    ds_wl, eta_da, g_wl = om.subband_widely_linear_da_var(p_sb, yp_zero, yd_rand, s_lm)
+    assert torch.isfinite(ds_wl).all() and torch.isfinite(eta_da).all() and torch.isfinite(g_wl).all()
+
+    fe = om.MultiRingOperatorFrontendV2(fixed_zc_probes=False).eval()
+    p_u, sids = fe.get_unit_probes(4, dev)
+    out_zero = fe(p_u.unsqueeze(0).expand(2, -1, -1), yp_zero, yd_rand, slot_ids=sids)
+    assert torch.isfinite(out_zero["s_hat"]).all() and torch.isfinite(out_zero["sigma_sym"]).all()
+
+    # Exhaustive pairwise Hamming and QPSK symbol distance check across all 1,024 codewords
+    cb, d_min = om.get_rm32_10_12_qpsk_codebook(dev)
+    assert cb.shape == (1024, 16) and d_min == 12
+    # Linear code property + explicit nonzero symbol-difference check against all-zero codeword 0
+    sym_diff = (cb[1:] - cb[0:1]).abs() > 1e-4
+    assert int(sym_diff.sum(dim=-1).min().item()) >= 8
+
 
 def test_guide_and_results_json_integrity() -> None:
     res = json.loads((EXP_ROOT / "results/results_trackA_phase3_complete.json").read_text())
@@ -74,6 +115,17 @@ def test_guide_and_results_json_integrity() -> None:
     assert "lda_4d_points_heldout" in op
     assert op["linear_probe_5class_acc_pct"] > 90.0
     assert op["lda_3d_nearest_centroid_acc_pct"] > 88.0
+
+    # Independent in-memory JSON-to-Markdown and JSON-to-LaTeX regeneration parity
+    expected_auto_md = bg.build_all_tables(res).strip()
+    saved_auto_md = (EXP_ROOT / "results/auto_verified_tables_phase3.md").read_text().strip()
+    assert expected_auto_md == saved_auto_md
+
     guide_txt = (EXP_ROOT / "FINAL_REPORT_TRACKA_SWIN_OMA_FLOW_zh.md").read_text()
-    auto_lines = [ln.strip() for ln in (EXP_ROOT / "results/auto_verified_tables_phase3.md").read_text().splitlines() if ln.strip().startswith("|")]
+    auto_lines = [ln.strip() for ln in expected_auto_md.splitlines() if ln.strip().startswith("|")]
+    assert len(auto_lines) == 117
     assert all(ln in guide_txt for ln in auto_lines)
+
+    expected_tex = bl.build_manuscript(res)
+    saved_tex = (EXP_ROOT / "paper_ieee/swin_oma_flow_ieee_twc.tex").read_text()
+    assert expected_tex == saved_tex

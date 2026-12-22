@@ -23,7 +23,7 @@ All pure-Python & C++ sources (`src/swinjscc_backbone/`, `src/csrc/nr_decode.cpp
 # Optional: materialize local copies (or fast symlinks via `--link`) of checkpoints & caches into this clone
 bash scripts/sync_assets.sh --link    # or: bash scripts/sync_assets.sh --pull
 
-# Run full smoke test, regenerate all 6 figures, verify 110 table rows, compile IEEE PDF, and run pytest
+# Run full smoke test, regenerate all 7 figures, verify 117 table rows, compile IEEE PDF, and run pytest
 bash scripts/run_tracka_pipeline.sh
 ```
 
@@ -41,7 +41,7 @@ bash scripts/sync_assets.sh --push-to-pfs
    ```bash
    bash scripts/run_tracka_pipeline.sh
    ```
-   This runs `pytest` (5 unit tests including weight-free `SwinTrackACodecV2(..., pretrained=False)` forward/Step-0 LMMSE floor equivalence and automatic `nr_decode.cpp -> nr_decode.so` C++ compilation), full gradient/CAZAC/puncturing smoke verification, `figA1`/`A2`/`A3`/`A5`/`A6` generation, 110-row table verification, and IEEE `IEEEtran` LaTeX generation/compilation.
+   This runs `pytest` (unit tests including weight-free `SwinTrackACodecV2(..., pretrained=False)` forward/Step-0 LMMSE floor equivalence, zero-pilot WL numerical stability, exhaustive `[32,10,12]` distance-12 codebook verification, and automatic `nr_decode.cpp -> nr_decode.so` C++ compilation), full gradient/CAZAC/puncturing smoke verification, `figA0`/`A1`/`A2`/`A3`/`A5`/`A6` generation, 117-row table verification, and IEEE `IEEEtran` LaTeX generation/compilation.
 3. **To run full pretrained evaluation or re-train from official DIV2K SwinJSCC**:
    Run `bash scripts/sync_assets.sh` to display exact local placement paths under `weights/`, `checkpoints/`, and `data/` (or override via `TRACKA_CKPT_DIR`, `TRACKA_DATA_DIR`, `SWINJSCC_PRETRAINED_CKPT`, `BPG_TOOLS_PREFIX`).
 
@@ -50,7 +50,7 @@ bash scripts/sync_assets.sh --push-to-pfs
 ## 2. Repository Layout
 - `src/`:
   - `formal_common.py`: Portable benchmark engine, 8-metric evaluator, 320-ch Windowed Endpoint Flow, and 5G NR LDPC + BPG codec.
-  - `oma_v2_models.py`: 4-ring pilot bank, zero-residual gated LMMSE operator Transformer, detached error-magnitude heads, and Rank-24 $\alpha$-LoRA decoder.
+  - `oma_v2_models.py`: 4-ring pilot bank, $O(N)$ data-aided $2\times 2$ widely-linear circularity estimator, zero-residual gated LMMSE operator Transformer, distance-optimal `[32,10,12]` BCH-subcode in-band 10-bit AGC, detached error-magnitude heads, and Rank-24 $\alpha$-LoRA decoder.
   - `swinjscc_backbone/`: Bundled pure-Python SwinJSCC (`w/ SA&RA`) encoder/decoder architecture (`0` external vendor paths).
   - `csrc/nr_decode.cpp`: Bundled 39-line C++ layered min-sum 5G NR LDPC decoder (auto-compiled on first use).
 - `configs/`:
@@ -60,9 +60,9 @@ bash scripts/sync_assets.sh --push-to-pfs
   - `nr5g_mcs_thresholds.json`: Calibrated 27-MCS 3GPP 5G NR LDPC SINR thresholds.
 - `scripts/`:
   - `run_phase12_train_and_eval.py`: `--stage smoke | train_baselines | train_ours | train_all | eval_all | update_diag_a9`.
-  - `generate_trackA_phase12_figures.py`: Programmatic IEEE double-column (`7.14 in`) `figures4papers` figure generator (`figA1`–`figA6`).
+  - `generate_trackA_phase12_figures.py`: Programmatic IEEE double-column (`7.14 in`) `figures4papers` figure generator (`figA0`–`figA6`).
   - `build_ieee_latex_manuscript.py`: Programmatic `IEEEtran` LaTeX manuscript generator from `results/results_trackA_phase3_complete.json`.
-  - `build_verified_guide_tables.py` & `verify_guide_numbers.py`: Verbatim 110-row Markdown table generator and parity auditor.
+  - `build_verified_guide_tables.py`, `build_chinese_report.py` & `verify_guide_numbers.py`: Verbatim 117-row Markdown table & Chinese report generators and parity auditor.
   - `sync_assets.sh`: One-command checkpoint/cache sync utility (`--pull | --link | --status | --push-to-pfs`).
   - `run_tracka_pipeline.sh`: End-to-end verification, figure build, LaTeX compile, and pytest runner.
 - `tests/test_tracka_swin_oma_flow.py`: Path hygiene, C++ LDPC auto-build, CAZAC/interleaving bijection, weight-free codec forward, and JSON/table parity tests.
