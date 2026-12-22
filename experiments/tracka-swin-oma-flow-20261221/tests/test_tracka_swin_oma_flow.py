@@ -27,6 +27,11 @@ def test_repo_self_contained_paths_and_bundled_sources() -> None:
     assert (EXP_ROOT / "configs/calibration48_manifest.json").exists()
     assert (EXP_ROOT / "configs/swin_chan_stats_train64.json").exists()
     assert (EXP_ROOT / "results/results_trackA_phase3_complete.json").exists()
+    for ext in ("drawio", "pptx", "svg", "pdf", "png"):
+        fp = EXP_ROOT / f"figures/figA0_system_architecture.{ext}"
+        assert fp.exists() and fp.stat().st_size > 10_000, f"Missing or empty editable FigA0 artifact: {fp.name}"
+    assert "<text " in (EXP_ROOT / "figures/figA0_system_architecture.svg").read_text(encoding="utf-8")
+    assert "<mxGraphModel" in (EXP_ROOT / "figures/figA0_system_architecture.drawio").read_text(encoding="utf-8")
     for src_f in list((EXP_ROOT / "src").glob("*.py")) + list((EXP_ROOT / "scripts").glob("*.py")):
         txt = src_f.read_text()
         assert "eb3a21f4" not in txt and "fff42b23" not in txt, f"Session path leaked in {src_f.name}"

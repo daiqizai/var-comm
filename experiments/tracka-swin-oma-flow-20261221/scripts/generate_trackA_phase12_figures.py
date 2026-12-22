@@ -128,6 +128,13 @@ def save_pub_figure(fig: plt.Figure, stem: str) -> None:
 # ==============================================================================
 
 def render_figA0(res: dict[str, Any]) -> None:
+    import build_editable_figA0_architecture as be
+
+    be.build_all_figA0(res, extra_png_paths=[fc.ARTIFACT_DIR / "figA0_system_architecture.png"])
+    return
+
+
+def _legacy_render_figA0_unused(res: dict[str, Any]) -> None:
     fig = plt.figure(figsize=(IEEE_DBL_W, 3.68))
     ax = fig.add_axes([0.0, 0.0, 1.0, 1.0])
     ax.set_xlim(0.0, 100.0)

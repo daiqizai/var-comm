@@ -42,7 +42,7 @@ Despite these advances, two structural tensions limit practical wireless deploym
 \begin{figure*}[!t]
     \centering
     \includegraphics[width=0.86\textwidth]{../figures/figA0_system_architecture.pdf}
-    \caption{End-to-end \texttt{Swin-OMA-Flow} system architecture and $4,096$-symbol frame protocol: (a) multi-CBR nested \texttt{SwinJSCC} encoding, cyclic $16$-subband bijective interleaving, $10$-bit $\log_2$ frame AGC (or in-band $[32,10,12]$ BCH-subcode QPSK header), and learned approximately concentric four-ring pilot probes ($1.56\%$ overhead); (b) closed-form linear LMMSE and $O(N)$ data-aided $2\times 2$ widely-linear circularity anchors, wideband operator Transformer, zero-residual gated symbol equalizer, stop-gradient ($\mathrm{sg}[\cdot]$) error-magnitude readouts, and Stage-1B single-model $\alpha$-controllable $320$-channel latent refinement with Rank-24 decoder LoRA.}
+    \caption{Overall \texttt{Swin-OMA-Flow} system architecture and $16\times 256$ multi-ring frame protocol. \emph{Top:} end-to-end discrete-time symbol-level macro pipeline from source RGB image $\mathbf{x}$ (\texttt{kodim08} shown) through multi-CBR nested \texttt{SwinJSCC} encoding, bijective $16$-subband framing with multi-amplitude pilot probes ($1.56\%$ overhead) and $10$-bit $\log_2$ AGC (or in-band $[32,10,12]$ BCH-subcode header), baseband RF impairments (C1--C5), Stage-1A operator frontend, Stage-1B controllable refiner, and Rank-24 $\alpha$-LoRA decoding to $\hat{\mathbf{x}}(\alpha)$ ($\alpha=0$ vs. $\alpha=1$ reconstructions shown). \emph{Bottom:} (a) Stage-1A dual-anchor linear LMMSE and $O(N_d)$ widely-linear circularity (WL-DA) frontend with zero-residual symbol gating and stop-gradient ($\mathrm{sg}[\cdot]$) error readouts; (b) Stage-1B single-model $\alpha$-controllable $320$-channel latent refiner (\texttt{DirectRefiner} primary / \texttt{Flow} alternative) and Rank-24 decoder LoRA.}
     \label{fig:arch}
 \end{figure*}
 
@@ -309,7 +309,7 @@ C5: Multipath + CQI & $\mathbf{-0.032 [-0.053, -0.011]}$ & $\mathbf{+0.096 [+0.0
 
 \begin{figure*}[!t]
     \centering
-    \includegraphics[width=0.78\textwidth]{../figures/figA2_ci_and_probe_ablation.pdf}
+    \includegraphics[width=0.71\textwidth]{../figures/figA2_ci_and_probe_ablation.pdf}
     \caption{Mechanistic ablation and statistical verification: (a) same-unit paired Kodak24 $\Delta$PSNR $95\%$ bootstrap CIs across all five canonical channels, (b) controlled six-variant frontend and perceptual-head LPIPS ablation, and (c) learned $64$-symbol approximately concentric four-ring probe geometry ($E[|p|^2]=1.00$).}
     \label{fig:ablation}
 \end{figure*}
@@ -318,7 +318,7 @@ All learned comparators use pre-constructor RNG seeding (\texttt{seed=20261234} 
 
 \begin{figure*}[!t]
     \centering
-    \includegraphics[width=0.78\textwidth]{../figures/figA3_uncertainty_and_operator_pca.pdf}
+    \includegraphics[width=0.71\textwidth]{../figures/figA3_uncertainty_and_operator_pca.pdf}
     \caption{Blind operator and error-magnitude diagnostics: (a) single-frame Middleton Class-A ($8$\,dB) peak-variance $160$-symbol payload illustration comparing true noise amplitude against stop-gradient predicted symbol error magnitude $\hat{\sigma}_{\mathrm{sym}}$ (raw window $r=0.66$, clipped window $r=0.58$, full $4,032$-symbol frame $r=0.39$); (b) held-out test-split 3D regularized Fisher linear discriminant projection $(\mathrm{LD1},\mathrm{LD2},\mathrm{LD3})$ of $192$-dim frozen $\mathbf{c}_{\mathrm{glob}}$ fitted strictly on training frames at $\mathrm{Iso\text{-}SNR}=10.0$\,dB ($97.7\%$ three-axis discriminant power, $88.25\%$ 3D nearest-centroid accuracy, $93.75\%$ $192$-dim ridge accuracy); and (c) orthogonal $\mathrm{LD3}$--$\mathrm{LD4}$ slice separating RF I/Q imbalance, Clean AWGN, and impulsive Middleton-A frames.}
     \label{fig:pca}
 \end{figure*}
