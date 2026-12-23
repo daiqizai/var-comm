@@ -1,16 +1,18 @@
 #!/usr/bin/env python3
-"""Rebuild Fig. B0 (V4) from the four Kodak PNG assets in figures/assets.
+"""Rebuild Fig. B0 (V5) from the four Kodak PNG assets in figures/assets.
 
 Run with Python 3.10+, uv and Tectonic from any directory. The standalone
 TikZ, native PowerPoint and diagrams.net writers share a scene, including the
 sampled curves and constellation points. SVG and PNG come from the TikZ PDF.
-Lengths are in tenths of a millimetre, measured from the top left.
+Lengths are in tenths of a millimetre, measured from the top left. The
+standalone PDF is 181.4 x 104 mm. The export pass checks actual TeX boxes
+and the physical font ladder before replacing any publication assets.
 """
 from __future__ import annotations
 
 import base64
 import cmath
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import hashlib
 import html
 import itertools
@@ -37,12 +39,14 @@ CROPS = {
     "roi_blind_amc.png": "58255adfc867bb907e4e20dee328dfab47119ddecfcef33991fe0fede85b102e",
     "roi_ours_scpba.png": "d93bb463f31fd0170767ce7f0bc76bffcf63ca4aab8cdb54457eb6dd9cdb5116",
 }
-W, H = 2440, 1220
+W, H = 1814, 1040
+CLEARANCE = 8  # 0.8 mm, measured from the edge of the stroke
 GHOST = "F8FAFC"
-NAVY, BLUE, RED = "0F4D92", "3775BA", "B64342"
-INK, SLATE, MUTED = "19232D", "64748B", "94A3B8"
+NAVY, BLUE, RED = "0B4383", "759BC4", "B83E3D"
+INK, SLATE, MUTED = "19232D", "52606D", "8896A6"
 RULE, PALE, GREY, WHITE = "CBD5E1", "E9EEF3", "F1F5F9", "FFFFFF"
 POINT = 25.4 * 10 / 72.27
+HEAD, BODY, NOTE = (pt * POINT for pt in (8.5, 7.1, 6.5))
 XY = tuple[float, float]
 
 
@@ -63,6 +67,12 @@ class Item:
     size: float = 0
     bold: bool = False
     align: str = "center"
+    extent: XY | None = None
+
+    @property
+    def native_font(self):
+        # Use a math-friendly serif face for the linearized radical in Office.
+        return "Times New Roman" if self.native.startswith("σ_{tot}=") else "Arial"
 
 
 class Drawing:
@@ -73,7 +83,7 @@ class Drawing:
     def add(self, kind, points, **kwargs):
         self.items.append(Item(self.group, kind, points, **kwargs))
 
-    def label(self, x, y, tex, size=29, color=INK, native=None, align="center", bold=False):
+    def label(self, x, y, tex, size=BODY, color=INK, native=None, align="center", bold=False):
         # Native strings use _{...} and ^{...} for editable sub/superscript runs.
         if native is None:
             native = tex.replace(r"\&", "&").replace("--", "–").replace(r"\%", "%")
@@ -99,9 +109,6 @@ class Drawing:
     def poly(self, points, fill, stroke="", width=1.5, opacity=1):
         self.add("polygon", points, fill=fill, stroke=stroke, width=width, opacity=opacity)
 
-    def heading(self, x, y, text, size=35):
-        self.label(x, y, text, size, bold=True, align="left")
-
 
 def channel_db(s):
     """Illustrative four-tap channel, sampled at zero-based subband s."""
@@ -117,6 +124,9 @@ ORDER = sorted(range(16), key=GAINS.__getitem__, reverse=True)
 def pam(b):
     levels = 1 << b
     return [(2*m - (levels-1)) / math.sqrt(2*(levels**2-1)/3) for m in range(levels)]
+
+
+WEIGHTS = [2, 1.9, 1.8, 1.7, 1.1, 1.05, 1, .95, .9, .85, .8, .75, .45, .35, .25, .15]
 
 
 def example_loading():
@@ -141,9 +151,8 @@ def example_loading():
         return total/(len(a)*mass) + (1/len(a)**2-1/512**2)/3
 
     # Descending relative variances, paired with descending gains (Prop. 1).
-    weights = [2, 1.9, 1.8, 1.7, 1.1, 1.05, 1, .95, .9, .85, .8, .75, .45, .35, .25, .15]
     upgrades = []
-    for w, s in zip(weights, ORDER):
+    for w, s in zip(WEIGHTS, ORDER):
         db = 8 + GAINS[s]
         lo = math.floor(5*db)/5
         frac = 5*(db-lo)
@@ -163,451 +172,476 @@ def example_loading():
 BITS = example_loading()
 
 
-def badge(d, x, y, text, radius=24):
-    """Use vector circles even in the editable formats (no symbol-font dependency)."""
-    d.dot(x, y, radius, NAVY)
-    d.label(x, y, text, radius*(1.18 if len(text) == 1 else .94), WHITE, bold=True)
+V = (.68, .34)
+K4 = tuple(math.floor(16 * v) for v in V)
+COL, CW = (14, 618, 1222), 578
+
+
+def badge(d, x, y, text, large=False):
+    # Broad, flat number tabs also fit the two-character RX/TX identifiers.
+    w, h = (50, 50) if large else (49, 36)
+    d.box(x-w/2, y-h/2, w, h, NAVY, radius=6 if large else 2)
+    d.label(x, y, text, HEAD if large else BODY, WHITE, bold=True)
 
 
 def mark(d, x, y, good):
     if good:
-        d.line([(x-11, y), (x-3, y+8), (x+12, y-10)], NAVY, 5)
+        d.line([(x-9, y), (x-3, y+6), (x+10, y-8)], NAVY, 4)
     else:
         for s in (-1, 1):
-            d.line([(x-9, y-9*s), (x+9, y+9*s)], RED, 4.8)
+            d.line([(x-7, y-7*s), (x+7, y+7*s)], RED, 3.8)
 
 
-def backbone(d, x, y, tx):
-    d.box(x, y-65, 290, 130, GHOST, MUTED, 1.8, 10, dash=True)
-    for i in (2, 1, 0):
-        xx, yy = x+16+10*i, y-29-7*i
-        d.poly([(xx, yy), (xx+33, yy+9), (xx+33, yy+72), (xx, yy+63)],
-               PALE if not i else WHITE, MUTED, 1.7)
+def backbone(d, x, cy, tx):
+    d.box(x, cy-58, 276, 116, GHOST, MUTED, 1.9, 7, dash=True)
+    # An exploded stack, with the unavailable part of the TX stack ghosted.
+    for i in reversed(range(5)):
+        a, b = x+10+4*i, cy-14-6*i
+        active = i < 2 or not tx
+        points = [(a, b), (a+30, b+9), (a+30, b+52), (a, b+43)]
+        if active:
+            d.poly(points, "D6E7F8" if tx else PALE, BLUE if tx else MUTED, 1.5)
+        else:
+            d.line(points+[points[0]], MUTED, 1.4, dash=True)
     t = d.label
-    t(x+175, y-37, "SwinJSCC", 27, SLATE, bold=True)
-    t(x+175, y, "Pretrained " + ("encoder" if tx else "decoder"), 22.5, SLATE)
+    t(x+168, cy-30, "SwinJSCC", BODY, SLATE, bold=True)
+    t(x+168, cy, "Pretrained " + ("encoder" if tx else "decoder"), NOTE, SLATE)
     if tx:
-        t(x+175, y+37, r"70--95\% dropped", 23, SLATE)
+        t(x+168, cy+31, r"Active $k$ / 320 ch", NOTE, SLATE, "Active k / 320 ch")
     else:
-        t(x+175, y+37, "320 channels", 23, SLATE)
+        t(x+168, cy+31, "320 channels", NOTE, SLATE)
 
 
-def module(d, left, right, y, number, title, size=30):
+def module(d, left, right, cy, number, title):
     d.group = f"a · {number} {title}"
-    d.box(left, y-65, right-left, 130, WHITE, NAVY, 2.5, 10)
-    badge(d, left+36, y-30, number)
-    d.label(left+72, y-30, title, size, NAVY, bold=True, align="left")
+    d.box(left, cy-58, right-left, 116, WHITE, NAVY, 2.2, 7)
+    badge(d, left+33, cy-36, number)
+    d.label(left+67, cy-35, title, BODY, NAVY, bold=True, align="left")
+
+
+def dyadic_icon(d, x, y, side):
+    d.box(x, y, side, side, GHOST, MUTED)
+    for b in range(1, 4):
+        u, q = (k >> (4-b) for k in K4)
+        step = side / 2**b
+        d.box(x+u*step, y+side-(q+1)*step, step, step,
+              ("D0E1F5", BLUE, NAVY)[b-1], NAVY, 1.4)
+    d.line([(x+side/2, y), (x+side/2, y+side)], NAVY, 1.5)
+    d.line([(x, y+side/2), (x+side, y+side/2)], NAVY, 1.5)
+
+
+def decoding_icon(d, x, y):
+    # Bipolar 4 x 6 excerpt of H_16, then the inverse permutation.
+    for i, j in itertools.product(range(4), range(6)):
+        d.box(x+7*j, y+9*i, 5.5, 7.5, BLUE if (i & j).bit_count() % 2 else NAVY)
+    for i, j in enumerate((2, 0, 1)):
+        pts = [(x+47, y+2+i*15), (x+68, y+2+j*15), (x+83, y+2+j*15)]
+        d.line(pts, WHITE, 5)
+        d.line(pts, NAVY, 1.8, arrow=True)
+
+
+def soft_icon(d, x, y):
+    def gaussian(i):
+        return x+i, y+35-32*math.exp(-((i-20)/12)**2)
+    d.line([gaussian(i) for i in range(41)], NAVY, 2)
+    for i in range(2, 40, 6):
+        d.line([(x+i, y+35), gaussian(i)], NAVY, 1.6)
+        d.dot(*gaussian(i), 2.6, NAVY)
+    d.arrow(x+44, y+18, x+63, y+18, SLATE, 1.6)
+    for k in range(2):
+        for i, j in itertools.product(range(3), repeat=2):
+            c = (RULE, BLUE, NAVY)[(i+j*k+k) % 3]
+            d.box(x+68+j*7, y-5+k*26+i*7, 6, 6, c)
+
+
+def steps_icon(d, x, y):
+    for a in [x, x+42]:
+        d.box(a, y, 23, 24, PALE, NAVY, 1.7, 4)
+        d.line([(a+5, y+12), (a+18, y+12)], NAVY, 2)
+        d.line([(a+11.5, y+5), (a+11.5, y+19)], NAVY, 2)
+    d.arrow(x+24, y+12, x+41, y+12, NAVY, 1.8)
+    d.line([(x+11, y), (x+11, y-18), (x+54, y-18), (x+54, y)],
+           SLATE, 1.8, arrow=True, radius=6)
 
 
 def transceiver(d):
     t = d.label
     d.group = "a · System overview and key"
-    d.heading(20, 31, "(a) System Overview: Plugging Three Digital Innovations into a Pretrained Semantic Backbone", 28.8)
-    d.box(1378, 15, 54, 32, GHOST, MUTED, 1.8, 15, dash=True)
-    t(1444, 31, "Pretrained Backbone / Standard OFDM PHY", 22, SLATE, align="left")
-    d.box(1906, 10, 125, 42, WHITE, NAVY, 1.7, 8)
+    t(14, 23, "(a) End-to-End Digital Semantic Transceiver", HEAD, bold=True, align="left")
+    d.box(945, 10, 45, 26, GHOST, MUTED, 1.8, 5, dash=True)
+    t(1004, 23, "Pretrained SwinJSCC / OFDM PHY", NOTE, SLATE, align="left")
     for i in range(3):
-        badge(d, 1930+i*38, 31, str(i+1), 15.5)
-    t(2043, 31, "Proposed Contributions (This Paper)", 21.3, NAVY, align="left", bold=True)
+        badge(d, 1440+i*53, 23, str(i+1))
+    t(1799, 23, "Proposed Modules", BODY, NAVY, align="right")
 
-    # TX and RX share a physical channel. Only decoded orders enter the receiver.
-    tx, rx = 131, 329
+    tx, rx = 106, 280
     for is_tx, cy in [(True, tx), (False, rx)]:
         side = "TX" if is_tx else "RX"
         d.group = "a · " + side + " and pretrained backbone"
-        t(41, cy-22, side, 29, INK, bold=True)
-        t(41, cy+20, r"$\mathbf{x}$" if is_tx else r"$\hat{\mathbf{x}}$",
-          32, INK, "x" if is_tx else "x̂")
+        t(28, cy-16, side, BODY, bold=True)
+        t(28, cy+16, r"$\mathbf{x}$" if is_tx else r"$\hat{\mathbf{x}}$",
+          BODY, INK, "x" if is_tx else "x̂")
         asset = "src" if is_tx else "rec"
-        d.add("image", [(79, cy-65), (130, 130)], native=f"kodim23_sq_{asset}.png")
-        backbone(d, 254, cy, is_tx)
-        gaps = [(209, 254), (544, 608), (2028, 2096)]
-        gaps += [(1215, 1302)] if is_tx else [(1040, 1144), (1548, 1626)]
+        d.add("image", [(55, cy-55), (110, 110)], native=f"kodim23_sq_{asset}.png")
+        backbone(d, 191, cy, is_tx)
+        gaps = [(165, 191), (467, 493), (1526, 1558)]
+        gaps += [(1001, 1034)] if is_tx else [(816, 842), (1162, 1188)]
         for a, b in gaps:
-            d.arrow(a+7 if is_tx else b-7, cy, b-7 if is_tx else a+7, cy, INK, 3.1)
-    for x, cy, tex, name in [
-        (576, tx, r"\mathbf{Z}", "Z"), (1258, tx, r"\mathbf{U},k_4", "U, k_{4}"),
-        (2062, tx, "s", "s"), (2062, rx, "y", "y"),
-        (1587, rx, r"\tilde y,\hat b", "ỹ, b̂"),
-        (1092, rx, r"\mathbf{Z}^{(0)},\boldsymbol{\Sigma}", "Z^{(0)}, Σ"),
-        (576, rx, r"\mathbf{Z}^{(2)}", "Z^{(2)}")
-    ]:
-        t(x, cy-26, "$"+tex+"$", 24.5, INK, name)
+            d.arrow(a+2 if is_tx else b-2, cy, b-2 if is_tx else a+2, cy, INK, 2.4)
 
-    module(d, 608, 1215, tx, "1", "Swin-NQ  /  Prefix-nested QAM")
-    t(633, tx+10, r"$k_b = \lfloor 16v\rfloor \gg (4-b)$", 27, INK,
-      "k_{b} = ⌊16v⌋ ≫ (4 − b)", align="left")
-    t(918, tx+10, "0 codebooks", 24.5, NAVY, align="left", bold=True)
-    t(633, tx+43, "QPSK, 16-, 64-, 256-QAM", 25, INK, align="left")
-    t(939, tx+43, r"$d_{\mathrm{grid}}=0.0$", 26, INK, "d_{grid} = 0.0", align="left")
-    # Bind the staircase sample to the I-coordinate used in the nested-cell view.
-    sx, sy = 1100, tx+41
-    d.line([(sx, sy), (sx+92, sy-75)], RULE, 1.8, dash=True)
-    stairs = [(sx+23*i, sy-25*j) for j in range(4) for i in (j, j+1)]
-    d.line(stairs, NAVY, 4.2)
-    d.dot(sx+92*V[0], sy-25*(K4[0] >> 2), 7.5, RED, WHITE, 2)
+    module(d, 493, 1001, tx, "1", "Swin-NQ")
+    t(512, tx+6, "Prefix-nested QAM", BODY, align="left")
+    t(512, tx+36, r"0 codebooks $\cdot$ 4 orders", NOTE, SLATE,
+      "0 codebooks · 4 orders", align="left")
+    # The sample on the four-step staircase is the same I coordinate as below.
+    x, y = 785, tx+31
+    d.line([(x+22*i, y-21*j) for j in range(4) for i in (j, j+1)], NAVY, 3.1)
+    d.dot(x+88*V[0], y-21*(K4[0] >> 2), 6, RED, WHITE, 1.5)
+    d.arrow(882, tx, 909, tx, SLATE, 1.9)
+    dyadic_icon(d, 919, tx-32, 64)
 
-    module(d, 1302, 2028, tx, "2a", r"SC-PBA  /  Variance router \& Top-K", 28.5)
-    t(1326, tx+10, r"$w_i^{\mathrm{var}}(\mathbf U)\times\hat\gamma_s"
-      r"\to\pi^\star,\{b_g^\star\}$", 27, INK,
-      "w_{i}^{var}(U) × γ̂_{s} → π^{⋆}, {b_{g}^{⋆}}", align="left")
-    t(1677, tx+10, "0 parameters", 24, NAVY, align="left", bold=True)
-    t(1326, tx+43, "45b Lehmer / 80b mixed", 24, INK, align="left")
-    d.box(1608, tx+31, 8, 24, RED)
-    t(1627, tx+43, "RM(1,4) QPSK", 24, RED, align="left")
-    # A schematic frame. One thin red stripe denotes reserved control slots.
+    module(d, 1034, 1526, tx, "2a", "SC-PBA Router")
+    t(1050, tx+6, r"0-param HLP \& Top-K", BODY, align="left")
+    t(1050, tx+36, "RM(1,4) QPSK ctrl", NOTE, SLATE, align="left")
     for i, bits in enumerate(BITS):
-        d.box(1870, tx-47+6*i, 121, 4.7, {2: RULE, 4: "98B8D8", 6: NAVY}[bits])
-        d.box(1995, tx-47+6*i, 11, 4.7, RED)
+        c = {2: RULE, 4: BLUE, 6: NAVY}[bits]
+        for j in range(8):
+            d.box(1330+20*j, tx-40+5*i, 18.5, 4, c)
+        d.box(1493, tx-40+5*i, 13, 4, RED)
 
-    module(d, 1626, 2028, rx, "2b", "SC-PBA  /  Unrouting", 29)
-    t(1827, rx+10, "32-ary Walsh--Hadamard ML", 26, INK)
-    t(1827, rx+43, r"$\hat\pi^{-1},\,\{\hat b_g\}$ from noisy control", 25, INK,
-      "π̂^{−1}, {b̂_{g}} from noisy control")
-    module(d, 1144, 1548, rx, "3a", "1D soft posterior")
-    t(1346, rx+6, r"Noise + bin floor $\quad\mathcal O(\sqrt M)$", 25, INK,
-      "Noise + bin floor     O(√M)")
-    t(1346, rx+41, r"$\tilde\mu_c,\ \sigma_{\mathrm{tot}}=\sqrt{v_{\mathrm{post}}+1/(3\cdot2^{2b})}$",
-      24, INK, "μ̃_{c}, σ_{tot} = √(v_{post} + 1/(3·2^{2b}))")
-    module(d, 608, 1040, rx, "3b", "2-step shared UCLR")
-    t(824, rx+10, "AdaLN-Zero  /  34.7 ms (base)", 25, INK)
-    t(824, rx+43, r"Denoise $\cdot$ de-staircase $\cdot$ inpaint", 24.5, INK,
-      "Denoise · de-staircase · inpaint")
+    module(d, 1188, 1526, rx, "2b", "SC-PBA Unrouter")
+    t(1200, rx-1, "Walsh--Hadamard ML", NOTE, align="left")
+    t(1203, rx+32, r"Unroute $\hat\pi^{-1},\,\{\hat b_g\}$", NOTE, SLATE,
+      "Unroute π̂^{−1}, {b̂_{g}}", align="left")
+    decoding_icon(d, 1430, rx-1)
+    module(d, 842, 1162, rx, "3a", "1D Soft Posterior")
+    t(856, rx+5, r"Exact $\cdot$ $\mathcal O(\sqrt M)$", NOTE, INK, "Exact · O(√M)", align="left")
+    t(856, rx+35, r"$(\tilde\mu_c,\,\sigma_{\mathrm{tot}})$",
+      NOTE, SLATE, "(μ̃_{c}, σ_{tot})", align="left")
+    soft_icon(d, 1046, rx-1)
+    module(d, 493, 816, rx, "3b", "2-Step Shared UCLR")
+    t(505, rx+3, r"Denoise $\cdot$ inpaint", NOTE, native="Denoise · inpaint", align="left")
+    t(505, rx+34, r"AdaLN-Zero $\cdot$ 34.7 ms", NOTE, SLATE, "AdaLN-Zero · 34.7 ms", align="left")
+    steps_icon(d, 742, rx+12)
 
     d.group = "a · Multipath OFDM"
-    d.box(2096, tx-65, 324, rx-tx+130, GHOST, MUTED, 1.8, 10, dash=True)
-    cx = 2258
-    t(cx, 102, "16-subband OFDM", 28, SLATE, bold=True)
-    t(cx, 138, "Multipath channel", 25, SLATE)
-    curve = [(2122+i*272/180, 175+66*(3.8-channel_db(i/12))/15.9) for i in range(181)]
-    d.poly([(2122, 245)]+curve+[(2394, 245)], PALE)
-    d.line(curve, SLATE, 2.8)
+    d.box(1558, 48, 242, 290, GHOST, MUTED, 1.9, 7, dash=True)
+    cx = 1679
+    t(cx, 80, "16-Subband OFDM", BODY, SLATE, bold=True)
+    t(cx, 113, "Multipath channel", NOTE, SLATE)
+    curve = [(1577+i*204/180, 141+62*(3.8-channel_db(i/12))/15.9) for i in range(181)]
+    d.poly([(1577, 208)]+curve+[(1781, 208)], PALE)
+    d.line(curve, SLATE, 2.3)
     for point in curve[::12]:
-        d.dot(*point, 4.6, SLATE, WHITE, 1.5)
-    t(cx, 274, r"$y_{s,\ell}=h_s\,s_{s,\ell}+w_{s,\ell}$", 29, INK,
+        d.dot(*point, 3.7, SLATE, WHITE, 1.1)
+    t(cx, 235, r"$y_{s,\ell}=h_s s_{s,\ell}+w_{s,\ell}$", BODY, INK,
       "y_{s,ℓ} = h_{s} s_{s,ℓ} + w_{s,ℓ}")
-    d.line([(2120, 303), (2396, 303)], RULE, .55*POINT)
-    t(cx, 332, r"$16\times256$ slots $(k=32)$", 25, SLATE, "16 × 256 slots (k = 32)")
-    t(cx, 366, "Data + noisy control", 24, SLATE)
+    t(cx, 271, r"$16\times256$ slots", NOTE, SLATE, "16 × 256 slots")
+    t(cx, 306, "Data + noisy control", NOTE, SLATE)
 
-    d.group = "a · Rate mask, TX order selection and CSI"
-    # Midline segments are local to each input. There is no free TX-to-RX bus.
-    for x, x2, fork, label, native, end in [
-        (400, 824, 400, r"Target CBR $k/1536$  $\cdot$  Mask $\mathbf M_k$",
-         "Target CBR k/1536  ·  Mask M_{k}", 181),
-        (1346, 1827, 1827, r"Estimated CSI $\hat h_s$  $(\hat\gamma_s)$", "Estimated CSI ĥ_{s}  (γ̂_{s})", 132)
+    d.group = "a · Local rate mask, order selection and CSI"
+    # Each input has its own two stubs. The only TX -> RX path is via OFDM.
+    for left, right, fork, half, tex, native in [
+        (255, 673, 255, 177, r"Target CBR $k/1536$ $\cdot$ Mask $\mathbf M_k$",
+         "Target CBR k/1536 · Mask M_{k}"),
+        (1132, 1460, 1460, 133, r"Estimated CSI $\hat h_s$ $(\hat\gamma_s)$",
+         "Estimated CSI ĥ_{s} (γ̂_{s})")
     ]:
-        mid = (x+x2)/2
-        for xx, sign in [(x, -1), (x2, 1)]:
-            d.line([(mid+sign*end, 230), (xx, 230), (xx, 257)], SLATE, 2,
-                   arrow=True, radius=0 if xx == fork else 6)
-        d.arrow(fork, 230, fork, 203, SLATE, 2)
-        d.dot(fork, 230, 3.6, SLATE)
-        t(mid, 230, label, 24, SLATE, native)
-    d.line([(1324, 199), (1324, 230), (1285, 230)], NAVY, 2.3, radius=7)
-    d.line([(1121, 230), (1082, 230), (1082, 202)], NAVY, 2.3, arrow=True, radius=7)
-    t(1203, 230, r"Orders $\{b_g^\star\}$", 24, NAVY, "Orders {b_{g}^{⋆}}")
-
-
-V = (.68, .34)
-K4 = tuple(math.floor(16 * v) for v in V)
-# Equal content widths, with a white gutter on each side of the hairlines.
-COL = (20, 834, 1648)
-CW = 772
-HALF = 379
+        mid = (left+right)/2
+        for xx, sign in [(left, -1), (right, 1)]:
+            d.line([(mid+sign*half, 193), (xx, 193), (xx, 220)], SLATE, 1.9,
+                   arrow=True, radius=0 if xx == fork else 5)
+        d.arrow(fork, 193, fork, 166, SLATE, 1.9)
+        d.dot(fork, 193, 3.2, SLATE)
+        t(mid, 193, tex, NOTE, SLATE, native)
+    d.line([(1095, 165), (1095, 193), (1064, 193)], NAVY, 2, radius=5)
+    d.line([(902, 193), (871, 193), (871, 166)], NAVY, 2, arrow=True, radius=5)
+    t(983, 193, r"Orders $\{b_g^\star\}$", NOTE, NAVY, "Orders {b_{g}^{★}}")
 
 
 def pillar(d, index, name, subtitle, prior, ours):
     x = COL[index-1]
     d.group = f"{index} · {name} and comparison"
-    badge(d, x+34, 469, str(index), 33)
-    d.heading(x+86, 450, name, 39)
-    d.label(x+86, 491, subtitle, 30, NAVY, align="left", bold=True)
+    badge(d, x+25, 386, str(index), large=True)
+    d.label(x+65, 370, name, HEAD, bold=True, align="left")
+    d.label(x+65, 401, subtitle, BODY, NAVY, align="left")
+    left = (279, 280, 261)[index-1]
     for good, title in enumerate((prior, ours)):
-        a = x+good*(CW-HALF)
-        c = NAVY if good else RED
-        d.box(a, 526, HALF, 140, GREY if good else GHOST, radius=7)
-        mark(d, a+26, 552, good)
-        d.label(a+49, 552, title, 26, c, bold=True, align="left")
-    d.line([(x, 1163), (x+CW, 1163)], RULE, .55*POINT)
+        a = x+good*(left+12)
+        d.box(a, 423, CW-left-12 if good else left, 131, GREY if good else GHOST, radius=6)
+        mark(d, a+15, 443, good)
+        d.label(a+36, 443, title, BODY, NAVY if good else RED, bold=True, align="left")
+    d.line([(x, 991), (x+CW, 991)], RULE, 1.7)
 
 
 def constellation(d, b, cx, cy):
     tx, tq = (k >> (4-b) for k in K4)
-    scale = 46.5
     levels = pam(b)
-    # Separate affine maps for normalized PAM levels and unit-cube addresses.
+
     def point(i, q):
-        return cx + levels[i]*scale, cy - levels[q]*scale
+        return cx + levels[i]*36, cy - levels[q]*36
 
     sx, sy = point(tx, tq)
-    d.line([(cx-64, cy), (cx+64, cy)], MUTED, 1.15, dash=True)
-    d.line([(cx, cy-65), (cx, cy+65)], MUTED, 1.15, dash=True)
-    d.line([(cx, sy), (sx, sy), (sx, cy)], BLUE, 1.35, dash=True)
-    for i in range(2**b):
-        for q in range(2**b):
-            if (i, q) != (tx, tq):
-                d.dot(*point(i, q), (6.9, 5.3, 3.6, 2.04)[b-1], NAVY, opacity=.24)
+    d.line([(cx-50, cy), (cx+50, cy)], MUTED, 1.1, dash=True)
+    d.line([(cx, cy-50), (cx, cy+50)], MUTED, 1.1, dash=True)
+    d.line([(cx, sy), (sx, sy), (sx, cy)], BLUE, 1.3, dash=True)
+    for i, q in itertools.product(range(2**b), repeat=2):
+        if (i, q) != (tx, tq):
+            d.dot(*point(i, q), (5.5, 4.4, 3, 1.8)[b-1], NAVY, opacity=.32)
     rng = random.Random(901+b)
     for _ in range(72):
-        d.dot(sx+rng.gauss(0, 9.5), sy+rng.gauss(0, 9.5), 1.85, SLATE, opacity=.41)
-    r = (7.0, 5.5, 4.4, 3.1)[b-1]
-    d.dot(sx, sy, r+2.6, WHITE, NAVY, 1.75)
+        d.dot(sx+rng.gauss(0, 7.35), sy+rng.gauss(0, 7.35), 1.5, SLATE, opacity=.44)
+    r = (5.3, 4.3, 3.5, 2.6)[b-1]
+    d.dot(sx, sy, r+2.3, WHITE, NAVY, 1.6)
     d.dot(sx, sy, r, NAVY)
 
 
 def nested_qam(d):
     t = d.label
     pillar(d, 1, "Swin-NQ", "Codebook-free prefix-nested QAM",
-           "Prior VQ-QAM", "Ours (no codebook)")
-    # Lookup table versus one dyadic address shared by all orders.
-    for i in range(6):
-        for j in range(4):
-            d.box(40+j*15, 582+i*11.5, 13, 9.5, RED if i == 3 else (MUTED if i % 2 else RULE))
-    t(115, 588, "SemQAM / ESC-MVQ", 24, INK, align="left")
-    t(115, 617, r"Per-order lookup $\mathcal C_M$", 24, INK, "Per-order lookup C_{M}", align="left")
-    t(115, 646, r"Index jump $\to$ semantic cliff", 21.5, SLATE,
-      "Index jump → semantic cliff", align="left")
-    for i in range(4):
-        for j in range(4):
-            d.box(433+j*16, 583+i*17, 14, 14, NAVY if j <= i else RULE)
-    t(514, 586, r"One shared $v\in[0,1)$", 24, INK, "One shared v ∈ [0, 1)", align="left")
-    t(514, 616, r"$k_b=k_4\gg(4-b)$", 26, INK, "k_{b} = k_{4} ≫ (4 − b)", align="left")
-    t(514, 646, "1 checkpoint, 4 orders", 24, NAVY, align="left")
+           "Prior VQ-QAM", "Ours (0 codebooks)")
+    for i, j in itertools.product(range(6), range(4)):
+        d.box(25+j*9, 483+i*8, 7.5, 6, RED if i == 3 else (MUTED if i % 2 else RULE))
+    t(73, 488, r"Per-order $\mathcal C_M$", NOTE, INK,
+      "Per-order C_{M}", align="left")
+    t(73, 524, r"Flip $\to$ semantic cliff", NOTE, SLATE, "Flip → semantic cliff", align="left")
+    dyadic_icon(d, 314, 485, 32)
+    t(356, 488, r"$v\in[0,1)$, MSB shift", NOTE, INK, "v ∈ [0, 1), MSB shift", align="left")
+    t(356, 524, r"1 checkpoint$\,{\cdot}\,$4 orders", NOTE, NAVY, "1 checkpoint·4 orders", align="left")
 
     d.group = "1 · Nested cells and binary prefixes"
-    t(405, 699, r"$(v_I,v_Q)=(0.68,0.34)\qquad\longrightarrow\qquad k_4=(10,5)$", 29,
-      INK, "(v_{I}, v_{Q}) = (0.68, 0.34)       →       k_{4} = (10, 5)")
-    x, y, side = 78, 732, 176
+    t(303, 577, r"$(v_I,v_Q)=(0.68,0.34)\quad\longrightarrow\quad k_4=(10,5)$",
+      BODY, INK, "(v_{I}, v_{Q}) = (0.68, 0.34)    →    k_{4} = (10, 5)")
+    x, y, side = 55, 607, 144
     for j in range(1, 16):
         a = side*j/16
-        color, width = (MUTED, 1.9) if j == 8 else (RULE, 1.15)
+        color, width = (MUTED, 1.8) if j == 8 else (RULE, 1)
         d.line([(x+a, y), (x+a, y+side)], color, width)
         d.line([(x, y+a), (x+side, y+a)], color, width)
     d.box(x, y, side, side, stroke=MUTED)
     for b, c in enumerate(("799FC5", BLUE, NAVY, RED), 1):
         u, q = (k >> (4-b) for k in K4)
         w = side / (2**b)
-        d.box(x+u*w, y+side-(q+1)*w, w, w, c, c, 2.7, opacity=.11+.085*b)
-    d.dot(x+V[0]*side, y+(1-V[1])*side, 4.5, INK, WHITE, 1.6)
+        d.box(x+u*w, y+side-(q+1)*w, w, w, c, c, 2.2, opacity=.11+.085*b)
+    d.dot(x+V[0]*side, y+(1-V[1])*side, 3.5, INK, WHITE, 1.4)
     for i, val in enumerate(["−1", "1"]):
         s = "$-1$" if i == 0 else "$1$"
-        t(x+side*i, 930, s, 23, SLATE, val)
-        t(x-29, y+side*(1-i), s, 23, SLATE, val)
-    t(x+side/2, 930, "I", 23, SLATE)
-    t(x-29, y+side/2, "Q", 23, SLATE)
-    d.arrow(272, 821, 309, 821, NAVY, 2.7)
-    for xx, name in [(350, "b"), (459, "I prefix"), (594, "Q prefix")]:
-        t(xx, 746, name, 24, SLATE)
-    t(734, 746, r"$k_b$", 26, SLATE, "k_{b}")
-    d.line([(329, 767), (788, 767)], RULE, .55*POINT)
+        t(x+side*i, 775, s, NOTE, SLATE, val)
+        t(x-29, y+side*(1-i), s, NOTE, SLATE, val)
+    t(x+side/2, 775, "I", NOTE, SLATE)
+    t(x-29, y+side/2, "Q", NOTE, SLATE)
+    d.arrow(211, 679, 238, 679, NAVY, 2.1)
+    t(263, 611, "$b$", BODY, SLATE, "b")
+    t(339, 611, "I MSBs", NOTE, SLATE)
+    t(440, 611, "Q MSBs", NOTE, SLATE)
+    t(547, 611, r"$k_b$", BODY, SLATE, "k_{b}")
+    d.line([(249, 632), (586, 632)], RULE, 1.5)
     for b in range(1, 5):
-        yy = 750+40*b
-        t(350, yy, str(b), 26, INK)
-        for cx, k in zip([459, 594], K4):
-            for j, bit in enumerate(f"{k:04b}"):
-                t(cx-7+(j-1.5)*18, yy, bit, 29, NAVY if j < b else "B6C2D0", bold=j < b)
-            t(cx+36, yy+7, "2", 18, SLATE)
+        yy = 655+38*(b-1)
+        t(263, yy, str(b), NOTE)
+        for cx, k in zip([339, 440], K4):
+            bits = f"{k:04b}"
+            suffix = rf"\textcolor{{C{MUTED}}}{{{bits[b:]}}}" if b < 4 else ""
+            tex = rf"\textbf{{{bits[:b]}}}{suffix}$_2$"
+            native = f"{bits[:b]}|{bits[b:]}_{{2}}" if b < 4 else f"{bits}_{{2}}"
+            t(cx, yy, tex, BODY, NAVY, native)
         u, q = (k >> (4-b) for k in K4)
-        t(734, yy, f"({u}, {q})", 25, INK)
+        t(547, yy, f"({u}, {q})", NOTE)
 
     for b, name in enumerate(("QPSK", "16-QAM", "64-QAM", "256-QAM"), 1):
         d.group = f"1 · {4**b}-point grid and received samples"
-        cx = 115+194*(b-1)
-        t(cx, 967, name, 26, INK, bold=True)
-        constellation(d, b, cx, 1049)
+        cx = 14+(b-.5)*CW/4
+        t(cx, 808, name, NOTE)
+        constellation(d, b, cx, 883)
     d.group = "1 · Grid, power and matched-order result"
-    d.dot(36, 1134, 9, WHITE, NAVY, 1.9)
-    d.dot(36, 1134, 5, NAVY)
-    t(56, 1134, "TX", 24, SLATE, align="left")
-    for dx, dy in [(0, 0), (-5, 7), (7, 5), (2, -8), (-8, -4)]:
-        d.dot(119+dx, 1134+dy, 3.4, SLATE, opacity=.6)
-    t(139, 1134, "RX", 24, SLATE, align="left")
-    t(490, 1134, r"3GPP grid $\cdot$ Non-doubling STE $\cdot$ Dual-Lagrange $\mathbb{E}[|s|^2]\leq1$",
-      22, INK, "3GPP grid · Non-doubling STE · Dual-Lagrange 𝔼[|s|²] ≤ 1")
-    t(406, 1192, "At 16-QAM, lower LPIPS and DISTS vs. VQ at 7/7 SNRs", 25, NAVY, bold=True)
+    d.dot(25, 963, 8, WHITE, NAVY, 1.8)
+    d.dot(25, 963, 4, NAVY)
+    t(45, 963, "TX", NOTE, SLATE, align="left")
+    for dx, dy in [(0, 0), (-4, 6), (6, 4), (2, -7), (-6, -3)]:
+        d.dot(96+dx, 963+dy, 2.7, SLATE, opacity=.7)
+    t(116, 963, "RX", NOTE, SLATE, align="left")
+    t(377, 963, r"3GPP grid$\,{\cdot}\,$Non-doubling STE$\,{\cdot}\,\mathbb{E}[|s|^2]\!\leq\!1$",
+      NOTE, INK, "3GPP grid · Non-doubling STE · 𝔼[|s|²]≤1")
+    t(303, 1015, r"16-QAM, LPIPS \& DISTS below VQ at 7/7 SNRs", BODY, NAVY, bold=True)
 
 
 def routing(d):
     t = d.label
-    pillar(d, 2, "SC-PBA", r"0-param variance subband routing \& Top-K",
-           "Prior channel-only AMC", "Ours (0 extra params)")
-    # The two comparison icons put the same block at a trough and a peak.
-    for good, x in enumerate((854, 1247)):
+    pillar(d, 2, "SC-PBA", r"0-param variance routing \& Top-K",
+           "Channel-only AMC", "Ours (0 parameters)")
+    for good, x in enumerate((631, 923)):
         c = NAVY if good else RED
-        a = x+62*good
-        d.box(a-1, 582, 24, 18, c)
-        curve = [(x+11+62*i/40, 630+17*math.cos(math.pi*i/40)) for i in range(41)]
-        d.line(curve, SLATE, 2.7)
+        anchor = x+32*good
+        d.box(anchor-6, 479, 13, 12, c)
+        curve = [(x+32*i/24, 518+11*math.cos(math.pi*i/24)) for i in range(25)]
+        d.line(curve, SLATE, 2)
         pt = curve[-1] if good else curve[0]
-        d.line([(a+11, 600), pt], c, 3.2, dash=not good)
-        d.dot(*pt, 6, c, WHITE, 1.8)
-    t(953, 587, "A deep fade can", 24, INK, align="left")
-    t(953, 617, "erase detail in the", 24, INK, align="left")
-    t(953, 646, "foreground.", 24, RED, align="left")
-    t(1346, 586, r"Variance $w_i^{\mathrm{var}}$ (Eq. 22)", 23.5, INK,
-      "Variance w_{i}^{var} (Eq. 22)", align="left")
-    t(1346, 617, "pairs foreground with", 24, INK, align="left")
-    t(1346, 646, "strong subbands.", 24, NAVY, align="left")
+        d.line([(anchor, 491), pt], c, 2.5, dash=not good)
+        d.dot(*pt, 4, c, WHITE, 1)
+    t(675, 488, "Content-blind slots", NOTE, align="left")
+    t(675, 524, r"Foreground $-2.5$ dB", NOTE, RED, "Foreground −2.5 dB", align="left")
+    t(976, 488, r"$w_i^{\mathrm{var}}\times\hat\gamma_s$ HLP", BODY, INK,
+      "w_{i}^{var} × γ̂_{s} HLP", align="left")
+    t(969, 524, r"Foreground $+12.6$ dB", NOTE, NAVY, "Foreground +12.6 dB", align="left")
 
     d.group = "2 · HLP pairing from block rank to subband gain"
-    t(836, 698, "Foreground", 25, NAVY, align="left", bold=True)
-    t(1220, 698, r"HLP rank pairing $\pi^\star$", 26, INK, "HLP rank pairing π^{⋆}")
-    t(1604, 698, "Background", 25, RED, align="right", bold=True)
-    widths = [70, 70] + [38]*12 + [88, 88]
-    assert sum(widths) == CW
-    ranks = [834+sum(widths[:i])+w/2 for i, w in enumerate(widths)]
-    xs = [858+i*724/15 for i in range(16)]
+    t(618, 575, "Foreground", NOTE, NAVY, align="left")
+    t(907, 576, r"HLP rank pairing $\pi^\star$", BODY, INK, "HLP rank pairing π^{⋆}")
+    t(1196, 575, "Background", NOTE, RED, align="right")
+    widths = [75, 75]+[21]*12+[88, 88]
+    ranks = [618+sum(widths[:i])+w/2 for i, w in enumerate(widths)]
+    xs = [637+36*i for i in range(16)]
 
     def point(s):
-        return xs[0]+724*s/15, 826+72*(3.8-channel_db(s))/15.9
+        return xs[0]+36*s, 710+68*(3.8-channel_db(s))/15.9
 
     curve = [point(i/12) for i in range(181)]
-    d.poly([(xs[0], 901)]+curve+[(xs[-1], 901)], GREY)
-    d.line(curve, SLATE, 2.9)
-    # The high and low pairs, plus two intermediate links, suffice to show
-    # the permutation. The reserved control header is billed before Top-K.
-    for rank, a, b in [(6, 761, 810), (9, 761, 809), (1, 765, 807),
-                       (0, 778, 815), (14, 775, 818), (15, 762, 806)]:
+    d.poly([(xs[0], 779)]+curve+[(xs[-1], 779)], GREY)
+    d.line(curve, SLATE, 2.4)
+    # Show representative links of the exact rank permutation. The halo
+    # separates crossings; only the endpoints represent connections.
+    for rank, a, b in [(6, 646, 696), (9, 646, 696), (1, 653, 689),
+                       (0, 665, 702), (14, 663, 701), (15, 650, 687)]:
         s = ORDER[rank]
         c = NAVY if rank < 2 else RED if rank >= 14 else MUTED
-        pts = [(ranks[rank], 755), (ranks[rank], a), (xs[s], b), (xs[s], point(s)[1]-7)]
-        d.line(pts, WHITE, 8.8)
-        d.line(pts, c, 3.5 if c != MUTED else 2.2, dash=c == RED)
+        pts = [(ranks[rank], 643), (ranks[rank], a), (xs[s], b), (xs[s], point(s)[1]-5)]
+        d.line(pts, WHITE, 6.6)
+        d.line(pts, c, 2.9 if c != MUTED else 1.8, dash=c == RED)
     for i, x in enumerate(xs):
         c = NAVY if i < 2 else RED if i >= 14 else PALE
-        d.box(ranks[i]-widths[i]/2+1.5, 721, widths[i]-3, 37, c)
+        d.box(ranks[i]-widths[i]/2+1.5, 598, widths[i]-3, 43, c)
         if c == PALE:
-            t(ranks[i], 739.5, str(i+1), 22, SLATE)
+            height = 43*WEIGHTS[i]/WEIGHTS[0]
+            d.box(ranks[i]-widths[i]/2+1.5, 641-height, widths[i]-3, height, MUTED)
         else:
-            t(ranks[i], 739.5, rf"$w_{{({i+1})}}$", 27, WHITE, f"w_{{({i+1})}}")
+            t(ranks[i], 619.5, rf"$w_{{({i+1})}}$", BODY, WHITE, f"w_{{({i+1})}}")
         z = {2: RED, 4: PALE, 6: NAVY}[BITS[i]]
-        d.dot(*point(i), 6.7, SLATE if z == PALE else z, WHITE, 2)
-        d.box(x-22, 911, 44, 36, z)
-        t(x, 929, str(BITS[i]), 26, INK if z == PALE else WHITE, bold=z != PALE)
-    d.box(1148, 868, 7, 23, RED)
-    t(1168, 879, "RM(1,4) QPSK in punctured slots", 23, INK, align="left")
-    t(838, 970, "QPSK (2 bits)", 24, RED, align="left", bold=True)
-    t(1220, 970, r"$|\hat h_s|^2$ (dB)  /  bits per symbol", 24, SLATE, "|ĥ_{s}|² (dB)  /  bits per symbol")
-    t(1603, 970, "64-QAM (6 bits)", 24, NAVY, align="right", bold=True)
+        d.dot(*point(i), 5.7, SLATE if z == PALE else z, WHITE, 1.6)
+        d.box(x-16, 793, 32, 36, z)
+        t(x, 811, str(BITS[i]), NOTE, INK if z == PALE else WHITE)
+    t(619, 855, r"$|\hat h_s|^2$ (dB) / bits", NOTE, SLATE, "|ĥ_{s}|² (dB) / bits", align="left")
+    d.box(830, 845, 6, 20, RED)
+    t(850, 855, "RM(1,4) QPSK in punctured slots", NOTE, INK, align="left")
 
     d.group = "2 · Measured kodim23 eye ROI, 8 dB multipath"
     # Fig. B8(h,j) at seed 710122. The right crop is mixed E (80 bits),
     # not permutation-only E' (45 bits, 22.7 dB ROI PSNR).
-    for good, x, file, name, signal, psnr in [
-        (False, 834, "roi_blind_amc.png", "Blind AMC", r"$-2.5$ dB fade", "18.1"),
-        (True, 1227, "roi_ours_scpba.png", "SC-PBA", r"$+12.6$ dB peak", "22.9")
+    for good, x, mx, lx, tx_col, file, name, psnr, c in [
+        (False, 618, 766, 784, 832, "roi_blind_amc.png", "Blind AMC", "18.1", RED),
+        (True, 919, 1070, 1091, 1126, "roi_ours_scpba.png", "SC-PBA", "22.9", NAVY)
     ]:
-        c = NAVY if good else RED
-        d.add("image", [(x, 1006), (201, 134)], native=file)
-        mark(d, x+226, 1025, good)
-        t(x+247, 1025, name, 24, c, bold=True, align="left")
-        t(x+293, 1061, signal, 23, INK, signal.replace("$", "").replace("-", "−"))
-        t(x+293, 1092, "ROI PSNR", 21.5, SLATE)
-        t(x+293, 1126, psnr+" dB", 31, c, bold=True)
-    t(1220, 1192, "+4.8 dB ROI PSNR on kodim23 at 8 dB (multipath)", 26, NAVY, bold=True)
+        d.add("image", [(x, 883), (132, 88)], native=file)
+        mark(d, mx, 897, good)
+        t(lx, 897, name, NOTE, c, bold=True, align="left")
+        t(tx_col, 929, "ROI PSNR", NOTE, SLATE)
+        t(tx_col, 962, psnr+" dB", BODY, c, bold=True)
+    t(907, 1015, r"+4.8 dB ROI PSNR $\cdot$ kodim23 $\cdot$ 8 dB multipath", BODY, NAVY,
+      "+4.8 dB ROI PSNR · kodim23 · 8 dB multipath", bold=True)
 
 
 def pam_plot(d, cx, b, snr):
-    """Uniform-prior Gaussian likelihood with discrete masses in c = 2v - 1.
+    """Peak-normalized Gaussian likelihood and discrete posterior stems.
 
-    Heights are normalized by the peak. The shaded QPSK cell is the intra-bin
-    uncertainty left after essentially all posterior mass moves to one center.
+    Both panels use c = 2v - 1. The QPSK half-bin remains uncertain even
+    when almost all posterior mass moves to its center.
     """
     t = d.label
     coarse = b == 1
     d.group = "3 · " + ("High-SNR QPSK" if coarse else "Low-SNR 256-QAM")
     levels = 2**b
-    base = 837
-    half = 167
+    base, half = 692, 123
     obs = .5 if coarse else .09
     n0 = 10**(-snr/10)
     scale = levels/math.sqrt(2*(levels**2-1)/3)
 
     def xy(c):
-        return cx+c*half, base-96*math.exp(-((c-obs)*scale)**2/n0)
+        return cx+c*half, base-77*math.exp(-((c-obs)*scale)**2/n0)
 
-    t(cx, 699, "QPSK at +18 dB" if coarse else "256-QAM at "+r"$-2$ dB",
-      26, INK, "QPSK at +18 dB" if coarse else "256-QAM at −2 dB", bold=True)
+    t(cx, 575, r"QPSK @ $+18$ dB" if coarse else r"256-QAM @ $-2$ dB",
+      BODY, INK, "QPSK @ +18 dB" if coarse else "256-QAM @ −2 dB", bold=True)
     if coarse:
-        d.box(cx, base-105, half, 105, "E2EBF6")
-        d.line([(cx, 743), (cx, 729), (cx+half, 729), (cx+half, 743)], NAVY, 2)
-        t(cx-81, 763, r"$v_{\mathrm{post}}\simeq0$", 27, RED, "v_{post} ≈ 0")
-        t(cx-81, 802, r"Floor $=1/12$", 24, INK, "Floor = 1/12")
+        d.box(cx, 603, half, base-603, "E2EBF6")
+        d.line([(cx, 612), (cx, 601), (cx+half, 601), (cx+half, 612)], NAVY, 2)
+        t(cx-67, 643, r"$v_{\mathrm{post}}\simeq0$", NOTE, SLATE, "v_{post} ≈ 0")
     else:
         for j in range(1, levels):
             x = cx-half+2*half*j/levels
-            d.line([(x, base-98), (x, base)], RULE, 1.2, dash=True)
+            d.line([(x, base-85), (x, base)], RULE, 1, dash=True)
     samples = [xy(i/120) for i in range(-120, 121)]
     d.poly([(cx-half, base)]+samples+[(cx+half, base)], "C9DAEF", opacity=.65)
-    d.line(samples, NAVY, 3.6)
-    d.line([(cx-half, base), (cx+half, base)], SLATE, 1.9)
+    d.line(samples, NAVY, 2.8)
+    d.line([(cx-half, base), (cx+half, base)], SLATE, 1.8)
     for j in range(levels):
         x, y = xy((2*j+1)/levels-1)
         if base-y > .01:
-            d.line([(x, base), (x, y)], NAVY, 2.8)
-        d.dot(x, y, 5.4, NAVY, WHITE, 1.5)
+            d.line([(x, base), (x, y)], NAVY, 2)
+        d.dot(x, y, 4.4, NAVY, WHITE, 1.3)
+    t(cx, 722, "Bin floor 1/12" if coarse else "Noise dominates", BODY, NAVY)
     if coarse:
-        t(cx, 869, "Bin floor dominates", 26, NAVY, bold=True)
-        t(cx, 904, r"$-0.34$ dB without bin floor", 24.5, RED, "−0.34 dB without bin floor")
+        t(cx, 757, r"$-0.34$ dB w/o floor", NOTE, RED, "−0.34 dB w/o floor")
     else:
-        t(cx, 869, "Channel noise dominates", 26, NAVY, bold=True)
-        t(cx, 904, r"$-1.59$ dB without $v_{\mathrm{post}}$", 24.5, RED, "−1.59 dB without v_{post}")
+        t(cx, 757, r"$-1.59$ dB w/o $v_{\mathrm{post}}$", NOTE, RED, "−1.59 dB w/o v_{post}")
 
 
 def posterior(d):
     t = d.label
     pillar(d, 3, "UCLR", r"Dual-source uncertainty \& 2-step refinement",
-           "Hard ML / noise only", "Ours (dual source)")
-    t(1666, 587, r"Hard ML costs $0.80$ dB", 24, INK, "Hard ML costs 0.80 dB", align="left")
-    t(1666, 617, r"at $-2$ dB (QPSK, UCLR-FM).", 24, INK,
-      "at −2 dB (QPSK, UCLR-FM).", align="left")
-    t(1666, 646, "Noise alone misses bin error.", 24, SLATE, align="left")
-    t(2199, 598, r"$\sigma_{\mathrm{tot}}=\sqrt{v_{\mathrm{post}}+\frac{1}{3\cdot2^{2b}}}$",
-      29, INK, "σ_{tot} = √(v_{post} + 1/(3·2^{2b}))")
-    t(2379, 598, "(17)", 23, SLATE)
-    t(2230, 646, r"Masked $\mathbf M_k=0\ \Rightarrow\ \sigma=1$", 25, NAVY,
-      "Masked M_{k} = 0  ⇒  σ = 1")
-    pam_plot(d, 1838, 4, -2)
-    pam_plot(d, 2230, 1, 18)
+           "Hard ML (QPSK)", "Ours (dual source)")
+    d.line([(1231, 529), (1258, 529)], SLATE, 1.8)
+    d.line([(1244, 529), (1244, 483)], RED, 2.7)
+    d.dot(1244, 483, 4.5, RED)
+    d.line([(1231, 517), (1258, 517)], MUTED, 1.8, dash=True)
+    t(1270, 488, r"$-0.80$ dB @ $-2$ dB", NOTE, INK, "−0.80 dB @ −2 dB", align="left")
+    t(1270, 524, r"No $1/(3\cdot2^{2b})$ floor", NOTE, SLATE,
+      "No 1/(3·2^{2b}) floor", align="left")
+    t(1625, 490, r"$\sigma_{\mathrm{tot}}{=}\sqrt{\scriptstyle v_{\mathrm{post}}{+}\frac{1}{3{\cdot}2^{2b}}}$",
+      BODY, INK, "σ_{tot}=√(v_{post}+1/(3·2^{2b}))")
+    t(1770, 490, "(17)", NOTE, SLATE)
+    t(1647, 533, r"Masked $\mathbf M_k=0\Rightarrow\sigma=1$", NOTE, NAVY,
+      "Masked M_{k} = 0 ⇒ σ = 1")
+    pam_plot(d, 1363, 4, -2)
+    pam_plot(d, 1659, 1, 18)
+
     d.group = "3 · Shared Euler update"
-    d.line([(2034, 689), (2034, 912)], RULE, .55*POINT)
-    d.line([(2230, 925), (2230, 935), (1752, 935), (1752, 981)],
-           NAVY, 2.4, arrow=True, radius=5)
-    d.line([(1838, 925), (1838, 935)], NAVY, 2.4)
-    d.dot(1838, 935, 4.3, NAVY)
-    t(1803, 961, "Shared UCLR", 25, NAVY, bold=True, align="left")
-    t(2417, 957, r"$r_{\mathrm{cube}}=0.984$ at 8 dB", 25, SLATE, "r_{cube} = 0.984 at 8 dB", align="right")
-    d.box(1650, 988, 204, 91, GREY, radius=7)
-    t(1752, 1011, r"$[\mathbf{Z}^{(n)},\mathbf{Z}^{(0)},$", 29, INK, "[Z^{(n)}, Z^{(0)},")
-    t(1752, 1053, r"$\boldsymbol{\Sigma}_{\mathrm{map}},\mathbf{M}_k]$", 29, INK,
-      "Σ_{map}, M_{k}]")
-    d.arrow(1861, 1033, 1895, 1033)
-    d.box(1902, 988, 82, 91, NAVY, radius=7)
-    t(1943, 1033, r"$1\!\times\!1$", 30, WHITE, "1×1")
-    d.arrow(1991, 1033, 2025, 1033)
-    for j in range(3, -1, -1):
-        d.box(2032+j*5, 993-j*5, 275, 88, GREY if not j else WHITE, MUTED, 1.6, 6)
-    t(2169, 1018, r"$4\times$ (DWConv7", 26, INK, "4 × (DWConv7")
-    t(2169, 1053, "+ W-MSA + AdaLN-0)", 25, NAVY)
-    d.arrow(2331, 1033, 2363, 1033)
-    d.dot(2391, 1033, 22, WHITE, INK, 2.6)
-    d.line([(2378, 1033), (2404, 1033)], INK, 3)
-    d.line([(2391, 1020), (2391, 1046)], INK, 3)
-    d.line([(1752, 1081), (1752, 1100), (2391, 1100), (2391, 1061)],
-           NAVY, 2.6, arrow=True, radius=6)
-    t(2034, 1134, r"Euler update  $(N=2)\quad\mathbf Z^{(n+1)}=\mathbf Z^{(n)}+\mathcal F_\theta/N$",
-      27, INK, "Euler update (N = 2)    Z^{(n+1)} = Z^{(n)} + F_{θ}/N")
-    # The full-system timing is policy G, not the parameter-free E in the ROI.
-    t(2034, 1192, r"Full system (G)  $\cdot$  37.55 ms  $\cdot$  $>26$ fps at $256^2$ on A800",
-      25, NAVY, "Full system (G)  ·  37.55 ms  ·  >26 fps at 256² on A800", bold=True)
+    d.line([(1511, 562), (1511, 771)], RULE, 1.6)
+    d.line([(1659, 782), (1659, 790), (1300, 790), (1300, 841)],
+           NAVY, 2.1, arrow=True, radius=5)
+    d.line([(1363, 782), (1363, 790)], NAVY, 2.1)
+    d.dot(1363, 790, 3.5, NAVY)
+    t(1320, 817, "Shared UCLR", BODY, NAVY, bold=True, align="left")
+    t(1799, 817, r"$r_{\mathrm{cube}}=0.984$ at 8 dB", NOTE, SLATE,
+      "r_{cube} = 0.984 at 8 dB", align="right")
+    d.box(1223, 844, 154, 84, GREY, radius=3)
+    t(1300, 869, r"$[\mathbf{Z}^{(n)},\mathbf{Z}^{(0)},$", BODY, INK, "[Z^{(n)}, Z^{(0)},")
+    t(1300, 905, r"$\boldsymbol{\Sigma}_{\mathrm{map}},\mathbf{M}_k]$", BODY, INK, "Σ_{map}, M_{k}]")
+    d.arrow(1379, 888, 1398, 888, INK, 2.1)
+    d.box(1400, 844, 68, 84, NAVY, radius=6)
+    t(1434, 888, r"$1\!\times\!1$", BODY, WHITE, "1×1")
+    d.arrow(1470, 888, 1489, 888, INK, 2.1)
+    for j in (12, 8, 4):
+        d.line([(1491+j, 852), (1491+j, 852-j), (1733+j, 852-j), (1733+j, 928-j),
+                (1733, 928-j)], MUTED, 1.4, radius=2)
+    d.box(1491, 852, 242, 76, GREY, MUTED, 1.4, 5)
+    t(1612, 874, r"$4\times$ (DWConv7", NOTE, INK, "4 × (DWConv7")
+    t(1612, 905, "+ W-MSA + AdaLN-0)", NOTE, NAVY)
+    d.arrow(1746, 888, 1763, 888, INK, 2.1)
+    d.dot(1781, 888, 17, WHITE, INK, 2.4)
+    d.line([(1771, 888), (1791, 888)], INK, 2.6)
+    d.line([(1781, 878), (1781, 898)], INK, 2.6)
+    d.line([(1300, 928), (1300, 941), (1781, 941), (1781, 907)],
+           NAVY, 2.1, arrow=True, radius=5)
+    t(1511, 966, r"Euler $(N=2)\quad\mathbf Z^{(n+1)}=\mathbf Z^{(n)}+\mathcal F_\theta/N$",
+      BODY, INK, "Euler (N = 2)    Z^{(n+1)} = Z^{(n)} + F_{θ}/N")
+    # Full-system timing refers to policy G, the ROI to parameter-free E.
+    t(1511, 1015, r"Full system (G)$\,{\cdot}\,$37.55 ms$\,{\cdot}\,{>}26$ fps (A800, $256^2$)",
+      BODY, NAVY, "Full system (G) · 37.55 ms · >26 fps (A800, 256²)", bold=True)
 
 
 def build():
     d = Drawing()
-    d.line([(20, 414), (W-20, 414)], RULE, .55*POINT)
-    for x in [813, 1627]:
-        d.line([(x, 433), (x, 1204)], RULE, .55*POINT)
+    d.line([(14, 348), (W-14, 348)], RULE, 1.8)
+    for x in (605, 1209):
+        d.line([(x, 361), (x, 1029)], RULE, 1.8)
     transceiver(d)
     nested_qam(d)
     routing(d)
@@ -627,7 +661,16 @@ def tikz(items, path):
 \usepackage[T1]{fontenc}
 \usepackage{amsmath,tgheros,newtxmath}
 \renewcommand{\familydefault}{\sfdefault}
-\usetikzlibrary{arrows.meta}"""]
+\usetikzlibrary{arrows.meta}
+% Keep indices as well as annotations legible at the physical print width.
+\DeclareMathSizes{8.5}{8.5}{6.5}{6.5}
+\DeclareMathSizes{7.1}{7.1}{6.5}{6.5}
+\DeclareMathSizes{6.5}{6.5}{6.5}{6.5}
+\newsavebox{\figbox}
+\newcommand{\figlabel}[1]{%
+  \sbox{\figbox}{#1}%
+  \typeout{FigBounds: \the\wd\figbox,\the\ht\figbox,\the\dp\figbox}%
+  \usebox{\figbox}}"""]
     for c in sorted({c for a in items for c in [a.fill, a.stroke] if c}):
         lines.append(rf"\definecolor{{C{c}}}{{HTML}}{{{c}}}")
     lines.extend([r"\begin{document}",
@@ -644,7 +687,7 @@ def tikz(items, path):
             font = rf"\fontsize{{{pt(a.size)}}}{{{pt(1.2*a.size)}}}\selectfont"
             if a.bold:
                 font += r"\bfseries"
-            lines.append(rf"\node[anchor={anchor},text=C{a.fill},font={{{font}}}] at {pos} {{{a.tex}}};")
+            lines.append(rf"\node[anchor={anchor},text=C{a.fill},font={{{font}}}] at {pos} {{\figlabel{{{a.tex}}}}};")
             continue
         if a.kind == "image":
             w, h = a.points[1]
@@ -664,7 +707,7 @@ def tikz(items, path):
         if a.radius and a.kind != "dot":
             style.append(f"rounded corners={pt(a.radius)}")
         if a.arrow:
-            style.append(r"-{Latex[length=1.35mm,width=1.10mm]}")
+            style.append(r"-{Latex[length=1.05mm,width=.9mm]}")
         if a.kind == "dot":
             geom = f"{pos} circle[radius={pt(a.radius)}]"
         elif a.kind == "rect":
@@ -809,6 +852,10 @@ def render(folder):
         p = doc[0]
         assert abs(p.rect.width - W*72/254) < .1 and abs(p.rect.height - H*72/254) < .1
         assert len(p.get_images()) == len(CROPS)
+        actual = {round(span["size"], 2) for span in p.get_texttrace()}
+        expected = {round(size*72/254, 2) for size in (HEAD, BODY, NOTE)}
+        if actual != expected:
+            raise ValueError(f"Unexpected PDF point sizes: {actual}, expected {expected}")
         for kind, bounds in p.get_bboxlog():
             if kind == "fill-text" and not p.rect.contains(fitz.Rect(bounds)):
                 raise ValueError(f"Text clipped by page at {bounds}")
@@ -832,21 +879,130 @@ def runs(text):
         yield text[start:], ""
 
 
+def native_runs(a):
+    """Keep the retained MSBs and discarded suffix visually distinct."""
+    match = re.fullmatch(r"([01]+)\|([01]+)_\{2\}", a.native)
+    if match:
+        yield match[1], "", NAVY, True
+        yield match[2], "", MUTED, False
+        yield "2", "sub", MUTED, False
+    elif re.fullmatch(r"[01]{4}_\{2\}", a.native):
+        yield a.native[:4], "", NAVY, True
+        yield "2", "sub", NAVY, False
+    else:
+        for text, script in runs(a.native):
+            yield text, script, a.fill, a.bold
+
+
+def measure_labels(items, folder):
+    """Read the actual TeX boxes, including script depths, accents and radicals."""
+    log = (folder/(NAME+".log")).read_text(errors="replace")
+    boxes = re.findall(r"FigBounds: ([\d.]+)pt,([\d.]+)pt,([\d.]+)pt", log)
+    labels = [a for a in items if a.kind == "text"]
+    for a, (w, h, depth) in zip(labels, boxes, strict=True):
+        a.extent = float(w)*POINT, (float(h)+float(depth))*POINT
+    return labels
+
+
 def label_bounds(a):
-    import pymupdf as fitz
     x, y = a.points[0]
-    # Leave room for text edits. Shapes stay on the page even at the outer margins.
-    size = a.size if "$" not in a.tex else a.size*.92
-    length = sum(fitz.get_text_length(s, fontname="hebo" if a.bold else "helv",
-                                      fontsize=size*(.73 if script else 1))
-                 for s, script in runs(a.native))
-    limit = {"left": W-x, "right": x, "center": 2*min(x, W-x)}
-    width = min(limit[a.align], 1.16*length + 16)
-    if a.align == "right":
-        x -= width
-    if a.align == "center":
-        x -= width/2
-    return x, y-size*.67, width, size*1.34, size
+    w, h = a.extent
+    x -= {"left": 0, "center": w/2, "right": w}[a.align]
+    return x, y-h/2, w, h, a.size
+
+
+def intersects(start, end, bounds, pad):
+    """Clip a finite segment to the padded label rectangle on each axis."""
+    lo, hi = 0., 1.
+    for a, b, left, size in zip(start, end, bounds[:2], bounds[2:4]):
+        right = left+size+pad
+        left -= pad
+        if max(a, b) <= left or min(a, b) >= right:
+            return False
+        if a != b:
+            u, v = (left-a)/(b-a), (right-a)/(b-a)
+            lo, hi = max(lo, min(u, v)), min(hi, max(u, v))
+            if lo > hi:
+                return False
+    return True
+
+
+def arrowhead(points):
+    """Triangle enclosing the TikZ tip, also used for native arrowheads."""
+    (u, v), (x, y) = points[-2:]
+    length = math.hypot(x-u, y-v)
+    dx, dy = (x-u)/length, (y-v)/length
+    return [(x, y)]+[(x-10.5*dx+sign*4.5*dy, y-10.5*dy-sign*4.5*dx) for sign in (-1, 1)]
+
+
+def native_items(items):
+    # Office and mxGraph scale default arrowheads with stroke width, swallowing
+    # short shafts. Split out a true-size, editable tip in the same group.
+    for a in items:
+        if a.arrow:
+            tip = arrowhead(a.points)
+            stop = tuple(.2*x+.4*y+.4*z for x, y, z in zip(*tip))
+            yield replace(a, points=a.points[:-1]+[stop], arrow=False)
+            yield Item(a.group, "polygon", tip, fill=a.stroke)
+        else:
+            yield a
+
+
+def near_geometry(a, bounds):
+    # Borders of filled label backgrounds count too. Only the uniform interior
+    # of a container or badge may sit behind its own text.
+    pad = CLEARANCE + (a.width/2 if a.stroke else 0)
+    pts = a.points
+    x, y = pts[0]
+    if a.kind == "dot":
+        left, top, w, h, _ = bounds
+        return math.hypot(max(0, left-x, x-left-w), max(0, top-y, y-top-h)) < a.radius+pad
+    if a.kind in ("rect", "image"):
+        w, h = pts[1]
+        pts = [(x, y), (x+w, y), (x+w, y+h), (x, y+h), (x, y)]
+        left, top, width, height, _ = bounds
+        if x <= left <= x+w and y <= top <= y+h:
+            if a.kind == "image":
+                return True
+            if a.radius:
+                # Keep even the padded corners inside a rounded container.
+                dx = min(left-x, x+w-left-width)-pad
+                dy = min(top-y, y+h-top-height)-pad
+                if math.hypot(max(0, a.radius-dx), max(0, a.radius-dy)) > a.radius:
+                    return True
+    elif a.kind == "polygon":
+        pts = pts+[pts[0]]
+        # A label wholly inside a filled plot would miss every edge.
+        left, top = bounds[:2]
+        if a.fill and sum((v > top) != (t > top) and
+                          left < u+(s-u)*(top-v)/(t-v)
+                          for (u, v), (s, t) in itertools.pairwise(pts)) % 2:
+            return True
+    if a.arrow:
+        if any(intersects(p, q, bounds, CLEARANCE) for p, q in itertools.combinations(arrowhead(pts), 2)):
+            return True
+    return any(intersects(p, q, bounds, pad) for p, q in itertools.pairwise(pts))
+
+
+def check_geometry(items, folder):
+    labels = measure_labels(items, folder)
+    geometry = [a for a in items if a.kind != "text"]
+    failures = []
+    for i, label in enumerate(labels):
+        bounds = label_bounds(label)
+        x, y, w, h, size = bounds
+        if size not in (HEAD, BODY, NOTE) or min(x, y, W-x-w, H-y-h) < CLEARANCE:
+            failures.append(f"font or margin: {label.native}")
+        for other in labels[:i]:
+            u, v, width, height, _ = label_bounds(other)
+            if x < u+width and u < x+w and y < v+height and v < y+h:
+                failures.append(f"overlap: {other.native} / {label.native}")
+        for shape in geometry:
+            if near_geometry(shape, bounds):
+                failures.append(f"clearance: {label.native} / {shape.kind} {shape.points[:2]}")
+    if failures:
+        raise ValueError("\n".join(failures))
+    print(f"{len(labels)} measured labels, no overlaps, 0.8 mm artwork clearance")
 
 
 def powerpoint(items, folder):
@@ -885,6 +1041,9 @@ def powerpoint(items, folder):
 
     def textbox(a):
         x, y, w, h, size = label_bounds(a)
+        # Office renders baseline-shifted runs at 58% of the declared size.
+        # Compensate for that and the extra leading in mixed-size paragraphs.
+        y -= 8.5 if "_{" in a.native or "^{" in a.native else 1.4
         box = shapes.add_textbox(*xy((x, y)), u(w), u(h))
         tf = box.text_frame
         tf.margin_top = tf.margin_bottom = tf.margin_left = tf.margin_right = 0
@@ -893,15 +1052,15 @@ def powerpoint(items, folder):
         p = tf.paragraphs[0]
         p.alignment = getattr(PP_ALIGN, a.align.upper())
         p.space_before = p.space_after = Pt(0)
-        for s, script in runs(a.native):
+        for s, script, rgb, is_bold in native_runs(a):
             run = p.add_run()
             run.text = s
-            run.font.name = "Arial"
-            run.font.size = u(size)
-            run.font.bold = a.bold
-            run.font.color.rgb = RGBColor.from_string(a.fill)
+            run.font.name = a.native_font
+            run.font.size = u(NOTE/.58 if script else size)
+            run.font.bold = is_bold
+            run.font.color.rgb = RGBColor.from_string(rgb)
             if script:
-                run._r.get_or_add_rPr().set("baseline", "-22000" if script == "sub" else "30000")
+                run._r.get_or_add_rPr().set("baseline", "-10500" if script == "sub" else "16500")
         return box
 
     def add(a):
@@ -932,10 +1091,6 @@ def powerpoint(items, folder):
             shape.line.width = u(a.width)
             if a.dashed:
                 shape.line.dash_style = MSO_LINE_DASH_STYLE.DASH
-            if a.arrow:
-                tip = OxmlElement("a:tailEnd")
-                tip.set("type", "triangle")
-                shape.line._get_or_add_ln().append(tip)
         # Some Impress versions apply default theme shadows even with an empty effect list.
         shape.shadow.inherit = False
         for ref in shape._element.xpath("./p:style/a:effectRef"):
@@ -993,7 +1148,7 @@ def drawio(items, folder):
         if a.kind == "line":
             cell.set("edge", "1")
             style += (f"edgeStyle=none;rounded={int(bool(a.radius))};dashed={int(a.dashed)};"
-                      f"startArrow=none;endArrow={'block' if a.arrow else 'none'};endSize=10;")
+                      "startArrow=none;endArrow=none;")
             geom.set("relative", "1")
             for which, (x, y) in zip(("sourcePoint", "targetPoint"), (a.points[0], a.points[-1])):
                 ET.SubElement(geom, "mxPoint", {"as": which}, x=str(x), y=str(y))
@@ -1007,11 +1162,19 @@ def drawio(items, folder):
             if a.kind == "text":
                 x, y, w, h, size = label_bounds(a)
                 style = (f"text;html=1;whiteSpace=nowrap;align={a.align};verticalAlign=middle;"
-                         f"fontFamily=Arial;fontSize={size:.2f};fontColor=#{a.fill};"
+                         f"fontFamily={a.native_font};fontSize={size:.2f};fontColor=#{a.fill};"
                          f"fontStyle={int(a.bold)};spacing=0;strokeColor=none;fillColor=none;")
-                cell.set("value", "".join(
-                    f"<{sub}>{html.escape(txt)}</{sub}>" if sub else html.escape(txt)
-                    for txt, sub in runs(a.native)).replace("  ", "&nbsp;&nbsp;"))
+                spans = []
+                for txt, sub, rgb, is_bold in native_runs(a):
+                    span = html.escape(txt)
+                    if is_bold and not a.bold:
+                        span = f"<b>{span}</b>"
+                    if sub:
+                        span = f'<{sub} style="font-size:{NOTE:.2f}px">{span}</{sub}>'
+                    if rgb != a.fill:
+                        span = f'<span style="color:#{rgb}">{span}</span>'
+                    spans.append(span)
+                cell.set("value", "".join(spans).replace("  ", "&nbsp;&nbsp;"))
             elif a.kind == "dot":
                 style += "shape=ellipse;perimeter=ellipsePerimeter;"
                 x, y, w, h = x-a.radius, y-a.radius, 2*a.radius, 2*a.radius
@@ -1040,9 +1203,11 @@ def main():
     items = build()
     if len(sys.argv) > 1 and sys.argv[1] == "--export":
         folder = Path(sys.argv[2])
+        check_geometry(items, folder)
         render(folder)
-        powerpoint(items, folder)
-        drawio(items, folder)
+        native = list(native_items(items))
+        powerpoint(native, folder)
+        drawio(native, folder)
         return
     with tempfile.TemporaryDirectory(prefix="figB0-") as tmp:
         folder = Path(tmp)
@@ -1052,7 +1217,7 @@ def main():
             path = PAPER/"assets"/name
             if path.is_symlink() or not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != digest:
                 raise ValueError(f"Expected original, regular PNG asset: {path}")
-            shutil.copy2(path, folder/"assets"/name)
+            shutil.copyfile(path, folder/"assets"/name)
         tikz(items, folder/(NAME+".tex"))
         compile_pdf(folder)
         subprocess.run([executable("uv"), "run", "--with", "pymupdf==2.3", "--with",
