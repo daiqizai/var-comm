@@ -1,23 +1,28 @@
-\begin{table*}[t]
+\begin{table}[!t]
 \centering
-\caption{Parameter Count, Standard Square-QAM Grid Distance, and Audited 300-Image Frame-Power Distribution on Disjoint \texttt{ImageNet-Clean300} ($\mathrm{CBR}=1/48$, $k=32$, $10$~dB Operating Point; Zero Test-Time Contraction; Mixed \texttt{SC-PBA} Includes Unit-Energy Reserved QPSK Control Slots)}
+\caption{Parameter Count and Unscaled $300$-Image \texttt{Clean300} Frame-Power Audit at $10$~dB AWGN ($\mathrm{CBR}=1/48$; Matched $P_{\mathrm{frame}}/N_0$ Error $<1.1\times 10^{-6}$~dB Across $1{,}506$ Digital Cells)}
 \label{tab:power_audit}
-\footnotesize
-\setlength{\tabcolsep}{5.0pt}
-\renewcommand{\arraystretch}{1.04}
-\resizebox{\textwidth}{!}{%
-\begin{tabular}{lccccccc}
+\scriptsize
+\setlength{\tabcolsep}{3.0pt}
+\renewcommand{\arraystretch}{0.99}
+\fitwidth{\columnwidth}{%
+\begin{tabular}{lccccc}
 \toprule
-Digital Transceiver / Mode & Exact Params & Audited Frames & Mean $\mathbb{E}[|s|^2]$ & P95 Power & P99 Power & Max Power & Max QAM Grid Dist. \\
+Model / Mode & Params & Mean & P95 & P99 & Max \\
 \midrule
-SwinJSCC-16QAM (4 bit/sym, MSE) & 33,149,904 & 300 & 0.9503 & 1.0995 & 1.1553 & 1.1783 & 0.0000000 \\
-SwinJSCC-64QAM (6 bit/sym, MSE) & 33,149,904 & 300 & 0.9548 & 1.1500 & 1.2010 & 1.2448 & 0.0000000 \\
-Swin-VQ-16QAM-Flow (4 bit/sym, 2D VQ+Flow) & 36,654,032 & 300 & 0.8889 & 0.9778 & 1.0348 & 1.0457 & 0.0000000 \\
-\textbf{Ours: Swin-NQ+UCLR (QPSK, 2 bit/sym)} & 36,654,015 & 300 & 1.0000 & 1.0000 & 1.0000 & 1.0000 & 0.0000000 \\
-\textbf{Ours: Swin-NQ+UCLR (16-QAM, 4 bit/sym)} & 36,654,015 & 300 & 0.9240 & 1.0872 & 1.1323 & 1.1447 & 0.0000000 \\
-\textbf{Ours: Swin-NQ+UCLR (64-QAM, 6 bit/sym)} & 36,654,015 & 300 & 0.9032 & 1.1204 & 1.1758 & 1.1937 & 0.0000000 \\
-\textbf{Ours: Swin-NQ+UCLR (256-QAM, 8 bit/sym)} & 36,654,015 & 300 & 0.8976 & 1.1336 & 1.1901 & 1.2113 & 0.0000000 \\
-\textbf{Ours: Swin-NQ+UCLR+SC-PBA (Mixed $\le$4 bit/sym)} & 36,840,512 & 300 & 0.9457 & 1.0629 & 1.0974 & 1.1104 & 0.0000000 \\
+SwinJSCC-16Q-Perc & 33.150M & 0.832 & 0.916 & 0.947 & 0.981 \\
+SwinJSCC-64Q-Perc & 33.150M & 0.840 & 0.957 & 0.999 & 1.021 \\
+DeepJSCC-Q (16Q)~\cite{tung2022deepjsccq} & 33.150M & 0.915 & 1.090 & 1.199 & 1.266 \\
+DeepJSCC-Q (64Q)~\cite{tung2022deepjsccq} & 33.150M & 0.888 & 0.965 & 0.980 & 0.987 \\
+Ours w/o UCLR (16Q) & 33.150M & 0.851 & 0.968 & 0.996 & 1.026 \\
+Ours w/o UCLR (64Q) & 33.150M & 0.806 & 0.940 & 0.986 & 1.024 \\
+\midrule
+Swin-VQ-16Q + UCLR & 36.654M & 0.871 & 0.968 & 0.994 & 1.063 \\
+\textbf{Ours (QPSK, 2 bit/sym)} & 36.654M & 1.000 & 1.000 & 1.000 & 1.000 \\
+\textbf{Ours (16Q, 4 bit/sym)} & 36.654M & 0.853 & 0.968 & 0.996 & 1.017 \\
+\textbf{Ours (64Q, 6 bit/sym)} & 36.654M & 0.809 & 0.941 & 0.985 & 1.012 \\
+\textbf{Ours (256Q, 8 bit/sym)} & 36.654M & 0.795 & 0.931 & 0.980 & 1.001 \\
+\textbf{Ours Stage-2 (16Q)} & 36.841M & 0.863 & 0.965 & 0.996 & 1.006 \\
 \bottomrule
 \end{tabular}}
-\end{table*}
+\end{table}

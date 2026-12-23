@@ -1,362 +1,347 @@
 \usepackage{amsmath,amssymb,graphicx,booktabs,cite,url}
 \usepackage[hidelinks]{hyperref}
 \urlstyle{same}
-\newtheorem{proposition}{Proposition}
-\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newtheorem{remark}{Remark}
 \newcommand{\E}{\mathbb{E}}
 \newcommand{\Var}{\operatorname{Var}}
 \newcommand{\sg}{\operatorname{sg}}
 \newcommand{\clip}{\operatorname{clip}}
-\newcommand{\art}[1]{\includegraphics[width=0.92\textwidth]{figures/#1.pdf}}
-\newcommand{\artsm}[1]{\includegraphics[width=0.88\textwidth]{figures/#1.pdf}}
+\newcommand{\art}[1]{\includegraphics[width=0.70\textwidth]{figures/#1.pdf}}
+\newcommand{\artsm}[1]{\includegraphics[width=0.68\textwidth]{figures/#1.pdf}}
+\newsavebox{\tblbox}
+\newcommand{\fitwidth}[2]{%
+  \sbox{\tblbox}{#2}%
+  \ifdim\wd\tblbox>#1\resizebox{#1}{!}{\usebox{\tblbox}}\else\usebox{\tblbox}\fi}
 \setlength{\emergencystretch}{1.6em}
-\setlength{\textfloatsep}{8pt plus 2pt minus 2pt}
-\setlength{\dbltextfloatsep}{8pt plus 2pt minus 2pt}
-\setlength{\floatsep}{6pt plus 2pt minus 2pt}
-\setlength{\dblfloatsep}{6pt plus 2pt minus 2pt}
+\setlength{\textfloatsep}{5pt plus 2pt minus 2pt}
+\setlength{\dbltextfloatsep}{5pt plus 2pt minus 2pt}
+\setlength{\floatsep}{4pt plus 2pt minus 2pt}
+\setlength{\dblfloatsep}{4pt plus 2pt minus 2pt}
+\AtBeginDocument{%
+  \setlength{\abovedisplayskip}{5pt plus 1.5pt minus 1.5pt}%
+  \setlength{\belowdisplayskip}{5pt plus 1.5pt minus 1.5pt}%
+  \setlength{\abovedisplayshortskip}{3pt plus 1pt minus 1pt}%
+  \setlength{\belowdisplayshortskip}{3pt plus 1pt minus 1pt}%
+}
 \renewcommand{\dbltopfraction}{.95}
 \renewcommand{\textfraction}{.04}
-\renewcommand{\dblfloatpagefraction}{.80}
+\renewcommand{\dblfloatpagefraction}{.82}
 
 \begin{document}
 
-\title{Prefix-Nested QAM for Digital Semantic Image Transmission With Uncertainty-Aware Latent Refinement and Semantic Subband Routing}
+\title{Single-Checkpoint Prefix-Nested QAM for Digital Semantic Image Transmission With Soft Posterior Restoration and Spatial-Variance Subband Routing}
 
 \author{Lu~Liu%
-\thanks{Manuscript prepared for initial submission to the \emph{IEEE Transactions on Cognitive Communications and Networking}. L.~Liu is with the Department of Electronic and Information Engineering (corresponding author e-mail: \texttt{liulu@example.edu}; affiliation and grant details to be finalized prior to submission). Reproducible source code, dataset manifests, and programmatic table/figure generators are available on the \texttt{codex/routeB-swin-nq-uclr} branch of \url{https://github.com/daiqizai/var-comm}.}}
+\thanks{The author is with the School of Information and Communication Engineering. Reproducible source code, deterministic training and evaluation pipelines, and SHA-256 dataset manifests are available at \url{https://github.com/daiqizai/var-comm}.}}
 
 \maketitle
 
 \begin{abstract}
-Digital semantic image communication must emit standardized quadrature amplitude modulation (QAM) symbols while avoiding the low-signal-to-noise-ratio (SNR) cliff of separated coding and the codebook rigidity of vector quantization. We propose a codebook-free prefix-nested semantic transceiver on a pretrained \texttt{SwinJSCC} backbone (\texttt{Swin-NQ}), paired with a two-step uncertainty-conditioned latent refiner (\texttt{UCLR}) and semantic-channel prefix bit allocation (\texttt{SC-PBA}). Normalized latent coordinates map via bitwise dyadic right-shifts onto exact \{QPSK, 16-QAM, 64-QAM, 256-QAM\} grids ($0.0$ grid error) from one checkpoint. A factorized 1D Gaussian soft posterior extracts conditional means and a dual-source uncertainty map combining channel-noise dispersion with $1/(3L^2)$ quantization-bin variance ($r_{\mathrm{cube}}=0.9835$ against subband root-mean-square error). Conditioned on this map, \texttt{UCLR} denoises active channels, de-staircases coarse bins, and inpaints $70\%$--$95\%$ truncated channels in two shared-network steps ($34.7$~ms deployment latency at $256^2$). Over multipath links, \texttt{SC-PBA} pairs Hardy--Littlewood--P\'olya subband routing with single-pass discrete convex prefix allocation over a noisy Reed--Muller $\mathrm{RM}(1,4)$ QPSK control channel. Matched \texttt{16-QAM} slicing improves \texttt{Kodak24} PSNR by $+0.24$--$0.27$~dB at $4$--$10$~dB and reduces LPIPS/DISTS across all seven AWGN SNRs, while parameter-free variance routing with a $45$-bit header gains $+0.88$~dB and $+7.67$~percentage points Top-1 at $8$~dB fading ($+1.24$~dB under $-10$~dB CSI error).
+Deploying neural semantic image transceivers over commercial digital radios requires discrete symbols on standardized quadrature amplitude modulation (QAM) grids across hardware constellation ceilings, link bit budgets, and frequency-selective fading. We propose a digital semantic transceiver (\texttt{Swin-NQ}) on a pretrained \texttt{SwinJSCC} backbone, combining factorized 1D Bayesian soft demapping, a single-pass bottleneck restorer (\texttt{UCLR}), and zero-parameter spatial-variance subband routing. Applying $2^b$-level dyadic uniform scalar quantization after $\tanh$ companding allows one Stage-1 checkpoint to emit \{\text{QPSK}, \text{16-QAM}, \text{64-QAM}, \text{256-QAM}\} without vector-quantization (VQ) codebooks. A factorized 1D Gaussian soft posterior yields closed-form means and noise-plus-quantization uncertainty proxies ($\rho_{\mathrm{cube}}=0.9920$ across $300$ images), feeding a single-pass ($4.30$~ms isolated, $30.90$~ms AWGN end-to-end at $256^2$) restorer. Under per-frame matched $P_{\mathrm{frame}}/N_0$ and $6{,}600$-step perceptual training, our Stage-1 \texttt{16-QAM} slice outperforms capacity-matched 2D-VQ ($+0.29$~dB at $4$~dB, $+0.23$~dB at $10$~dB on \texttt{Kodak24}; pointwise $95\%$ CIs positive at $7/7$ \texttt{Kodak24} and $6/7$ \texttt{ImageNet-Clean300} SNRs) and a Swin-backbone \texttt{DeepJSCC-Q} adaptation ($+0.20$--$0.49$~dB, $7/7$ SNRs on both cohorts), while enabling fixed-payload cross-order crossovers. Over 3GPP \texttt{TDL-C}/\texttt{TDL-A} OFDM links using a shared Stage-2 checkpoint, $45$-bit CRC-aided Polar spatial-variance routing gains $+0.48$~dB (\texttt{Kodak24}) and $+0.39$--$0.43$~dB (\texttt{Clean300}) over symbol interleaving at $8$~dB, maintaining gains through $-15$~dB (\texttt{Kodak24}) and $-20$~dB (\texttt{Clean300}) estimation error under $-15$~dB feedback noise.
 \end{abstract}
 
 \begin{IEEEkeywords}
-Digital semantic communication, joint source--channel coding, nested quadrature amplitude modulation, Bayesian soft demapping, subband resource allocation.
+Digital semantic communication, joint source--channel coding, nested quadrature amplitude modulation, Bayesian soft demapping, multicarrier subband routing, 3GPP multipath fading.
 \end{IEEEkeywords}
 
 \section{Introduction}
-\IEEEPARstart{E}{nd-to-end} neural joint source--channel coding (JSCC) maps visual sources directly to noise-resilient latent representations, avoiding the catastrophic cliff effect suffered by separated source compression and channel coding when the link signal-to-noise ratio (SNR) drops below code-rate thresholds or when tight bandwidth budgets push transport capacity below source syntax headers~\cite{bourtsoulatze2019deep,kurka2020deepjsccf,xu2021adjscc,dai2022ntscc,yang2024swinjscc}. Yet most high-performing neural JSCC architectures---including attention-modulated \texttt{ADJSCC}~\cite{xu2021adjscc}, nonlinear transform coding \texttt{NTSCC}~\cite{dai2022ntscc}, and hierarchical window-attention \texttt{SwinJSCC}~\cite{yang2024swinjscc}---emit unconstrained continuous analog I/Q symbols. Deploying semantic transceivers over commercial digital radio front-ends requires discrete symbols conforming to standardized square-QAM constellation geometries $\{\text{QPSK}, \text{16-QAM}, \text{64-QAM}, \text{256-QAM}\}$~\cite{ts38211}.
+\IEEEPARstart{E}{nd-to-end} neural joint source--channel coding (JSCC) maps visual sources directly to noise-tolerant latent representations, avoiding the cliff effect suffered by separated source and channel coding when channel quality drops below decoding thresholds or forces aggressive pre-encoding downsampling~\cite{bourtsoulatze2019deep,kurka2020deepjsccf,xu2021adjscc,dai2022ntscc,yang2024swinjscc,gunduz2023beyond,xie2021deepsc}. Despite strong rate--distortion--perception tradeoffs, representative neural image transceivers---including \texttt{ADJSCC}~\cite{xu2021adjscc}, \texttt{NTSCC}~\cite{dai2022ntscc}, predictive adaptive JSCC~\cite{zhang2023predictive}, MIMO-JSCC~\cite{wu2024mimojscc}, and \texttt{SwinJSCC}~\cite{yang2024swinjscc}---emit unconstrained continuous analog I/Q symbols, whereas commercial wireless modems require discrete symbols on standardized square-QAM grids $\{\text{QPSK}, \text{16-QAM}, \text{64-QAM}, \text{256-QAM}\}$~\cite{ts38211}.
 
-Bridging continuous semantic features and discrete square-QAM constellations exposes three unresolved tensions:
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.83\textwidth]{figures/figB0_system_architecture.pdf}
+\caption{System architecture of the proposed digital semantic transceiver. \textbf{Top:} End-to-end TX/RX pipeline combining pretrained \texttt{SwinJSCC} with (1) codebook-free dyadic prefix-nested QAM (\texttt{Swin-NQ}), (2a/2b) zero-parameter spatial-variance subband routing and noisy short-block control decoding over 16-subband OFDM, and (3a/3b) factorized 1D Bayesian soft demapping with single-pass ($N=1$, $4.30$~ms isolated) bottleneck restoration (\texttt{UCLR}). \textbf{Bottom:} Physical mechanisms and verified metrics ($4$~dB \texttt{Kodak24} 16-QAM AWGN gains; $8$~dB \texttt{TDL-C} routing and $3$-seed mean ROI gain over symbol interleaving, with single-seed \texttt{kodim23} AMC vs. routed ROI inset).}
+\label{fig:arch}
+\end{figure*}
+
+Bridging continuous semantic representations and standardized digital constellations under deployment constraints exposes three intertwined challenges (Fig.~\ref{fig:arch}):
 \begin{enumerate}
-\item \emph{Cross-Order Rigidity and Codebook Overhead:} Existing digital JSCC schemes map latents to constellations via constellation-constrained soft-to-hard quantization~\cite{tung2022deepjsccq}, multi-codebook vector quantization (VQ)~\cite{shin2025escmvq}, residual VQ~\cite{cao2026semqam}, or categorical variational heads~\cite{bo2024jcm}. Learned VQ codebooks require commitment losses and codebook maintenance to prevent index collapse~\cite{mentzer2024fsq}, scale awkwardly to $256$-QAM, and lack dyadic prefix nesting across orders, requiring multiple codebooks or heads to switch or spatially mix $\{\text{QPSK},\dots,\text{256-QAM}\}$.
-\item \emph{Receiver Information Loss and Dual-Source Uncertainty Blindness:} Hard maximum-likelihood (ML) constellation slicing discards soft symbol reliability at low SNR. Moreover, in rate-adaptive semantic codecs where $90\%$--$95\%$ of bottleneck channels are dropped at ultra-low channel bandwidth ratios ($\mathrm{CBR}\in\{1/96, 1/48\}$) under perception--distortion tradeoffs~\cite{blau2018perception,erdemir2023generative}, latent restoration faces two \emph{orthogonal} uncertainty sources: channel-noise dispersion (dominant at low SNR on dense grids) and finite-bin quantization error (dominant at high SNR on coarse grids such as QPSK). Multi-step diffusion/flow samplers incur $>200$~ms latency, whereas standard feed-forward decoders lack calibrated reliability maps across noisy, coarsely quantized, and truncated channels.
-\item \emph{Channel-Blind vs. Idealized Multipath Adaptation:} Over frequency-selective multipath orthogonal frequency-division multiplexing (OFDM) channels, uniform fixed-order modulation exposes salient foreground blocks to deep subband fades, whereas physical-layer adaptive modulation and coding (AMC) allocates bits purely by subband SNR. Conversely, cross-layer schedulers that assume zero-overhead, error-free control signaling omit the bit budget and decoding errors of transmitting block permutations and order maps over the fading link under imperfect channel state information (CSI).
+\item \emph{Single-Model Multi-Order Compatibility Without Codebooks:} Digital JSCC schemes discretize features via soft-to-hard 2D constellation quantization (DeepJSCC-Q)~\cite{tung2022deepjsccq}, task-oriented modulation~\cite{xie2023rib}, variational categorical heads (\texttt{JCM})~\cite{bo2024jcm}, masked or multi-codebook VQ (\texttt{ESC-MVQ})~\cite{hu2023maskedvq,shin2026escmvq}, or residual VQ (\texttt{SemQAM})~\cite{cao2026semqam}. Learned codebooks require commitment losses to prevent index collapse~\cite{vandenoord2017vqvae,esser2021vqgan,mentzer2024fsq}, scale poorly to $256$-QAM, and bind each trained head to one order, whereas practical radios switch from QPSK to 256-QAM under RF error-vector-magnitude (EVM) ceilings and fixed bit budgets.
+\item \emph{Soft Reliability and Single-Pass Bottleneck Restoration:} Hard maximum-likelihood (ML) slicing discards symbol reliability at low signal-to-noise ratios (SNRs). Moreover, in rate-adaptive semantic codecs where $70\%$--$95\%$ of bottleneck channels are truncated at low channel bandwidth ratios ($\mathrm{CBR}$ from $1/96$ to $1/16$)~\cite{blau2018perception,erdemir2023generative}, iterative diffusion denoisers and posterior samplers such as \texttt{CDDM}~\cite{wu2024cddm} and \texttt{DiffCom}~\cite{wang2025diffcom} incur multi-step latency, motivating closed-form soft demapping paired with single-pass bottleneck restoration.
+\item \emph{Multipath Scheduling Beyond Symbol Interleaving With Billed Control:} Over frequency-selective orthogonal frequency-division multiplexing (OFDM) channels~\cite{yang2022ofdmjscc}, naive block-per-subband mapping exposes salient regions to deep fades, whereas symbol-level frequency interleaving spreads fades uniformly across blocks at zero signaling cost. Cross-layer routing beats interleaving only if prioritizing high-activity spatial blocks onto strong subbands survives control-slot puncturing, short-block header errors, and imperfect channel state information (CSI) under time- and frequency-division duplexing (TDD/FDD).
 \end{enumerate}
 
-To address these tensions at the semantic-constellation interface, we propose \textbf{\texttt{Swin-NQ + UCLR + SC-PBA}} upon a pretrained $33.07$M-parameter \texttt{SwinJSCC} backbone~\cite{yang2024swinjscc}. Our main contributions are threefold:
+To address these challenges within a unified transceiver family, we propose prefix-nested QAM quantization (\textbf{\texttt{Swin-NQ}}) with factorized 1D soft posterior restoration (\textbf{\texttt{UCLR}}) and overhead-billed spatial-variance subband routing upon a pretrained \texttt{SwinJSCC} backbone~\cite{yang2024swinjscc}. Our main contributions are:
 \begin{enumerate}
-\item \emph{Codebook-Free Prefix-Nested QAM and Soft Posterior Bridge:} \texttt{Swin-NQ} projects normalized active channels onto $[0,1)$ and obtains all four square-QAM orders $\{\text{QPSK},\dots,\text{256-QAM}\}$ via parameter-free bitwise right-shifts of a 4-bit dyadic index ($0.0$ grid distance) under a symmetric dual-Lagrange average frame-power constraint. At the receiver, a factorized 1D Gaussian soft posterior computes closed-form conditional means and a dual-source uncertainty variance ($\sigma_{\mathrm{tot}}^2 = v_{\mathrm{post}} + \frac{1}{3L^2}$ before numerical stabilization) that correlates with empirical subband root-mean-square error (RMSE) at $r_{\mathrm{cube}}=0.9835$ on the first $64$ \texttt{Clean300} images under $8$~dB multipath fading. Even when locked to its matched \texttt{16-QAM} ($4$~bit/sym) slice, our single 4-order checkpoint improves \texttt{Kodak24} PSNR by $+0.243$ and $+0.267$~dB at $4$ and $10$~dB and reduces LPIPS and DISTS across all seven tested AWGN SNRs relative to a capacity-matched ($36.654$M) 2D-VQ Gray-16-QAM + Flow baseline.
-\item \emph{Decoder-Coupled Two-Step Uncertainty-Conditioned Latent Refiner (\texttt{UCLR}):} Operating in the 320-channel Swin bottleneck in two shared-network evaluations ($34.68$~ms deployment latency at $256\times 256$), \texttt{UCLR} denoises active channels, de-staircases coarse bins, and inpaints up to $95\%$ dropped channels ($\mathrm{CBR}=1/96$, improving \texttt{Clean300} Top-1 by $+3.3$ to $+5.7$~percentage points (pp) over a no-refiner baseline). At identical parameter count ($36{,}654{,}015$), end-to-end decoder-coupled training outperforms adding an auxiliary straight-line flow-matching velocity loss~\cite{lipman2023flow} across $7/8$ $(\mathrm{CBR},\mathrm{SNR})$ regimes on PSNR and all $8/8$ regimes on LPIPS.
-\item \emph{Conditionally Optimal Multipath Scheduling With Noisy $\mathrm{RM}(1,4)$ Control:} \texttt{SC-PBA} combines conditionally optimal common-order Hardy--Littlewood--P\'olya (HLP) subband priority routing (\textbf{Proposition~1}) with conditionally optimal single-pass Top-$K$ discrete convex prefix bit allocation (\textbf{Theorem~1}, matching dynamic programming within $2.7\times 10^{-7}$ across verified $8$~dB policies), signaled via a $45$-bit Lehmer permutation header over a noisy first-order Reed--Muller $\mathrm{RM}(1,4)$ $[16,5,d_{\min}=8]$ QPSK control channel ($+2.87$~ms overhead). A 13-row causal ablation shows that fixed-order semantic routing captures the majority of selective-fading gains, and a parameter-free latent-variance router ($3.9609$~bit/sym billed) achieves $+0.882$~dB PSNR and $+7.67$~pp Top-1 gain at $8$~dB fading while retaining $+1.24$~dB gain over channel-only AMC under nominal $-10$~dB CSI error.
+\item \emph{Codebook-Free Prefix-Nested QAM Transceiver:} Pairing $\tanh$ companding with $2^b$-level dyadic uniform scalar quantization onto 3GPP TS~38.211 PAM coordinates~\cite{ts38211} under frame-power regularization lets one Stage-1 checkpoint emit \{\text{QPSK}, \text{16-QAM}, \text{64-QAM}, \text{256-QAM}\} without codebooks. Under per-frame matched $P_{\mathrm{frame}}/N_0$ and $6{,}600$-step perceptual training, our Stage-1 \texttt{16-QAM} slice beats capacity-matched Gray-aligned 2D-VQ ($+0.29$~dB at $4$~dB, $+0.23$~dB at $10$~dB on \texttt{Kodak24}; pointwise paired $95\%$ bootstrap confidence intervals (CIs) positive at $7/7$ \texttt{Kodak24} SNRs across PSNR/LPIPS/DISTS and $6/7$ \texttt{ImageNet-Clean300} SNRs on PSNR/LPIPS plus $7/7$ on DISTS) and a Swin-backbone \texttt{DeepJSCC-Q} adaptation~\cite{tung2022deepjsccq} ($+0.20$--$0.49$~dB, $7/7$ SNRs on both cohorts), while enabling fixed-payload (\texttt{Iso-Bit}) cross-order crossovers.
+\item \emph{Factorized 1D Soft Posterior and Single-Pass Bottleneck Restorer:} Separable square-QAM geometry reduces soft demapping from $M$ 2D distances to $2\sqrt{M}$ 1D evaluations, yielding closed-form means and a noise-plus-quantization uncertainty proxy ($\rho_{\mathrm{cube}}=0.9920$ across $4{,}800$ subbands on $300$ \texttt{Clean300} images). Independently retrained $6{,}600$-step ablations show 1D soft demapping beats retrained Hard-ML by $+0.57$--$0.74$~dB ($-2$~dB QPSK AWGN) and $+0.24$--$0.48$~dB (3GPP \texttt{TDL-C}), while a single-pass ($N=1$, $4.30$~ms isolated, $30.90$~ms / $32.4$~frames/s AWGN GPU) restorer matches a two-pass design ($34.91$~ms) and gains $+0.04$--$0.19$~dB over no restorer.
+\item \emph{Overhead-Billed Spatial-Variance Subband Routing Over 3GPP Multipath Links:} Over 24-tap 3GPP TR~38.901 \texttt{TDL-C}, 23-tap \texttt{TDL-A}~\cite{tr38901}, and 4-tap Rayleigh OFDM links sharing one Stage-2 checkpoint, benchmarking zero-parameter spatial-variance Hardy--Littlewood--P\'olya (HLP) routing against symbol interleaving, implicit channel-order routing, adaptive modulation, and mixed-order bit loading shows fixed-order $45$-bit variance routing captures the dominant selective-fading gain at $4.0$~bit/sym. Coding the $45$-bit Lehmer header with a joint 5G-NR-style CRC-6-aided Polar codeword~\cite{arikan2009polar,tal2015scl,ts38212} over $80$ reserved QPSK slots ($3.9609$~bit/sym billed) cuts $4$~dB \texttt{TDL-C} header frame error rate (FER) by $4.1\times$ ($15.3\%\to 3.7\%$) with $0/432$ errors at $8$~dB ($0.69\%$ $95\%$ Clopper--Pearson bound), gaining $+0.48$~dB (\texttt{Kodak24}) and $+0.39$--$0.43$~dB (\texttt{Clean300}) over symbol interleaving at $8$~dB while avoiding the $>10$~dB FDD collapse suffered by implicit routing through $-15$~dB CSI NMSE.
 \end{enumerate}
 
 \section{Related Work}
-\emph{Analog and Digital Neural JSCC:} \texttt{DeepJSCC}~\cite{bourtsoulatze2019deep} showed that convolutional autoencoders trained over AWGN and fading links avoid the cliff effect of separated compression and channel coding, inspiring SNR-adaptive \texttt{ADJSCC}~\cite{xu2021adjscc}, entropy-guided \texttt{NTSCC}~\cite{dai2022ntscc}, and shifted-window Transformer~\cite{liu2021swin} \texttt{SwinJSCC}~\cite{yang2024swinjscc}. For discrete constellations, \texttt{DeepJSCC-Q}~\cite{tung2022deepjsccq} introduced constellation-constrained soft-to-hard quantization, Bo \emph{et al.}~\cite{bo2024jcm} proposed variational categorical modulation (\texttt{JCM}) up to 64-QAM, \texttt{ESC-MVQ}~\cite{shin2025escmvq} used multi-codebook VQ across rates/SNRs, and \texttt{SemQAM}~\cite{cao2026semqam} combined high-dimensional residual VQ with transmitter-side conditional expectation modeling and generative decoding. In noiseless compression, Mentzer \emph{et al.}~\cite{mentzer2024fsq} eliminated VQ collapse via finite scalar quantization (\texttt{FSQ}), which however lacks unit-energy square-QAM geometry, dyadic cross-order prefix slicing, and wireless noise-plus-quantization posterior variance propagation.
+\subsection{Analog and Constellation-Constrained Neural JSCC}
+\texttt{DeepJSCC}~\cite{bourtsoulatze2019deep} and \texttt{DeepJSCC-f}~\cite{kurka2020deepjsccf} pioneered end-to-end convolutional wireless image transmission, motivating SNR-adaptive \texttt{ADJSCC}~\cite{xu2021adjscc}, hyperprior-guided \texttt{NTSCC}~\cite{dai2022ntscc,balle2018hyperprior}, and Swin-Transformer~\cite{liu2021swin} \texttt{SwinJSCC}~\cite{yang2024swinjscc}. For constellation compliance, \texttt{DeepJSCC-Q}~\cite{tung2022deepjsccq} introduced soft-to-hard 2D assignment over fixed QAM grids with KL utilization regularization; Xie \emph{et al.}~\cite{xie2023rib} proposed a digital robust information bottleneck; Bo \emph{et al.}~\cite{bo2024jcm} learned categorical modulation distributions up to 64-QAM (\texttt{JCM}); Hu \emph{et al.}~\cite{hu2023maskedvq} and Shin \emph{et al.}~\cite{shin2026escmvq} developed masked and multi-codebook VQ (\texttt{ESC-MVQ}); and \texttt{SemQAM}~\cite{cao2026semqam} combined residual VQ and receiver-side codebook learning with generative decoding.
 
-\emph{Perception--Distortion and Subband Adaptation:} Blau and Michaeli~\cite{blau2018perception} established the fundamental tradeoff between pixel distortion and perceptual quality, motivating perceptual/generative JSCC~\cite{erdemir2023generative,zhang2018lpips,ding2020dists}. While multi-step diffusion and flow matching~\cite{lipman2023flow} provide strong priors, reducing latent refinement to $N=2$ deterministic steps raises the question of whether auxiliary straight-line velocity supervision helps or hinders decoder-coupled perceptual training---which we audit at exact parameter parity. Over multipath links, unlike SNR-only 5G NR AMC~\cite{ts38214} or full-CSI matrix precoding, we operate at the modular semantic-constellation interface via HLP block-subband pairing~\cite{hardy1952inequalities}, discrete convex prefix allocation, and explicit noisy $\mathrm{RM}(1,4)$ control signaling~\cite{macwilliams1977codes,ts38212}.
+\emph{Positioning vs. \texttt{FSQ}, \texttt{DeepJSCC-Q}, and \texttt{HQAM}:} \texttt{Swin-NQ} applies $\tanh$ companding and $2^b$-level dyadic uniform scalar quantization onto standardized PAM levels with a straight-through estimator (STE)~\cite{bengio2013ste}. Unlike finite scalar quantization (\texttt{FSQ})~\cite{mentzer2024fsq}, which maps noiseless tokens to integer grids without power control or soft demapping, \texttt{Swin-NQ} enforces 3GPP QAM energy normalization and propagates closed-form 1D Gaussian channel posteriors. Compared with \texttt{DeepJSCC-Q}~\cite{tung2022deepjsccq}, which assigns 2D pairs to one fixed constellation and feeds raw noisy symbols to the decoder, \texttt{Swin-NQ} shares the nested decision boundaries of classical hierarchical QAM (\texttt{HQAM}) for unequal error protection (UEP)~\cite{ramchandran1993hdtv,vitthaladevuni2003hqam}, housing $\{\text{QPSK},\dots,\text{256-QAM}\}$ in one Stage-1 checkpoint with $O(\sqrt{M})$ 1D Bayesian demapping.
 
-\section{System Model and Problem Formulation}
-Consider transmitting an RGB image $\mathbf{x} \in [0,1]^{3 \times H \times W}$ ($H, W$ multiples of $128$, supporting $256\times 256$ and full-resolution $768\times 512$ / $512\times 768$ \texttt{Kodak24} images) over $N_{\mathrm{sym}}$ complex symbols at channel bandwidth ratio
+\subsection{Latent Restoration and Multicarrier Resource Allocation}
+The perception--distortion tradeoff~\cite{blau2018perception} motivated perceptual JSCC~\cite{erdemir2023generative} evaluated via LPIPS and DISTS~\cite{zhang2018lpips,ding2020dists}. For wireless denoising, \texttt{CDDM}~\cite{wu2024cddm} and \texttt{DiffCom}~\cite{wang2025diffcom} use multi-step diffusion priors~\cite{peebles2023dit,lipman2023flow}, whereas we pair 1D soft demapping with a single-pass ($4.30$~ms) \texttt{AdaLN-Zero} bottleneck restorer and run independently retrained ablations to avoid zero-retrain masking artifacts. Over multipath OFDM, Yang \emph{et al.}~\cite{yang2022ofdmjscc} integrated OFDM equalization into analog JSCC, while importance-aware rate/power allocation supports UEP semantic transmission~\cite{ramchandran1993hdtv,dai2022ntscc,zhang2023predictive}. Over standardized QAM frames, we combine HLP rearrangement~\cite{hardy1952inequalities} and marginal discrete bit-loading theory~\cite{fox1966marginal,chow1995dmt,campello1998bitloading} with billed Reed--Muller~\cite{macwilliams1977codes} and 5G-NR-style CRC-aided Polar headers~\cite{arikan2009polar,tal2015scl,ts38212}, benchmarking against symbol interleaving on 3GPP \texttt{TDL-C}/\texttt{TDL-A} channels~\cite{tr38901}.
+
+\section{System Model and Channel Formulation}
+Consider transmitting an RGB image $\mathbf{x} \in [0,1]^{3 \times H \times W}$ ($H, W$ multiples of $128$ with $HW$ divisible by $65{,}536$, e.g., $256\times 256$ or $768\times 512$, ensuring $N_f = HW/65{,}536 \in \mathbb{N}$ complete $16$-block frames) over $N_{\mathrm{sym}}$ complex QAM symbols at channel bandwidth ratio
 \begin{equation}
 \mathrm{CBR} = \frac{N_{\mathrm{sym}}}{3 H W} = \frac{k}{1536}, \quad k \in \{16, 32, 64, 96\},
 \label{eq:cbr}
 \end{equation}
-where $H_s = H/16$ and $W_s = W/16$ are the spatial dimensions of the $320$-channel \texttt{SwinJSCC} bottleneck $\mathbf{Z}_{\mathrm{clean}} \in \mathbb{R}^{320 \times H_s \times W_s}$, and $k$ active channels form $N_{\mathrm{sym}} = H_s W_s (k/2)$ complex symbols ($70\%$--$95\%$ channel truncation across $k\in\{96,\dots,16\}$; $90\%$ at primary benchmark $k=32$, $\mathrm{CBR}=1/48$).
+where $H_s = H/16$ and $W_s = W/16$ are the spatial dimensions of the $320$-channel \texttt{SwinJSCC} bottleneck $\mathbf{Z}_{\mathrm{clean}} \in \mathbb{R}^{320 \times H_s \times W_s}$, and $k$ active channels form $N_{\mathrm{sym}} = H_s W_s (k/2)$ complex symbols ($5\%$--$30\%$ active channels; $10\%$ at primary $\mathrm{CBR}=1/48, k=32$). At modulation order $M = 2^{2b}$ ($b \in \{1,2,3,4\}$ bits per real dimension), the uncoded payload is $B_{\mathrm{tot}} = 2 b N_{\mathrm{sym}}$ bits.
 
-\subsection{Standardized Nested QAM Grids and Symmetric Power Rule}
-Each transmitted symbol $s_i = s_{i,I} + j s_{i,Q}$ belongs to the standardized square $M$-QAM constellation $\mathcal{C}_M = \{a_I + j a_Q : a_I, a_Q \in \mathcal{A}_b\}$ with $M = 2^{2b} \in \{4, 16, 64, 256\}$ ($b \in \{1,2,3,4\}$, $L = 2^b \in \{2,4,8,16\}$ PAM levels). Following 3GPP TS~38.211~\cite{ts38211} constellation geometry,
+\subsection{Standardized Square-QAM Grids and Matched-\texorpdfstring{$P_{\mathrm{frame}}/N_0$}{Pframe/N0} Protocol}
+Each transmitted symbol $s_i = s_{i,I} + j s_{i,Q}$ belongs to the standardized square $M$-QAM constellation $\mathcal{C}_M = \{a_I + j a_Q : a_I, a_Q \in \mathcal{A}_b\}$ with $L = 2^b \in \{2,4,8,16\}$ PAM levels~\cite{ts38211}:
 \begin{equation}
 \mathcal{A}_b = \left\{ a_{b,m} = \frac{2m - (L - 1)}{\alpha_L} \;\middle|\; m \in \{0, 1, \dots, L-1\} \right\},
 \label{eq:pam_grid}
 \end{equation}
-with $\alpha_L = \sqrt{\frac{2}{3}(L^2 - 1)}$ so uniform symbol occupancy yields $\E[|s|^2] = 1$. Because learned encoders may induce non-uniform bin occupancy, every digital neural model is trained under the same long-term average frame-power objective
-\begin{equation}
-\E_{\mathbf{x}}\!\left[\frac{1}{N_{\mathrm{frame}}}\sum_{i=1}^{N_{\mathrm{frame}}} |s_i(\mathbf{x})|^2\right] \le 1.000,
-\label{eq:power_rule}
-\end{equation}
-via symmetric dual-Lagrange regularization ($P_{\mathrm{tgt}}=0.980$) with zero test-time amplitude contraction. At the audited $10$~dB operating point across all $300$ \texttt{ImageNet-Clean300} frames (Table~\ref{tab:power_audit}), every evaluated digital transceiver achieves empirical mean frame power $\le 1.0000$ and $0.0000000$ grid distance.
-
-\subsection{AWGN and Frequency-Selective Multipath OFDM Channels}
-Partitioning the $N_{\mathrm{sym}}$ frame symbols evenly across $S=16$ OFDM subbands ($N_{\mathrm{sb}} = N_{\mathrm{sym}}/16$), the received baseband signal on subband $s \in \{1,\dots,16\}$ is
-\begin{equation}
-y_{s,\ell} = h_s s_{s,\ell} + w_{s,\ell}, \quad w_{s,\ell} \sim \mathcal{CN}(0, N_0),
-\label{eq:channel}
-\end{equation}
-where $N_0 = 10^{-\mathrm{SNR}_{\mathrm{dB}}/10}$ is referenced to nominal unit symbol power. Under AWGN, $h_s \equiv 1$. Under multipath fading, $\mathbf{h} = [h_1,\dots,h_{16}]^\top$ is the 16-point DFT of a 4-tap Rayleigh power delay profile $\mathbf{p} = [0.52, 0.26, 0.14, 0.08]$ normalized to $\frac{1}{16}\sum_{s=1}^{16} |h_s|^2 = 1$. Imperfect CSI is modeled using nominal error-variance parameter $\eta = 10^{\mathrm{CSI\text{-}err}_{\mathrm{dB}}/10}$ via
-\begin{equation}
-\hat{h}_s = \sqrt{1 - \eta}\, h_s + e_s, \quad e_s \sim \mathcal{CN}(0, \eta),
-\label{eq:imperfect_csi}
-\end{equation}
-which induces realized estimation NMSE $\E[|\hat{h}_s - h_s|^2]/\E[|h_s|^2] = 2(1-\sqrt{1-\eta}) \approx \eta$ ($-9.89$~dB at nominal $-10$~dB). Regularized one-tap zero-forcing equalization $\tilde{y}_{s,\ell} = y_{s,\ell} / (\hat{h}_s + 10^{-6} e^{j\arg\hat{h}_s})$ uses the mismatch-aware approximate Gaussian demapper variance
-\begin{equation}
-\sigma_{\mathrm{eff},s}^2 = \frac{N_0 + \eta}{\max(|\hat{h}_s|^2, 10^{-5})},
-\label{eq:eff_var}
-\end{equation}
-reducing to exact $\sigma_{\mathrm{eff},s}^2 = N_0 / |h_s|^2$ under perfect CSI ($\eta = 0$).
+where $\alpha_L = \sqrt{\frac{2}{3}(L^2 - 1)}$ normalizes uniform occupancy to unit energy ($\E[|s|^2] = 1$). Because learned encoders induce non-uniform bin occupancy across SNRs, all digital neural models train under a frame-power regularizer targeting $P_{\mathrm{frame}}(\mathbf{x}) = \frac{1}{N_{\mathrm{frame}}}\sum_{i=1}^{N_{\mathrm{frame}}} |s_i(\mathbf{x})|^2$ near unity.
 
 \input{tables/tab1_power_audit}
+\begin{figure*}[!t]
+\centering
+\art{figB1_awgn_4order_curves}
+\caption{AWGN benchmark at $\mathrm{CBR}=1/48$ ($k=32$, per-frame matched $P_{\mathrm{frame}}/N_0$, $6{,}600$-step perceptual training): (a) full-resolution \texttt{Kodak24} PSNR, (b) \texttt{Kodak24} DISTS, (c) disjoint \texttt{ImageNet-Clean300} Top-1 accuracy, and (d) single-checkpoint \texttt{Iso-Bit} cross-order crossovers at $0.250$~bpp ($16{,}384$~bits) and $0.375$~bpp ($24{,}576$~bits) on \texttt{Clean300}.}
+\label{fig:awgn_main}
+\end{figure*}
 
-\section{Codebook-Free Prefix-Nested QAM, Soft Posterior Bridge, and \texttt{UCLR}}
-\subsection{Codebook-Free Dyadic Prefix-Nested QAM (\texttt{Swin-NQ})}
-Given image $\mathbf{x}$ and estimated mean link SNR $\bar{\gamma}_{\mathrm{dB}} = \frac{1}{16}\sum_{s=1}^{16} 10\log_{10}(\max(|\hat{h}_s|^2,10^{-5}) / N_0)$, the \texttt{SwinJSCC} encoder~\cite{yang2024swinjscc} (conditioned on clamped $\gamma_{\mathrm{Swin}}=\clip(\bar{\gamma}_{\mathrm{dB}},1,15)$ and $k_{\mathrm{Swin}}=\max(k,32)$, with patch embedding and stages 1--2 frozen) outputs $\mathbf{Z}_{\mathrm{clean}} \in \mathbb{R}^{320 \times H_s \times W_s}$. Let $\mathcal{I}_k \subset \{1,\dots,320\}$ denote the nested active channel sets ($\mathcal{I}_{16} \subset \mathcal{I}_{32} \subset \mathcal{I}_{64} \subset \mathcal{I}_{96}$) with fixed scalar RMS $\tau_k \in \{2.155, 2.116, 1.757, 1.567\}$ calibrated once on \texttt{train\_15k[:48]}. A 96-channel depthwise-pointwise residual adapter $\mathcal{A}_{\mathrm{pre}}$ with affine parameters $(\boldsymbol{\gamma}_{\mathrm{pre}}, \boldsymbol{\beta}_{\mathrm{pre}})$ (initialized to $0.72$ and $0$) yields pre-quantizer coordinates
+At $10$~dB on \texttt{Clean300}, unscaled mean frame powers span $0.795$--$1.000$ ($P_{99} \le 1.000$ across all \texttt{Swin-NQ} slices; Table~\ref{tab:power_audit}), whereas at $-2$~dB SNR-conditioned encoding pushes unscaled \texttt{Clean300} 16-QAM mean power to $1.103$ ($P_{99}=1.267$; $1.051$ mean for \texttt{Kodak24} 256-QAM). To eliminate empirical transmit-power offsets as an evaluation confound while keeping symbols on the unscaled grid $\mathcal{C}_M$, primary benchmarks match the \emph{per-frame pre-fading transmit-symbol-to-noise ratio} $P_{\mathrm{frame}}(\mathbf{x})/N_{0,\mathrm{frame}}$ by setting
 \begin{equation}
-\mathbf{U} = \frac{\mathcal{A}_{\mathrm{pre}}(\mathbf{Z}_{\mathrm{clean}}[\mathcal{I}_k])}{\tau_k} \odot \boldsymbol{\gamma}_{\mathrm{pre},1:k} + \boldsymbol{\beta}_{\mathrm{pre},1:k},
+N_{0,\mathrm{frame}} = P_{\mathrm{frame}}(\mathbf{x}) \cdot 10^{-\mathrm{SNR}_{\mathrm{dB}}/10},
+\label{eq:matched_esn0}
+\end{equation}
+including unit-energy reserved control slots in multipath frames (under fading, realized post-channel received energy additionally reflects $\frac{1}{16}\sum_{s=1}^{16}|h_s|^2$). Algebraically,~\eqref{eq:matched_esn0} equals per-frame unit-energy normalization $\tilde{s}_i = s_i / \sqrt{P_{\mathrm{frame}}(\mathbf{x})}$ under unit-reference noise when the receiver knows $N_{0,\mathrm{frame}}$ (idealizing a scalar frame-gain/noise-variance pilot), yielding $<1.1\times 10^{-6}$~dB discrepancy across all $1{,}506$ matched-SNR digital cells ($1{,}654$ total cells including $112$ nominal-$N_0$ and $36$ analog reference cells). Table~\ref{tab:iso_ci_and_bpg}(b) confirms consistent matched-16-QAM gains over VQ under unadjusted nominal $N_0 = 10^{-\mathrm{SNR}_{\mathrm{dB}}/10}$.
+
+\subsection{3GPP Multipath OFDM and Orthogonal MMSE Imperfect CSI}
+Partitioning each $N_{\mathrm{frame}}$-symbol frame evenly across $S=16$ OFDM subbands ($N_{\mathrm{sb}} = N_{\mathrm{frame}}/16$), the baseband received symbol on subband $s \in \{1,\dots,16\}$ is
+\begin{equation}
+y_{s,\ell} = h_s s_{s,\ell} + w_{s,\ell}, \quad w_{s,\ell} \sim \mathcal{CN}(0, N_{0,\mathrm{frame}}),
+\label{eq:channel}
+\end{equation}
+where $h_s \equiv 1$ under flat AWGN. For frequency-selective fading, $\mathbf{h} = [h_1,\dots,h_{16}]^\top$ is drawn from independent complex Gaussian taps with unit ensemble subband power ($\E[|h_s|^2]=1$) under three profiles: 1) \textbf{3GPP TR~38.901 \texttt{TDL-C}} (24-tap NLOS urban profile, Table~7.7.2-3~\cite{tr38901}, $300$~ns RMS delay spread across $16$ subbands at $1$~MHz spacing); 2) \textbf{3GPP TR~38.901 \texttt{TDL-A}} (23-tap NLOS profile, Table~7.7.2-1~\cite{tr38901}); and 3) a \textbf{4-Tap Rayleigh} profile ($\mathbf{p}=[0.52,0.26,0.14,0.08]$).
+
+Under receiver channel-estimation error at linear normalized MSE (NMSE) $\eta \in [0, 1)$, we adopt the orthogonal minimum-MSE (MMSE) decomposition
+\begin{equation}
+h_s = \hat{h}_s + e_s, \quad \hat{h}_s \perp e_s,
+\label{eq:imperfect_csi}
+\end{equation}
+where independent Gaussian vectors $\hat{h}_s \sim \mathcal{CN}(0, 1-\eta)$ and $e_s \sim \mathcal{CN}(0, \eta)$ share the subband covariance, satisfying $\E[|h_s|^2] = 1$, $\E[|e_s|^2]/\E[|h_s|^2] = \eta$, and $\E[\hat{h}_s^* e_s] = 0$. Substituting~\eqref{eq:imperfect_csi} into~\eqref{eq:channel} gives $y_{s,\ell} = \hat{h}_s s_{s,\ell} + (e_s s_{s,\ell} + w_{s,\ell})$. Approximating residual self-interference $e_s s_{s,\ell}$ conditioned on $\hat{h}_s$ as circular Gaussian of variance $\eta\,\E[|s|^2] \approx \eta$, regularized one-tap equalization $\tilde{y}_{s,\ell} = \hat{h}_s^* y_{s,\ell} / \max(|\hat{h}_s|^2, 10^{-5})$ yields conditional demapper variance
+\begin{equation}
+\sigma_{\mathrm{eff},s}^2 = \frac{N_{0,\mathrm{frame}} + \eta}{\max(|\hat{h}_s|^2, 10^{-5})}.
+\label{eq:eff_var}
+\end{equation}
+To model transmitter CSIT mismatch without billing feedback bits, we compare \emph{reciprocal TDD} ($\hat{h}_s^{\mathrm{tx}} = \hat{h}_s$) against \emph{noisy-feedback FDD} ($\hat{h}_s^{\mathrm{tx}} = \hat{h}_s + e_{\mathrm{fb},s}$ with fixed additive $-15$~dB complex Gaussian feedback perturbation $e_{\mathrm{fb},s}$).
+
+\section{Prefix-Nested QAM, 1D Soft Posterior, and Single-Pass Bottleneck Restoration}
+\input{tables/tab2_awgn_main}
+\subsection{Codebook-Free Dyadic Prefix-Nested QAM (\texorpdfstring{\texttt{Swin-NQ}}{Swin-NQ})}
+Given image $\mathbf{x}$ and estimated mean link SNR $\bar{\gamma}_{\mathrm{dB}}$, the \texttt{SwinJSCC} encoder~\cite{yang2024swinjscc} produces $\mathbf{Z}_{\mathrm{clean}} \in \mathbb{R}^{320 \times H_s \times W_s}$. Nested active channel subsets $\mathcal{I}_{16} \subset \mathcal{I}_{32} \subset \mathcal{I}_{64} \subset \mathcal{I}_{96}$ scaled by fixed constants $\tau_k$ pass through a depthwise-pointwise residual pre-adapter $\mathcal{A}_{\mathrm{pre}}$ with per-channel affine parameters $(\boldsymbol{\gamma}_{\mathrm{pre}}, \boldsymbol{\beta}_{\mathrm{pre}})$:
+\begin{equation}
+\mathbf{U} = \frac{\mathcal{A}_{\mathrm{pre}}(\mathbf{Z}_{\mathrm{clean}}[\mathcal{I}_k])}{\tau_k} \odot \boldsymbol{\gamma}_{\mathrm{pre},1:k} + \boldsymbol{\beta}_{\mathrm{pre},1:k}.
 \label{eq:pre_adapter}
 \end{equation}
-reshaped into $N_{\mathrm{sym}}$ I/Q pairs. Each scalar coordinate $u \in \mathbb{R}$ is squashed onto $[0, 1)$:
+Grouping $\mathbf{U}$ into $N_{\mathrm{sym}}$ I/Q coordinate pairs, each real scalar $u \in \mathbb{R}$ is mapped onto $[0, 1)$ via bounded hyperbolic-tangent companding $v = \frac{1}{2}(\tanh(u) + 1) \in [0, 1)$ and partitioned into $16$ uniform dyadic intervals at $4$-bit resolution ($k_4 = \lfloor 16 v \rfloor \in \{0,\dots,15\}$). For any target modulation order $M = 2^{2b}$ ($b \in \{1, 2, 3, 4\}$), the coarse-to-fine PAM index $k_b \in \{0,\dots,2^b-1\}$ is the $b$-bit binary prefix of $k_4$:
 \begin{equation}
-v = \clip\!\left(\frac{\tanh(u) + 1}{2},\; 0,\; 1 - 10^{-6}\right),
-\label{eq:unit_squash}
-\end{equation}
-and quantized at finest 4-bit resolution ($16$-PAM) to
-\begin{equation}
-k_4 = \lfloor 16 v \rfloor \in \{0, 1, \dots, 15\}.
-\label{eq:k4}
-\end{equation}
-For any modulation order $M = 2^{2b}$ ($b \in \{1, 2, 3, 4\}$), the PAM index is obtained via a \emph{parameter-free bitwise right-shift} in the natural-binary index domain:
-\begin{equation}
-\begin{aligned}
-k_b &= k_4 \gg (4 - b) = \lfloor 2^b v \rfloor \in \{0, \dots, 2^b - 1\}, \\
-s_{\mathrm{hard}} &= a_{b, k_b} \in \mathcal{A}_b.
-\end{aligned}
+k_b = \lfloor 2^b v \rfloor = \lfloor k_4 / 2^{4-b} \rfloor, \quad s_{\mathrm{hard}} = a_{b, k_b} \in \mathcal{A}_b.
 \label{eq:prefix_shift}
 \end{equation}
-In~\eqref{eq:prefix_shift}, the I/Q index pair $(k_{1,I}, k_{1,Q})$ selects the QPSK quadrant while $k_2, k_3, k_4$ hierarchically refine 16-QAM, 64-QAM, and 256-QAM sub-cells on exact standardized square-QAM grids ($d_{\mathrm{grid}} = 0.0$, Fig.~\ref{fig:constellation}(a)--(d)).
+By construction, every emitted I/Q symbol lies on $\mathcal{C}_M$, while $(k_{1,I}, k_{1,Q})$ selects the QPSK quadrant and $b \in \{2,3,4\}$ successively subdivides nested 16-QAM, 64-QAM, and 256-QAM sub-cells on $[-1,1)^2$ (Fig.~\ref{fig:arch}, Pillar~1).
 
-During training, gradients propagate through~\eqref{eq:prefix_shift} via the affine surrogate $s_{\mathrm{soft}}(v, b) = (2v - 1) 2^b / \alpha_{2^b}$:
+During training, gradients propagate through~\eqref{eq:prefix_shift} via the scale-matched affine STE surrogate $s_{\mathrm{soft}}(v, b) = (2v - 1) 2^b / \alpha_{2^b}$~\cite{bengio2013ste}:
 \begin{equation}
-s_{\mathrm{tx}} = s_{\mathrm{hard}} + \big(s_{\mathrm{soft}} - \sg(s_{\mathrm{soft}})\big).
+s_{\mathrm{tx}} = s_{\mathrm{hard}} + s_{\mathrm{soft}} - \sg(s_{\mathrm{soft}}),
 \label{eq:tx_ste}
 \end{equation}
-Dual multipliers $\lambda_b \ge 0$ ($b\in\{2,3,4\}$, initialized at $0.5$; QPSK has $|s|^2\equiv 1$) update via $\lambda_b \leftarrow \clip(\lambda_b + 0.08(P_b - P_{\mathrm{tgt}}), 0, 12)$ with $P_{\mathrm{tgt}} = 0.980$, regularizing both power and 16-bin Gaussian-kernel ($\sigma_K=0.045$) occupancy $\bar{\mathbf{q}}_{16}$:
+where $\sg(\cdot)$ stops gradient propagation. For Stage-1 \texttt{Swin-NQ}, dual multipliers $\lambda_b \ge 0$ regulate batch power $P_b$ across non-constant-modulus orders $b \in \{2,3,4\}$ around $P_{\mathrm{tgt}} = 0.95$ (fixed-order digital comparators apply the corresponding single-order penalty):
 \begin{equation}
-\begin{aligned}
-\mathcal{L}_{\mathrm{reg}} &= \frac{0.04}{3}\sum_{b\in\{2,3,4\}}\!\Big[\lambda_b (P_b - P_{\mathrm{tgt}})_+ + 2.5(P_b - P_{\mathrm{tgt}})^2\Big] \\
-&\quad + 0.008\, D_{\mathrm{KL}}(\bar{\mathbf{q}}_{16} \,\|\, \mathcal{U}_{16}).
-\end{aligned}
+\mathcal{L}_{\mathrm{reg}} = \frac{0.04}{3}\sum_{b\in\{2,3,4\}}\!\Big[\lambda_b (P_b - P_{\mathrm{tgt}})_+ + 2.5(P_b - P_{\mathrm{tgt}})^2\Big].
 \label{eq:power_reg}
 \end{equation}
 
-\subsection{Factorized 1D Soft Posterior and Dual-Source Uncertainty}
-Under circular Gaussian channel noise and a factorized coordinate prior $\pi_{b,m}$, 2D $M$-QAM demapping reduces from $M$ 2D Euclidean evaluations to two 1D $L$-level ($L=\sqrt{M}\le 16$) evaluations ($O(M)\to O(\sqrt{M})$ candidate scaling). Let $c_{b,m} = \frac{2m+1}{L} - 1 \in (-1, 1)$ denote the $m$-th cell center in $c = 2v - 1 \in [-1, 1)$. For equalized scalar coordinate $\tilde{y}$ under order $b$ and effective 2D variance $\sigma_{\mathrm{eff}}^2$, the 1D posterior is
+\subsection{Factorized 1D Bayesian Soft Posterior}
+Because square $M$-QAM is a Cartesian product $\mathcal{A}_b \times \mathcal{A}_b$ and circular Gaussian noise has independent I/Q components of variance $\sigma_{\mathrm{eff}}^2/2$, 2D soft demapping factorizes under marginal coordinate priors $\pi_{b,m}$ into two 1D $L$-level posteriors ($2\sqrt{M} \le 32$ 1D distance evaluations per complex symbol instead of $M \le 256$ 2D evaluations). Let $c_{b,m} = \frac{2m+1}{L} - 1 \in (-1, 1)$ denote the midpoint of cell $m$ in companded coordinates $c = 2v - 1 \in [-1, 1)$. Given equalized scalar $\tilde{y}$ and effective complex noise variance $\sigma_{\mathrm{eff}}^2$, the 1D posterior over cell $m \in \{0,\dots,L-1\}$ is
 \begin{equation}
 p_m(\tilde{y}) = \frac{\pi_{b,m} \exp\!\big(-(\tilde{y} - a_{b,m})^2 / \sigma_{\mathrm{eff}}^2\big)}{\sum_{j=0}^{L-1} \pi_{b,j} \exp\!\big(-(\tilde{y} - a_{b,j})^2 / \sigma_{\mathrm{eff}}^2\big)},
 \label{eq:soft_post}
 \end{equation}
-where $\pi_{b,m}$ is an exponential-moving-average (EMA) prior ($0.98$ decay) tracked during training or exact uniform $1/L$ (empirically within $0.017$~dB across tested grids in Section~VII-A). From~\eqref{eq:soft_post}, we compute cell-center posterior mean $\mu_c$, inter-cell noise dispersion $v_{\mathrm{post}}$, and normalized entropy $H_b \in [0,1]$:
+where $\pi_{b,m}$ is tracked via an exponential moving average (EMA) of training bin frequencies (replacing $\pi_{b,m}$ with uniform $1/L$ at test time alters \texttt{Kodak24} PSNR by $\le 0.048$~dB; Section~\ref{sec:ablations}). From~\eqref{eq:soft_post}, the receiver computes the conditional mean $\mu_c$, inter-cell posterior variance $v_{\mathrm{post}}$, and normalized entropy $H_b \in [0,1]$:
 \begin{align}
 \mu_c(\tilde{y}) &= \sum_{m=0}^{L-1} p_m(\tilde{y})\, c_{b,m}, \label{eq:mu_c}\\
 v_{\mathrm{post}}(\tilde{y}) &= \sum_{m=0}^{L-1} p_m(\tilde{y})\big(c_{b,m} - \mu_c(\tilde{y})\big)^2, \label{eq:v_post}\\
-H_b(\tilde{y}) &= \frac{-1}{b \ln 2}\sum_{m=0}^{L-1} p_m(\tilde{y}) \ln \max(p_m(\tilde{y}), 10^{-12}). \label{eq:entropy}
+H_b(\tilde{y}) &= \frac{-1}{b \ln 2}\sum_{m=0}^{L-1} p_m(\tilde{y}) \ln \max\!\big(p_m(\tilde{y}), 10^{-8}\big). \label{eq:entropy}
 \end{align}
 
-\emph{Dual-Source Total Uncertainty:} As $\mathrm{SNR} \to \infty$, $p_m(\tilde{y})$ collapses to a Kronecker delta and $v_{\mathrm{post}} \to 0$, even though a coarse QPSK bin ($L=2$) has cell width $\Delta c = 2/L = 1.0$. Modeling the conditionally intra-bin residual as uniform over $[-1/L, 1/L]$ adds variance $\frac{1}{3L^2}$, yielding the model-based dual-source uncertainty standard deviation
+\emph{Complementary Noise-Plus-Quantization Uncertainty Proxy:} At high SNR, $p_m(\tilde{y})$ concentrates on a single bin and $v_{\mathrm{post}}(\tilde{y}) \to 0$, yet a coarse QPSK cell ($L=2$, cell width $\Delta c = 1$) retains within-bin quantization uncertainty. Adding the uniform within-bin variance $\frac{1}{3L^2} = \frac{1}{3\cdot 2^{2b}}$ and stabilizer $\varepsilon_0 = 10^{-6}$ to $v_{\mathrm{post}}(\tilde{y})$ yields
 \begin{equation}
-\sigma_{\mathrm{tot}}(\tilde{y}, b) = \sqrt{\underbrace{v_{\mathrm{post}}(\tilde{y})}_{\text{channel-noise ambiguity}} + \underbrace{\frac{1}{3 \cdot 2^{2b}}}_{\text{quantization-bin floor}} + 10^{-6}}.
+\sigma_{\mathrm{tot}}(\tilde{y}, b) = \sqrt{v_{\mathrm{post}}(\tilde{y}) + \frac{1}{3 \cdot 2^{2b}} + \varepsilon_0}.
 \label{eq:sigma_tot}
 \end{equation}
-
-\emph{Non-Doubling Posterior Gradient Floor:} When $\sigma_{\mathrm{eff}} \ll \Delta a_b = a_{b,1}-a_{b,0}$, $\partial \mu_c / \partial \tilde{y} \to 0$. During training, we form a temperature-floored surrogate $\mu_c^{\mathrm{grad}}$ using $\sigma_{\mathrm{grad}}^2 = \max(\sigma_{\mathrm{eff}}^2, 0.45\,\Delta a_b^2)$ and apply the detached straight-through estimator
+When $\sigma_{\mathrm{eff}}$ is much smaller than minimum PAM spacing $\Delta a_b$, the exact softmax Jacobian vanishes; during training, we evaluate a variance-floored surrogate $\mu_c^{\mathrm{grad}}$ at $\sigma_{\mathrm{grad}}^2 = \max(\sigma_{\mathrm{eff}}^2, \kappa_g \Delta a_b^2)$ and form
 \begin{equation}
-\tilde{\mu}_c = \sg(\mu_c) + \big(\mu_c^{\mathrm{grad}} - \sg(\mu_c^{\mathrm{grad}})\big),
+\tilde{\mu}_c = \sg(\mu_c) + \mu_c^{\mathrm{grad}} - \sg(\mu_c^{\mathrm{grad}}),
 \label{eq:post_ste}
 \end{equation}
-preserving the physical posterior forward pass while avoiding derivative doubling when $\sigma_{\mathrm{eff}}^2 \ge 0.45\,\Delta a_b^2$ (during Stage-2 \texttt{SC-PBA} fine-tuning, a residual $0.18\,\frac{\alpha_L}{L}\tilde{y}$ term further prevents deep-fade gradient saturation). Each scalar tuple $[\tilde{\mu}_c, u_{\mathrm{inv}}, \sigma_{\mathrm{tot}}, H_b, \mathbf{e}_b^\top] \in \mathbb{R}^6$---where $u_{\mathrm{inv}} = \operatorname{atanh}(\clip(\tilde{\mu}_c, -0.975, 0.975))/0.72$ is an initialization-calibrated approximate inverse of~\eqref{eq:unit_squash} and $\mathbf{e}_b \in \mathbb{R}^2$ is row $b$ of a column-orthogonally initialized $4\times 2$ order-embedding table---passes through a $6\to 1$ linear fusion layer (initialized to select $u_{\mathrm{inv}}$ so the fusion weights on $\mathbf{e}_b$ receive nonzero gradients from iteration 1) and post-adapter $\mathcal{A}_{\mathrm{post}}$ scaled by $\tau_k$.
+so the forward pass evaluates exact $\mu_c$ while the backward pass uses solely the surrogate derivative without double-counting gradients when $\sigma_{\mathrm{eff}}^2 \ge \kappa_g \Delta a_b^2$. Each coordinate feature vector $[\tilde{\mu}_c, u_{\mathrm{inv}}, \sigma_{\mathrm{tot}}, H_b, \mathbf{e}_b^\top] \in \mathbb{R}^6$---combining companding inverse $u_{\mathrm{inv}}$ and learned 2D order embedding $\mathbf{e}_b$---is fused via a $6\to 1$ linear layer and lifted back to $k$ channels through $\tau_k$ and residual post-adapter $\mathcal{A}_{\mathrm{post}}$.
 
-\subsection{Two-Step Uncertainty-Conditioned Latent Refiner (\texttt{UCLR})}
-Scattering the recovered $k$ channels $\hat{\mathbf{Z}}_{\mathrm{sel}}$ and uncertainties $\boldsymbol{\Sigma}_{\mathrm{sel}}$ into the $320$-channel Swin bottleneck forms $\mathbf{Z}^{(0)} \in \mathbb{R}^{320 \times H_s \times W_s}$ (zero-filled on $320-k$ dropped channels), $\boldsymbol{\Sigma}_{\mathrm{map}} \in \mathbb{R}^{320 \times H_s \times W_s}$ (set to $1.0$ on dropped channels), and binary mask $\mathbf{M}_k \in \{0,1\}^{320 \times H_s \times W_s}$, providing unified coordinates for semantic inpainting ($\sigma=1.0, M=0$), low-SNR denoising (large $v_{\mathrm{post}}$), and high-SNR coarse-grid de-staircasing ($\sigma\approx 1/\sqrt{12}$ on QPSK).
-
-\texttt{UCLR} uses a $3.504$M-parameter ($36{,}654{,}015$ total) residual network $\mathcal{F}_\theta$ comprising a $1280 \to 224$ $1\times 1$ projection of $[\mathbf{Z}^{(n)}, \mathbf{Z}^{(0)}, \boldsymbol{\Sigma}_{\mathrm{map}}, \mathbf{M}_k]$, four \texttt{AdaLN-Zero} blocks ($7\times 7$ depthwise ConvNeXt + $8\times 8$ non-overlapping window self-attention, valid whenever $H_s, W_s$ are divisible by $8$), and a zero-initialized $224 \to 320$ head, conditioned per image on
-\begin{equation}
-\begin{aligned}
-\mathbf{c}_{\mathrm{link}} = \Big[&\frac{\bar{\gamma}_{\mathrm{dB}}}{15},\; \bar{\sigma}_{\mathrm{sel}},\; \frac{k}{96},\; \frac{\bar{R}_{\mathrm{rx}}}{8},\; \mathbb{I}_{\mathrm{fade}}, \\
-&\clip\!\big(\mathrm{std}_s(\gamma_{s,\mathrm{dB}})/10,\; 0,\; 2\big)\Big]^\top,
-\end{aligned}
-\label{eq:cond_vec}
-\end{equation}
-where $\bar{R}_{\mathrm{rx}}$ is computed solely from receiver-decoded orders plus reserved control billing (never leaking clean TX orders after control errors). \texttt{UCLR} runs $N=2$ shared-weight Euler updates ($t_n = n/N, n\in\{0,1\}$):
-\begin{equation}
-\mathbf{Z}^{(n+1)} = \mathbf{Z}^{(n)} + \frac{1}{N}\,\mathcal{F}_\theta\!\left(\mathbf{Z}^{(n)}, t_n, \mathbf{Z}^{(0)}, \boldsymbol{\Sigma}_{\mathrm{map}}, \mathbf{M}_k, \mathbf{c}_{\mathrm{link}}\right),
-\label{eq:uclr_step}
-\end{equation}
-followed by the \texttt{SwinJSCC} decoder producing $\hat{\mathbf{x}}$. Default \texttt{UCLR} trains end-to-end via mean-reduced pixel MSE, perceptual LPIPS, and~\eqref{eq:power_reg}:
-\begin{equation}
-\mathcal{L}_{\mathrm{UCLR}} = \frac{1}{3HW}\|\mathbf{x} - \hat{\mathbf{x}}\|_2^2 + 0.08\,\mathcal{L}_{\mathrm{LPIPS}}(\mathbf{x}, \hat{\mathbf{x}}) + \mathcal{L}_{\mathrm{reg}}.
-\label{eq:loss_uclr}
-\end{equation}
-Its parameter-identical ablation \texttt{UCLR-FM} ($36{,}654{,}015$ parameters) adds the flow-matching penalty $+0.12\,\E_{t\sim\mathcal{U}(0,1)}[\frac{1}{320 H_s W_s}\|\mathcal{F}_\theta(\mathbf{Z}_t, t, \dots) - \boldsymbol{\Delta}_{\mathrm{clean}}\|_2^2]$~\cite{lipman2023flow}, with $\mathbf{Z}_t = (1-t)\sg(\mathbf{Z}^{(0)})+t\sg(\mathbf{Z}_{\mathrm{clean}})$ and $\boldsymbol{\Delta}_{\mathrm{clean}} = \sg(\mathbf{Z}_{\mathrm{clean}})-\sg(\mathbf{Z}^{(0)})$.
-
-\section{Semantic Subband Routing and Discrete Convex Prefix Bit Allocation (\texttt{SC-PBA})}
-\subsection{Spatial Framing and Dual Semantic Importance Modes}
-Under $S=16$-subband multipath fading at $\mathrm{CBR}=1/48$ ($k=32$), partitioning the $H_s \times W_s$ bottleneck into $4\times 4$ blocks yields $G = (H_s/4)(W_s/4)$ image blocks ($256$ symbols/block, requiring $G$ divisible by $G_f=16$). Blocks are grouped into $N_f = G/16$ strided frames ($N_f=1$ at $256^2$; $N_f=6$ at $768\times 512$), where frame $f$ gathers $\{f + (g-1)N_f\}_{g=1}^{16}$ ($4{,}096$ slots/frame). Before strided framing, positive block weights $w_i > 0$ ($i\in\{1,\dots,G\}$) are computed via one of two rules:
-\begin{enumerate}
-\item \emph{Parameter-Free Latent Spatial-Variance Rule (\texttt{0-Param}, Policies $E', E$):} Requiring zero additional learned parameters in the routing rule, we compute within-block spatial variance across the $32$ normalized active channels with image-wide normalization:
-\begin{equation}
-\begin{aligned}
-\nu_i &= \max\!\big(10^{-5},\; \tfrac{1}{512}\textstyle\sum_{c,p\in\mathcal{B}_i}(U_{c,p}-\bar{U}_{c,i})^2\big), \\
-w_i^{\mathrm{var}} &= \clip\!\big(\nu_i / (\tfrac{1}{G}\textstyle\sum_{j=1}^{G}\nu_j),\; 0.10,\; 8.0\big),
-\end{aligned}
-\label{eq:hf_var}
-\end{equation}
-where $c\in\{1,\dots,32\}$ and $p=(r,q)\in\mathcal{B}_i$.
-\item \emph{Learned Importance Head (\texttt{SemHead}, Policies $D', G$):} A $186{,}497$-parameter 3-layer convolutional head $\psi_\phi(\sg(\mathbf{Z}_{\mathrm{clean}}))$ outputs raw scores $\mathrm{raw}_i$, squashed via $\ell_i = 2.4\tanh(\mathrm{raw}_i/2)$ and $w_i^{\mathrm{learn}} = \clip(G\,\mathrm{softmax}(\boldsymbol{\ell})_i, 0.10, 8.0)$.
-\end{enumerate}
-
-\subsection{Two-Stage Conditionally Optimal Surrogate Scheduling}
-Let $D_{\mathrm{post}}(\gamma, b) = \E_{v, w}[(\mu_c(a_{b,k_b(v)} + w) - (2v-1))^2]$ denote the 1D uniform-prior quantizer-cube posterior MSE surrogate, tabulated via 512-point midpoint source $\times$ 91-point Gaussian quadrature over $\gamma \in [-8, 24]$~dB ($0.2$~dB grid, linearly interpolated with boundary clipping). Across all $161$ grid points, $D_{\mathrm{post}}(\gamma, b)$ is verified to be nonincreasing in $\gamma$ and strictly decreasing with strict discrete convexity in $b$:
-\begin{equation}
-\begin{aligned}
-D_{\mathrm{post}}(\gamma,1) - D_{\mathrm{post}}(\gamma,2) &> D_{\mathrm{post}}(\gamma,2) - D_{\mathrm{post}}(\gamma,3) \\
-&> D_{\mathrm{post}}(\gamma,3) - D_{\mathrm{post}}(\gamma,4) > 0.
-\end{aligned}
-\label{eq:convexity}
-\end{equation}
-For the $G_f=16$ blocks of a frame with weights $\{w_g\}_{g=1}^{16}$, estimated subband SNRs $\{\hat{\gamma}_s\}_{s=1}^{16}$, reserved control slots $n_{\mathrm{ctrl}}$ per block ($n_{\mathrm{data}} = 256 - n_{\mathrm{ctrl}}$), and total physical budget $\bar{R}_b \ge 2$ bit/sym (charging all reserved control slots at QPSK rate), we minimize the weighted surrogate distortion:
-\begin{align}
-\min_{\pi \in \mathcal{S}_{16},\; b_g \in \{1,2,3,4\}} \quad & \sum_{g=1}^{16} w_g\, D_{\mathrm{post}}\!\big(\hat{\gamma}_{\pi(g)}, b_g\big) \label{eq:scpba_obj}\\
-\text{s.t.} \quad & 2 n_{\mathrm{data}} \sum_{g=1}^{16} b_g + 32 n_{\mathrm{ctrl}} \le 4096\,\bar{R}_b. \label{eq:scpba_budget}
-\end{align}
-
-\begin{proposition}[Common-Order Subband Priority Routing]
-\label{prop:hlp}
-Under any common order $b_g \equiv b_0 \in \{1,2,3,4\}$, because the tabulated and interpolated $D_{\mathrm{post}}(\gamma, b_0)$ is nonincreasing in $\gamma$ and $w_g > 0$, sorting $w_{(1)} \ge \dots \ge w_{(16)}$ and $\hat{\gamma}_{(1)} \ge \dots \ge \hat{\gamma}_{(16)}$ and pairing $\pi^\star(g_{(r)}) = s_{(r)}$ minimizes~\eqref{eq:scpba_obj} over all $16!$ permutations.
-\end{proposition}
-\begin{IEEEproof}
-Since $-D_{\mathrm{post}}(\hat{\gamma}_{(1)}, b_0) \ge \dots \ge -D_{\mathrm{post}}(\hat{\gamma}_{(16)}, b_0)$, the HLP rearrangement inequality~\cite{hardy1952inequalities} yields $\sum_{r=1}^{16} w_{(r)}(-D_{\mathrm{post}}(\hat{\gamma}_{(r)}, b_0)) \ge \sum_{g=1}^{16} w_g(-D_{\mathrm{post}}(\hat{\gamma}_{\pi(g)}, b_0))$ for all $\pi \in \mathcal{S}_{16}$.
-\end{IEEEproof}
-
-\begin{theorem}[Exactness of Single-Pass Top-$K$ Prefix Allocation]
-\label{thm:topk}
-For fixed $\pi$ and $\bar{R}_b \ge 2$, let $K_{\mathrm{up}} = \min(48, \max(0, \lfloor (4096\bar{R}_b - 32 n_{\mathrm{ctrl}} - 32 n_{\mathrm{data}})/(2 n_{\mathrm{data}}) \rfloor))$ and define indexed marginal reductions $\Delta_{g,m} = w_g(D_{\mathrm{post}}(\hat{\gamma}_{\pi(g)}, m) - D_{\mathrm{post}}(\hat{\gamma}_{\pi(g)}, m+1))$ for $(g,m)\in\{1,\dots,16\}\times\{1,2,3\}$. Selecting the $K_{\mathrm{up}}$ largest indexed pairs $\mathcal{T}_{K_{\mathrm{up}}}$ (with deterministic index tie-breaking) and setting $b_g^\star = 1 + \sum_{m=1}^{3}\mathbb{I}[(g,m) \in \mathcal{T}_{K_{\mathrm{up}}}]$ yields a valid prefix order $b_g^\star \in \{1,2,3,4\}$ that globally minimizes~\eqref{eq:scpba_obj}--\eqref{eq:scpba_budget} for fixed $\pi$.
-\end{theorem}
-\begin{IEEEproof}
-By~\eqref{eq:convexity} and $w_g > 0$, $\Delta_{g,1} > \Delta_{g,2} > \Delta_{g,3} > 0$ strictly for each $g$, so $(g,m+1)\in\mathcal{T}_{K_{\mathrm{up}}}$ implies $(g,m)\in\mathcal{T}_{K_{\mathrm{up}}}$, guaranteeing contiguous prefix validity. Telescoping the weighted objective gives $\sum_{g=1}^{16} w_g D_{\mathrm{post}}(\hat{\gamma}_{\pi(g)}, b_g) = \sum_{g=1}^{16} w_g D_{\mathrm{post}}(\hat{\gamma}_{\pi(g)}, 1) - \sum_{g=1}^{16}\sum_{m=1}^{b_g-1}\Delta_{g,m}$, so minimizing~\eqref{eq:scpba_obj} under~\eqref{eq:scpba_budget} reduces to choosing at most $K_{\mathrm{up}}$ positive terms from $\{\Delta_{g,m}\}$, attained by $\mathcal{T}_{K_{\mathrm{up}}}$. On the three-seed $8$~dB \texttt{Kodak24} evaluation ($2{,}592$ verified policy-frame solves), single-pass Top-$K$ matches an independent dynamic-programming solver within $2.7\times 10^{-7}$ across all six mixed-order policies ($2.2\times 10^{-7}$ for $G, H$).
-\end{IEEEproof}
-
-\begin{table}[t]
-\centering
-\caption{Algorithm 1: Two-Stage \texttt{SC-PBA} With Noisy $\mathrm{RM}(1,4)$ Control}
-\label{tab:alg1}
-\scriptsize
-\setlength{\tabcolsep}{4pt}
-\renewcommand{\arraystretch}{1.06}
-\begin{tabular}{p{0.96\columnwidth}}
-\toprule
-\textbf{Input:} Frame blocks $\{\mathbf{U}_g\}_{g=1}^{16}$, CSI $\{\hat{h}_s\}$, noise $N_0$, budget $\bar{R}_b \ge 2$, mode $\in\{\text{PermOnly}, \text{Full}\}$. \\
-\textbf{Stage 1 (HLP Priority Routing):} Score $w_g$ via~\eqref{eq:hf_var} or \texttt{SemHead}; sort $w_{(1)}\ge\dots\ge w_{(16)}$ and $|\hat{h}_{(1)}|^2\ge\dots\ge|\hat{h}_{(16)}|^2$; pair $\pi(g_{(r)})=s_{(r)}$ and encode the slot-to-block bijection $\pi^{-1}$ into $45$ bits via Lehmer factoradic numbering in $\{0,\dots,16!-1\}$. \\
-\textbf{Stage 2 (Conditional Prefix Allocation):} If $\text{PermOnly}$ ($D', E'$), set $b_g \equiv 2$ ($n_{\mathrm{ctrl}}=5$, $80$ reserved QPSK slots/frame carrying $9\times\mathrm{RM}(1,4)=72$ active QPSK control symbols + $8$ reserved dummy QPSK slots, all $80$ billed for $3.9609$~bit/sym). If $\text{Full}$ ($E, G$), set $n_{\mathrm{ctrl}}=8$, run Top-$K$ (\textbf{Theorem~1}) for $\{b_g\}$, append $32$ order + $3$ zero-pad bits ($80$ bits $\to 16\times\mathrm{RM}(1,4)=128$ QPSK slots, billed $3.9375$~bit/sym). \\
-\textbf{Noisy Control \& Demapping:} Puncture last $n_{\mathrm{ctrl}}$ symbols/block; interleave symbol $s_i\in\{0,\dots,7\}$ of word $w_i$ to subband $(w_i + 2 s_i)\bmod 16$; transmit over~\eqref{eq:channel}. At RX, apply $\hat{h}_s^* y_s$, 32-ary Walsh--Hadamard ML decoding of $(\hat{\pi}^{-1}, \{\hat{b}_g\})$, soft posterior~\eqref{eq:soft_post}--\eqref{eq:sigma_tot} (punctured slots set to $\mu_c=0, v_{\mathrm{post}}=1/3, H_b=1$), inverse routing, and 2-step \texttt{UCLR}~\eqref{eq:uclr_step}. \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-Combining Proposition~\ref{prop:hlp} and Theorem~\ref{thm:topk} yields Algorithm~1 (Table~\ref{tab:alg1}), a two-stage \emph{conditionally} optimal scheduler ($O(G_f^2)$ per frame including list-based Lehmer coding, zero iterative solvers); simultaneous global optimality over $\mathcal{S}_{16}\times\{1,2,3,4\}^{16}$ under heterogeneous orders is not claimed.
-
-\subsection{Custom Short-Block $\mathrm{RM}(1,4)$ $[16,5,d_{\min}=8]$ Control Channel}
-Every control header is coded and transmitted over the noisy multipath channel (whereas Stage-2 differentiable training uses ideal routing gradients): 1) modulo-$16!$ Lehmer factoradic decoding maps any 45-bit integer onto a valid bijection in $\mathcal{S}_{16}$, preventing duplicate-slot crashes under undetected control errors; and 2) 5-bit control blocks ($9$ words for $45$-bit $D', E'$; $16$ words for $80$-bit $D, E, G$; $8$ words including $8$ pad bits for $40$-bit $B, C, F$) are encoded via a classical first-order Reed--Muller $\mathrm{RM}(1,4)$ $[16,5,d_{\min}=8]$ code~\cite{macwilliams1977codes} into $16$ bipolar chips paired into $8$ unit-energy QPSK symbols, interleaved across $8$ subbands via $(w_i + 2s_i)\bmod 16$, and decoded via a $16\times 32$ Walsh--Hadamard ML correlation (control FER counts any 5-bit word mismatch, including pad bits).
-
-\begin{figure*}[t]
-\centering
-\art{figB1_awgn_4order_curves}
-\caption{Unified AWGN benchmark at $\mathrm{CBR}=1/48$ ($k=32$, $P_{\mathrm{tgt}}=0.980$): (a) full-resolution \texttt{Kodak24} PSNR, (b) \texttt{Kodak24} DISTS, (c) disjoint \texttt{ImageNet-Clean300} Top-1 accuracy, and (d) single-checkpoint 4-order \texttt{Swin-NQ + UCLR} modes vs. dedicated \texttt{Swin-VQ-16QAM-Flow}.}
-\label{fig:awgn_main}
-\end{figure*}
-
-\section{Experimental Protocol and Main AWGN / Multi-CBR Results}
-\subsection{De-Confounded Datasets, Baselines, and Multi-Metric Protocol}
-\emph{Datasets and Training Lineage:} Digital Swin models start from official DIV2K-pretrained \texttt{SwinJSCC} (\texttt{w/ SA\&RA}) weights~\cite{yang2024swinjscc} and train on \texttt{ImageNet-15.5k} ($256\times 256$) with a pixel-disjoint $500$-image validation split. All base digital neural models (\texttt{SwinJSCC-16/64QAM}, \texttt{Swin-VQ-16QAM-Flow}, no-refiner \texttt{Swin-NQ}, \texttt{UCLR}, \texttt{UCLR-FM}, and retrained Hard-ML) train for $2{,}200$ AdamW updates ($B=16$, \texttt{bfloat16}, $\mathrm{SNR}\sim\mathcal{U}[-3,19]$~dB, $k\in\{16,32,64,96\}$ sampled at $\{0.18,0.52,0.15,0.15\}$, every third step multipath fading, backbone/new-module learning rates $3\times 10^{-5} / 2.2\times 10^{-4}$ cosine-decayed to $3\times 10^{-6}$, $P_{\mathrm{tgt}}=0.980$). For the multipath \texttt{SC-PBA} study (Section~VII-B), we initialize from the $2{,}200$-step \texttt{UCLR} checkpoint and jointly fine-tune the transceiver and \texttt{SemHead} for $1{,}200$ updates ($1.8\times 10^{-5} / 1.2\times 10^{-4} / 6\times 10^{-4}$); all policies $A$--$H$ (including $D', E'$) share this exact checkpoint and 16-block strided framing, while $A_0$ reports the original $2{,}200$-step \texttt{UCLR} checkpoint under its original framing. We test on: 1) \textbf{\texttt{Kodak24}} ($24$ lossless $768\times 512$/$512\times 768$ images, averaged over three neural channel seeds $\{7101,7102,7103\}$); 2) \textbf{\texttt{ImageNet-Clean300}} ($300$ unique-synset $256\times 256$ images verified via raw \texttt{uint8} SHA-256 hashes to have zero overlap with \texttt{train\_15k}, \texttt{val\_500}, and excluded 48-image template-calibration arrays); and 3) \textbf{\texttt{MS-COCO-200}} ($200$ captioned $256\times 256$ scenes).
-
-\input{tables/tab2_awgn_main}
+\subsection{Single-Pass Bottleneck Latent Restorer (\texorpdfstring{\texttt{UCLR}}{UCLR})}
 \input{tables/tab3_iso_ci_and_bpg}
-
-\emph{Baselines and Metrics:} 1) \textbf{\texttt{BPG 0.9.8 + 5G NR LDPC (AMC)}} pairs HEVC-Intra BPG ($\mathrm{QP}\in\{51,49,\dots,23\}$) with TS~38.212/38.214 LDPC coding~\cite{ts38212,ts38214} ($1{,}024$-symbol transport blocks (TBs), MCS indices $0$--$26$ selected via Gaussian-capacity effective-SINR mapping with $0.65$~dB margin and $0.30$~dB threshold cushion, up to $20$ normalized min-sum iterations, returning cached exact BPG reconstructions when all active TB CRCs pass and $0.5$-gray on outage); 2) \textbf{\texttt{ADJSCC}}~\cite{xu2021adjscc} ($15.02$M, independently trained) and \textbf{\texttt{Official SwinJSCC}}~\cite{yang2024swinjscc} ($33.07$M, pretrained analog reference), both using unit TX power and idealized RX knowledge of the per-image TX latent normalization factor; 3) \textbf{\texttt{SwinJSCC-16QAM}} and \textbf{\texttt{SwinJSCC-64QAM}} ($33{,}149{,}904$ params), standard digital baselines on the same backbone/adapters with Wiener RX scaling and MSE+power training; and 4) \textbf{\texttt{Swin-VQ-16QAM-Flow}} ($36{,}654{,}032$ params, within $17$ params of $36{,}654{,}015$-param \texttt{UCLR}), a capacity-matched \texttt{SemQAM}-inspired~\cite{cao2026semqam} baseline combining a learned $16\times 2$ VQ codebook, Gray 16-QAM, 2D soft demapping, and the identical 2-step $3.504$M refiner trained with VQ commitment + MSE + $0.08$~LPIPS + $0.12$~FM + power control. We evaluate eight metric families: PSNR, MS-SSIM~\cite{wang2003msssim}, LPIPS-Alex~\cite{zhang2018lpips}, DISTS~\cite{ding2020dists}, ViT-L/14 CLIP-I~\cite{radford2021clip}, DINOv2~\cite{oquab2024dinov2}, ConvNeXt-Tiny~\cite{liu2022convnext} Top-1/Top-5 on \texttt{Clean300}, and reference-free image--caption cosine similarity CLIP-T on \texttt{MS-COCO-200}, with $5{,}000$-resample image-level paired bootstrap $95\%$ CIs~\cite{efron1979bootstrap}.
-
-\begin{figure*}[t]
+\begin{figure*}[!t]
 \centering
 \art{figB3_constellation_audit_and_topology}
-\caption{Constellation geometry and rate generalization: (a)--(d) transmitted ($0.0$ grid error) and received I/Q scatter samples across all four prefix-nested modes of one \texttt{Swin-NQ + UCLR} checkpoint with audited 300-image \texttt{Clean300} mean powers $E$; (e) 4-rate multi-CBR LPIPS at $10$~dB AWGN; and (f) matched-order paired bootstrap $95\%$ CIs ($-\Delta\text{LPIPS}>0$ denotes perceptual gain).}
+\caption{Constellation occupancy, training convergence, and matched-order statistical verification: (a)--(d) illustrative \texttt{Kodak24} I/Q samples at $8,13,17,22$~dB alongside $10$~dB $300$-image \texttt{Clean300} mean powers across all four prefix-nested slices of one Stage-1 checkpoint; (e) $6{,}600$-step \texttt{Kodak24} convergence trajectories at $4$ and $10$~dB; (f) four-rate multi-CBR LPIPS at $10$~dB; and (g) all-seven-SNR pointwise paired bootstrap $95\%$ PSNR CIs.}
 \label{fig:constellation}
 \end{figure*}
 
-\begin{figure*}[t]
+Scattering the $k$ recovered channels and uncertainty proxies into the $320$-channel Swin bottleneck forms $\mathbf{Z}^{(0)} \in \mathbb{R}^{320 \times H_s \times W_s}$ (zero-filled on the $320-k$ truncated channels), spatial uncertainty tensor $\boldsymbol{\Sigma}_{\mathrm{map}} \in \mathbb{R}^{320 \times H_s \times W_s}$ (unity on truncated channels), and active mask $\mathbf{M}_k \in \{0,1\}^{320 \times H_s \times W_s}$. Rather than running multi-step iterative diffusion or flow integration, \texttt{UCLR} applies a \emph{single} residual bottleneck pass ($N=1$):
+\begin{equation}
+\mathbf{Z}^{(1)} = \mathbf{Z}^{(0)} + \mathcal{F}_\theta\!\left(\mathbf{Z}^{(0)}, \boldsymbol{\Sigma}_{\mathrm{map}}, \mathbf{M}_k, \mathbf{c}_{\mathrm{link}}\right),
+\label{eq:uclr_step}
+\end{equation}
+where $\mathcal{F}_\theta$ ($3.50$M parameters) projects the concatenated bottleneck inputs to $224$ channels via a $1\times 1$ convolution, processes them through four \texttt{AdaLN-Zero} blocks combining $7\times 7$ depthwise ConvNeXt layers~\cite{liu2022convnext} with $8\times 8$ window self-attention conditioned on receiver-available link statistics $\mathbf{c}_{\mathrm{link}}$ (and a constant step embedding), and projects back to $320$ channels via a zero-initialized head before \texttt{SwinJSCC} decoding. Each digital model $j$ shares the common perceptual reconstruction loss with its quantizer-specific regularizer $\mathcal{L}_{\mathrm{aux},j}$ (and zero velocity-matching penalty across all models):
+\begin{equation}
+\mathcal{L}_j = \frac{1}{3HW}\|\mathbf{x} - \hat{\mathbf{x}}\|_2^2 + 0.08\,\mathcal{L}_{\mathrm{LPIPS}}(\mathbf{x}, \hat{\mathbf{x}}) + \mathcal{L}_{\mathrm{reg},j} + \mathcal{L}_{\mathrm{aux},j},
+\label{eq:loss_uclr}
+\end{equation}
+where $\mathcal{L}_{\mathrm{aux},j} = 0$ for \texttt{Swin-NQ} and scalar \texttt{SwinJSCC-QAM-Perc}, $0.10(\mathcal{L}_{\mathrm{cb}}+0.25\mathcal{L}_{\mathrm{commit}})$ for 2D-VQ, and $0.02\,D_{\mathrm{KL}}(\bar{\mathbf{w}}\|\mathcal{U}_M)$ for the \texttt{DeepJSCC-Q} adaptation.
+
+\section{Spatial-Variance Subband Routing and Short-Block Control Over Multipath OFDM}
+\begin{figure*}[!t]
 \centering
 \art{figB4_visual_rgb_plate}
-\caption{Full-resolution $768\times 512$ \texttt{Kodak24} qualitative comparison at $\mathrm{CBR}=1/48$ under $-2$~dB (top) and $13$~dB (bottom) AWGN (\texttt{Swin-NQ + UCLR} shown in 256-QAM mode). At $-2$~dB, \texttt{BPG + 5G NR LDPC} suffers a deterministic source-budget outage (\texttt{QP=51} exceeds \texttt{MCS-2} capacity), MSE-trained \texttt{SwinJSCC-16/64QAM} smooth fine textures, and \texttt{Swin-NQ + UCLR} preserves structural detail.}
+\caption{Full-resolution $768\times 512$ \texttt{Kodak24} qualitative comparison at $\mathrm{CBR}=1/48$ under $-2$~dB (top, \texttt{kodim23}) and $13$~dB (bottom, \texttt{kodim14}) AWGN, displaying matched $4$~bit/sym \texttt{16-QAM} reconstructions (\texttt{DeepJSCC-Q}, \texttt{VQ-16Q + UCLR}, and \texttt{Ours 16-QAM}) alongside \texttt{Adaptive-Scale BPG + 5G NR LDPC} and \texttt{Ours 256-QAM}.}
 \label{fig:visual_plate}
 \end{figure*}
+\input{tables/tab4_isobit_and_multicbr}
+\subsection{Spatial Framing, Interleaving Baselines, and Variance Priority}
+At $\mathrm{CBR}=1/48$ ($k=32$) over $S=16$ OFDM subbands, partitioning the $H_s \times W_s$ bottleneck into $4\times 4$ spatial blocks produces $G = (H_s/4)(W_s/4)$ blocks ($256$ complex symbols/block), grouped into $N_f = G/16$ strided frames ($N_f=1$ at $256^2$; $N_f=6$ at $768\times 512$, $4{,}096$ symbols/frame). Two zero-overhead ($4.0000$~bit/sym) 16-QAM mappings serve as essential baselines:
+\begin{itemize}
+\item \emph{Symbol-Level Frequency Interleaving ($A_{\mathrm{sym}}$):} Cycling the $256$ symbols of each block across all $16$ subbands ($16$ symbols/block/subband) spreads every block uniformly across subbands with zero CSI feedback or header bits.
+\item \emph{Implicit Channel-Order HLP Routing ($A_{\mathrm{hlp}}$):} Grouping symbols by the $16$ active Swin channel pairs (whose energies decay with index) and sorting subbands by $|\hat{h}_s|^2$ at both ends uses zero header bits in reciprocal TDD, though FDD TX/RX rank discrepancies desynchronize unrouting.
+\end{itemize}
 
-\subsection{AWGN Main Results, Matched-Order Gains, and Cliff Diagnosis}
-Fig.~\ref{fig:awgn_main} and Tables~\ref{tab:awgn_main}--\ref{tab:iso_ci_and_bpg} summarize the $\mathrm{CBR}=1/48$ AWGN benchmark:
+To prioritize localized high-activity regions (edges, textures, foreground contours) onto strong subbands while keeping FDD synchronization explicit, we compute a zero-parameter within-block spatial variance weight for each block $\mathcal{B}_i$ ($i\in\{1,\dots,G\}$) across the $32$ normalized active channels, normalized by image-wide mean variance $\bar{\nu} = \frac{1}{G}\sum_{j=1}^{G}\nu_j$:
+\begin{equation}
+\nu_i = \frac{1}{512}\sum_{c=1}^{32}\sum_{p\in\mathcal{B}_i}\big(U_{c,p}-\bar{U}_{c,i}\big)^2, \quad
+w_i^{\mathrm{var}} = \frac{\nu_i}{\bar{\nu}},
+\label{eq:hf_var}
+\end{equation}
+clamped to $[0.10, 8.0]$ before per-frame ranking (Section~\ref{sec:exp_setup}). Because $w_i^{\mathrm{var}}$ captures latent spatial activity rather than semantic class labels, we also compare it against a $186$k-parameter learned convolutional importance head (\texttt{SemHead}, Policy~$D'$) in Section~\ref{sec:multipath_exp}.
 
-\emph{1) Matched-Order 16-QAM Performance Without Codebooks:} When strictly restricted to its $4$~bit/sym \texttt{16-QAM} prefix slice, our single 4-order checkpoint reduces \texttt{Kodak24} LPIPS and DISTS with favorable paired $95\%$ CIs across all seven tested SNRs ($-2$ to $18$~dB; Fig.~\ref{fig:constellation}(f)) relative to dedicated \texttt{Swin-VQ-16QAM-Flow}, while improving \texttt{Kodak24} PSNR by $+0.243$~dB ($[+0.200,+0.288]$) at $4$~dB and $+0.267$~dB ($[+0.173,+0.371]$) at $10$~dB, and \texttt{Clean300} $4$~dB PSNR by $+0.229$~dB ($[+0.205,+0.253]$, $+3.67$~pp Top-1 point estimate, CI $[-0.33,+7.67]$; at $-2$ and $18$~dB, \texttt{Clean300} PSNR differences are near-ties whose CIs include zero).
-
-\emph{2) Perception--Distortion Comparison Against 64-QAM:} MSE-trained \texttt{SwinJSCC-64QAM} ($6$~bit/sym) exhibits severe texture blurring ($18$~dB LPIPS $0.308$, Top-1 $62.7\%$; Fig.~\ref{fig:visual_plate}). At matched $6$~bit/sym, \texttt{Ours-UCLR-64QAM} cuts LPIPS nearly threefold ($0.111$) and improves \texttt{Clean300} Top-1 by $+9.0$ to $+15.7$~pp across $-2$ to $18$~dB, gaining $+0.356$~dB ($4$~dB) and $+0.118$~dB ($18$~dB) on \texttt{Clean300} PSNR while trading $-0.095$~dB ($[-0.176,-0.015]$) on $18$~dB \texttt{Kodak24} PSNR due to perceptual training. Unlocking the nested \texttt{256-QAM} slice ($8$~bit/sym) surpasses \texttt{SwinJSCC-64QAM} even on $18$~dB \texttt{Kodak24} PSNR ($+0.096$~dB, $[+0.003,+0.185]$) and outperforms \texttt{VQ-16QAM-Flow} by $+0.54$ to $+1.04$~dB PSNR and $+2.3$ to $+8.3$~pp Top-1. Under an illustrative SNR-dependent order ceiling (thresholds $1.5, 7.5, 13.5$~dB), one checkpoint tracks QPSK through 256-QAM seamlessly.
-
-\emph{3) Mechanism of the Separated Digital Cliff:} Table~\ref{tab:iso_ci_and_bpg}(b) confirms that at $-2$~dB AWGN (\texttt{MCS-2}, QPSK rate $193/1024$, $384$ info bits/TB $= 0.0234$~bpp), $87.67\%$ of \texttt{Clean300}, $94.50\%$ of \texttt{MS-COCO-200}, and $37.50\%$ of \texttt{Kodak24} images fail with \emph{$100\%$ of outages caused by the minimum \texttt{QP=51} BPG bitstream exceeding TB capacity} ($0.00\%$ LDPC CRC failures). Our fixed-length neural codec always produces a valid reconstruction ($34.3\%$ Top-1 at $-2$~dB). Conversely, at $\ge 10$~dB on pixel PSNR alone, entropy-coded BPG retains a clear PSNR lead ($28.75$ vs. $26.59$~dB at $10$~dB), albeit with $2.5\times$ worse LPIPS ($0.312$ vs. $0.124$) and a $541.9$~ms CPU encode+decode pipeline runtime.
-
-\subsection{Four-Rate Multi-CBR Generalization ($\mathrm{CBR}\in\{1/96,\dots,1/16\}$)}
-In Table~\ref{tab:multicbr_and_uclr}(a) and Fig.~\ref{fig:constellation}(e) ($10$~dB AWGN, 256-QAM mode), \texttt{Swin-NQ + UCLR} achieves the highest PSNR among all evaluated \emph{neural} digital schemes ($23.61/26.59/28.27/29.34$~dB) and the lowest LPIPS and DISTS among all digital schemes across all four CBRs, beating \texttt{VQ-16QAM-Flow} by $+0.51$ to $+1.16$~dB PSNR and \texttt{SwinJSCC-64QAM} by $+0.09$ to $+0.84$~dB PSNR ($1.9\times$--$2.6\times$ lower LPIPS), while \texttt{BPG + 5G NR LDPC} retains higher pixel PSNR.
-
-\input{tables/tab4_multicbr_and_uclr}
-
-\section{Component Ablations, Causal Fading Attribution, and Imperfect-CSI Analysis}
-\input{tables/tab5_soft_and_calib}
-\input{tables/tab6_scpba_causal_and_csi}
-\subsection{Iso-Parameter Refiner Audit, Soft Posterior, and Calibration}
-\emph{1) Parameter-Identical \texttt{UCLR} vs. \texttt{UCLR-FM} vs. No-Refiner:} Table~\ref{tab:multicbr_and_uclr}(b) and Fig.~\ref{fig:flow_latency}(a)--(b) compare $36{,}654{,}015$-parameter \texttt{UCLR} (w/o $\mathcal{L}_{\mathrm{FM}}$), $36{,}654{,}015$-parameter \texttt{UCLR-FM} (w/ $\mathcal{L}_{\mathrm{FM}}$), and the $33.150$M no-refiner model. Over the no-refiner baseline, \texttt{UCLR} improves PSNR across all conditions and lifts $\mathrm{CBR}=1/96$ \texttt{Clean300} Top-1 by $+3.3$ to $+5.7$~pp. Relative to \texttt{UCLR-FM}, omitting $\mathcal{L}_{\mathrm{FM}}$ improves LPIPS across all $8/8$ regimes (paired $\Delta\text{LPIPS}\in[+0.0028,+0.0100]$, all eight $95\%$ CIs $>0$) and improves PSNR across $7/8$ regimes by $0.07$--$0.25$~dB (with a $-0.005$~dB statistical tie at $\mathrm{CBR}=1/48, -2$~dB), which we hypothesize reflects avoiding conflict between straight-line latent L2 regression and the decoder's nonlinear perceptual sensitivity. Unrolling \texttt{UCLR-FM} to $50$ steps at test time (Table~\ref{tab:soft_and_calib}(b)) drops PSNR to $24.83$~dB ($244.7$~ms), consistent with train--inference step mismatch.
-
-\begin{figure*}[t]
+\begin{figure}[!t]
 \centering
-\artsm{figB5_hard_vs_soft_posterior}
-\caption{2,200-step \texttt{Swin-NQ} (\texttt{UCLR-FM}) demapper ablation comparing factorized 1D soft posterior against dedicated retrained Hard-ML and zero-retrain Hard-ML slicing ($\mathrm{CBR}=1/48$): (a) 256-QAM \texttt{Kodak24} PSNR, (b) order-wise soft-over-retrained-hard PSNR gain, and (c) \texttt{Clean300} Top-1.}
-\label{fig:soft_vs_hard}
+\footnotesize
+\setlength{\tabcolsep}{5pt}
+\renewcommand{\arraystretch}{1.06}
+\begin{tabular}{p{0.95\columnwidth}}
+\toprule
+\textbf{Algorithm 1:} Spatial-Variance Subband Routing With Billed Short-Block Control \\
+\midrule
+\textbf{Input:} Image-normalized block weights $\{w_g^{\mathrm{var}}\}_{g=1}^{16}$ and blocks $\{\mathbf{U}_g\}_{g=1}^{16}$, CSI $\{\hat{h}_s^{\mathrm{tx}}, \hat{h}_s\}$, $N_{0,\mathrm{frame}}$, NMSE $\eta$, code $\in\{\text{CA-Polar-160}, 9\times\mathrm{RM}(1,4)\}$. \\
+\textbf{1. Per-Frame HLP Pairing:} Sort frame weights $w_{(1)}^{\mathrm{var}} \ge \dots \ge w_{(16)}^{\mathrm{var}}$ and $|\hat{h}_{(1)}^{\mathrm{tx}}|^2 \ge \dots \ge |\hat{h}_{(16)}^{\mathrm{tx}}|^2$; assign block $g_{(r)}$ to subband $s_{(r)}$ (Lemma~\ref{lem:hlp}) and encode $\pi^{-1} \in \mathcal{S}_{16}$ as a $45$-bit Lehmer factoradic integer in $\{0,\dots,16!-1\}$. \\
+\textbf{2. Data Puncturing \& Control Multiplexing:} Quantize blocks to 16-QAM via~\eqref{eq:prefix_shift}, puncture the last $n_{\mathrm{ctrl}}=5$ symbols/subband ($80$ unit-energy QPSK control slots/frame; $3.9609$~bit/sym billed), and map the $45$-bit header via $9\times\mathrm{RM}(1,4)$ ($72$ active + $8$ reserved slots) or one $[160, 45{+}6]$ CRC-6-aided Polar codeword ($5$ QPSK slots/subband spread across all $16$ subbands). \\
+\textbf{3. Noisy Reception \& Restoration:} Equalize data via $\tilde{y}_{s,\ell} = \hat{h}_s^* y_{s,\ell}/\max(|\hat{h}_s|^2,10^{-5})$; decode $\hat{\pi}^{-1}$ from matched-filter control LLRs via Hadamard ML or CA-SCL ($L=16$) modulo $16!$; evaluate~\eqref{eq:soft_post}--\eqref{eq:sigma_tot} (punctured slots set to $\mu_c=0, v_{\mathrm{post}}=1/3, H_b=1$ before~\eqref{eq:sigma_tot}); unroute blocks via $\hat{\pi}^{-1}$; and run single-pass \texttt{UCLR}~\eqref{eq:uclr_step} and \texttt{SwinJSCC} decoding. \\
+\bottomrule
+\end{tabular}
+\end{figure}
+
+\subsection{Surrogate Routing Objective and Short-Block Control Coding}
+Let $D_{\mathrm{post}}(\gamma, b) = \E_{v,w}[(\mu_c(a_{b,k_b(v)}+w)-(2v-1))^2]$ denote the 1D uniform-prior quantizer-cube posterior MSE tabulated over $\gamma \in [-8,24]$~dB (interpolated with endpoint clamping), which is nonincreasing in $\gamma$ with positive diminishing marginal drops $D_{\mathrm{post}}(\gamma,b)-D_{\mathrm{post}}(\gamma,b+1)$ across $b \in \{1,2,3\}$. For blocks $\{g=1,\dots,16\}$ with weights $w_g > 0$, TX subband SNRs $\hat{\gamma}_s^{\mathrm{tx}}$, and $n_{\mathrm{ctrl}}$ punctured QPSK slots/subband ($n_{\mathrm{data}} = 256 - n_{\mathrm{ctrl}}$), consider minimizing the separable surrogate $\sum_{g=1}^{16} w_g D_{\mathrm{post}}(\hat{\gamma}_{\pi(g)}^{\mathrm{tx}}, b_g)$ subject to $2 n_{\mathrm{data}}\sum_{g=1}^{16} b_g + 32 n_{\mathrm{ctrl}} \le 4096 \bar{R}_b$.
+
+\begin{lemma}[Common-Order Surrogate Subband Rearrangement]
+\label{lem:hlp}
+For any fixed common modulation order $b_g \equiv b_0 \in \{1,2,3,4\}$, because $-D_{\mathrm{post}}(\gamma, b_0)$ is nondecreasing in $\gamma$ and $w_g > 0$, sorting $w_{(1)} \ge \dots \ge w_{(16)}$ and $\hat{\gamma}_{(1)}^{\mathrm{tx}} \ge \dots \ge \hat{\gamma}_{(16)}^{\mathrm{tx}}$ and pairing $\pi^\star(g_{(r)}) = s_{(r)}$ minimizes the separable surrogate $\sum_{g=1}^{16} w_g D_{\mathrm{post}}(\hat{\gamma}_{\pi(g)}^{\mathrm{tx}}, b_0)$ over all $16!$ bijections $\pi \in \mathcal{S}_{16}$ by the HLP rearrangement inequality~\cite{hardy1952inequalities} (as an analytic proxy rather than exact end-to-end perceptual optimality under header errors).
+\end{lemma}
+
+\begin{remark}[Marginal Top-$K$ Bit Loading vs. Fixed-Order Routing]
+\label{rem:topk}
+For fixed $\pi$ and variable orders $b_g \in \{1,2,3,4\}$, diminishing weighted drops $\Delta_{g,b} = w_g[D_{\mathrm{post}}(\hat{\gamma}_{\pi(g)}^{\mathrm{tx}},b)-D_{\mathrm{post}}(\hat{\gamma}_{\pi(g)}^{\mathrm{tx}},b+1)]$ ($\Delta_{g,1} > \Delta_{g,2} > \Delta_{g,3} > 0$) at equal $2 n_{\mathrm{data}}$-bit upgrade costs imply by marginal analysis~\cite{fox1966marginal} and discrete bit-loading theory~\cite{chow1995dmt,campello1998bitloading} that selecting the $K = \min\{48, \lfloor(4096\bar{R}_b - 32 n_{\mathrm{ctrl}} - 32 n_{\mathrm{data}})/(2 n_{\mathrm{data}})\rfloor\}$ largest gains globally minimizes the surrogate objective. However, signaling per-subband orders alongside $\pi^{-1}$ expands the header from $45$ bits ($n_{\mathrm{ctrl}}=5$, $80$ slots, $3.9609$~bit/sym) to $80$ bits ($45$ permutation + $32$ order + $3$ pad bits; $n_{\mathrm{ctrl}}=8$, $128$ slots, $3.9375$~bit/sym). Empirically (Section~\ref{sec:multipath_exp}), fixed-16-QAM spatial-variance routing (Policy~$E'$, Algorithm~1) captures the dominant selective-fading gain while avoiding higher $4$--$8$~dB header FER, with mixed-order loading adding only a small $+0.08$~dB gain at $16$~dB.
+\end{remark}
+
+\emph{Concatenated $\mathrm{RM}(1,4)$ vs. Joint CRC-Aided Polar Control:} Because $\lceil \log_2(16!) \rceil = 45$, modulo-$16!$ Lehmer indexing encodes $\pi^{-1} \in \mathcal{S}_{16}$ into $45$ bits while guaranteeing a valid bijection upon decoding. Across the \emph{identical} $80$ reserved QPSK control slots ($160$ coded bits, $3.9609$~bit/sym), we compare: 1) \emph{Concatenated $9\times\mathrm{RM}(1,4)$ ($E'_{\mathrm{RM}}$)}, splitting $45$ bits into nine $5$-bit $\mathrm{RM}[16,5,8]$ codewords~\cite{macwilliams1977codes} ($72$ active + $8$ reserved QPSK slots, decoded via $16\times 32$ Hadamard ML correlation, where any single word error scrambles $\hat{\pi}^{-1}$); and 2) \emph{Joint 5G-NR-Style CRC-Aided Polar ($E'_{\mathrm{Pol}}$)}~\cite{ts38212,arikan2009polar,tal2015scl}, appending 5G NR $\mathrm{CRC\text{-}6}$ ($g(D)=D^6+D^5+1$, $K=51$) into one $N=128$ Polar mother codeword (information set constructed via a $1.5$~dB design-SNR reliability recursion) rate-matched via $32$-bit circular repetition to $E=160$ bits, frequency-spread across all $16$ subbands ($5$ QPSK symbols/subband) and decoded via $\mathrm{CA\text{-}SCL}$ ($L=16$, falling back to the highest-metric surviving path if no candidate passes $\mathrm{CRC\text{-}6}$).
+
+\begin{figure*}[!t]
+\centering
+\art{figB5_receiver_ablations_unified}
+\caption{Independently retrained ($6{,}600$-step) Stage-1 receiver ablations, full-cohort rank correlation, and A800 runtime: (a) PSNR gain of factorized 1D soft posterior over retrained Hard-ML (both $36.65$M with $N=1$ \texttt{UCLR}) across AWGN orders ($\mathrm{CBR}=1/48$) and single-realization 3GPP \texttt{TDL-C} fading; (b) $\mathrm{CBR}=1/96$ \texttt{Kodak24} DISTS across $N=1$, $N=2$, retrained no-uncertainty ($36.65$M), and no-\texttt{UCLR} ($33.15$M); (c) full $N=300$ \texttt{Clean300} ($4{,}800$-subband) error rank correlation; and (d) median deployment latency at $256^2$ ($B=1$).}
+\label{fig:receiver_ablations}
 \end{figure*}
 
-\begin{figure*}[t]
-\centering
-\artsm{figB6_flow_nfe_rdp_and_latency}
-\caption{Parameter-identical refiner ablation and pipeline runtime: (a) $\mathrm{CBR}=1/96$ \texttt{Kodak24} DISTS and (b) $\mathrm{CBR}=1/48$ \texttt{Kodak24} LPIPS across $36.654$M \texttt{UCLR}, $36.654$M \texttt{UCLR-FM}, and $33.150$M no-refiner models; (c) $256\times 256$ ($B=1$) latency comparing A800 \texttt{no\_grad} neural deployment, 50-step unrolled sweep, and CPU+C++ \texttt{BPG+LDPC} end-to-end reference.}
-\label{fig:flow_latency}
-\end{figure*}
+\input{tables/tab5_uclr_ablations}
 
-\begin{figure*}[t]
-\centering
-\artsm{figB7_uncertainty_and_component_ablation}
-\caption{\texttt{UCLR} uncertainty and component diagnostics: (a) \texttt{Kodak24} PSNR drops when removing $v_{\mathrm{post}}$ at $-2$~dB (default \texttt{UCLR}), replacing soft posterior with retrained Hard-ML at $-2$~dB QPSK (\texttt{UCLR-FM} pair), removing $1/(3L^2)$ at $18$~dB QPSK, or removing \texttt{UCLR} at $18$~dB; (b) \texttt{UCLR} PSNR gain vs. 256-QAM EMA-minus-uniform prior sensitivity; (c) \texttt{Clean300[:64]} $8$~dB multipath fading binned conditional RMSE calibration and 1,024-subband RMSE correlations ($r_{\mathrm{cube}}=0.9835$, 32-channel $r_{\mathrm{swin,32}}=0.7868$).}
-\label{fig:uncertainty}
-\end{figure*}
-
-\emph{2) Soft vs. Hard Demapping, Prior Check, and Calibration:} On the 2,200-step \texttt{UCLR-FM} demapper ablation (Fig.~\ref{fig:soft_vs_hard}, Table~\ref{tab:soft_and_calib}(a)), 1D soft posterior demapping outperforms dedicated 2,200-step retrained Hard-ML across all four orders from $-2$ to $10$~dB ($+0.80$~dB on QPSK at $-2$~dB; $+0.32$~dB and $+3.0$~pp Top-1 on 256-QAM at $4$~dB), whereas zero-retrain hard slicing collapses to $16.89$~dB ($17.62$~dB on default \texttt{UCLR}); at $13$--$18$~dB on 64/256-QAM, retrained Hard-ML recovers a slight $0.03$--$0.24$~dB PSNR edge as inter-cell noise vanishes. On default \texttt{UCLR} (Fig.~\ref{fig:uncertainty}), (i) removing $v_{\mathrm{post}}$ at $-2$~dB 256-QAM costs $-1.59$~dB while removing $\frac{1}{3L^2}$ at $18$~dB QPSK costs $-0.34$~dB; (ii) across tested $\{\text{16-QAM}, \text{256-QAM}\}\times\{-2,4,10,18\}$~dB grids, replacing EMA priors ($\max|\pi-1/L|=0.0096$) with uniform $1/L$ shifts \texttt{Kodak24} PSNR by at most $0.017$~dB; and (iii) on \texttt{Clean300[:64]} under $8$~dB 16-subband fading ($1{,}024$ subband-block observations, $k=32$), predicted RMS uncertainty tracks empirical subband RMSE along $y=x$ in quantizer coordinates ($r_{\mathrm{cube}}=0.9835$) and retains $r_{\mathrm{swin,32}}=0.7868$ across the $32$ active normalized Swin channels (with scale offset from adapter lifting).
+\section{Experimental Protocol and AWGN / Multi-Order Results}
+\subsection{Datasets, Baselines, and Implementation Details}
+\label{sec:exp_setup}
+\emph{Datasets:} All digital neural models initialize their encoder/decoder from official DIV2K-pretrained \texttt{SwinJSCC} (\texttt{w/ SA\&RA}) weights~\cite{yang2024swinjscc} and train on \texttt{ImageNet-15.5k} ($256\times 256$) with a disjoint $500$-image validation split. Evaluation spans three disjoint cohorts: 1) \textbf{\texttt{Kodak24}} ($24$ lossless $768\times 512$ / $512\times 768$ images, three deterministic seeds); 2) \textbf{\texttt{ImageNet-Clean300}} ($300$ unique-class $256^2$ images verified via raw \texttt{uint8} SHA-256 digests to have zero overlap with training, validation, and calibration splits); and 3) \textbf{\texttt{MS-COCO-200}} ($200$ captioned $256^2$ scenes).
 
 \begin{figure*}[t]
 \centering
 \artsm{figB2_rayleigh_subband_loading}
-\caption{Equal-budget ($\le 4.0000$~bit/sym) 16-subband multipath OFDM benchmark ($\mathrm{CBR}=1/48$): (a) \texttt{Kodak24} LPIPS, (b) \texttt{Clean300} Top-1, and (c) paired bootstrap $95\%$ PSNR CIs at $8$ and $12$~dB for parameter-free 45-bit routing ($E'$) and full \texttt{SC-PBA} ($G$).}
+\caption{Multipath OFDM benchmark ($\mathrm{CBR}=1/48$, $\le 4.0000$~bit/sym billed plus unconstrained $6.0$~bit/sym 64-QAM reference): (a) 3GPP \texttt{TDL-C} \texttt{Kodak24} PSNR, (b) $8$~dB \texttt{ImageNet-Clean300} PSNR across 4-Tap, \texttt{TDL-C}, and \texttt{TDL-A} profiles, and (c) pointwise paired bootstrap $95\%$ PSNR gains of $45$-bit \texttt{CA-Polar-160} spatial-variance routing over zero-overhead symbol interleaving.}
 \label{fig:fading_main}
 \end{figure*}
 
+\input{tables/tab6_multipath_main}
+
+\emph{Implementation Details and Two-Stage Protocol:} All $11$ Stage-1 digital models train for $6{,}600$ fused AdamW updates ($B=16$, $105{,}600$ draws $\approx 6.8$ epochs, \texttt{bfloat16}, identical batch indices across models, $\mathrm{SNR}\sim\mathcal{U}[-3,19]$~dB, stratified rates $k\in\{16,32,64,96\}$ at $\{18\%,52\%,15\%,15\%\}$ with backbone rate token clamped to $\max(k,32)$ at $k=16$, and $55\%$ flat AWGN / $25\%$ symbol-interleaved fading / $20\%$ block fading). Backbone and adapter learning rates decay cosine-wise from $3\times 10^{-5} / 2.2\times 10^{-4}$ to $2\times 10^{-6}$ (patch embedding and Swin stages 1--2 frozen; $\tau_k \in \{2.155, 2.116, 1.757, 1.567\}$ calibrated once on the first $48$ training images; $\boldsymbol{\gamma}_{\mathrm{pre}}$ initialized to $0.72$; dual step size $0.08$ on $\lambda_b \in [0,12]$). Numerical guards use $v \le 1-10^{-6}$ in~\eqref{eq:prefix_shift}, $\kappa_g = 0.45$ and $u_{\mathrm{inv}} = \operatorname{atanh}(\clip(\tilde{\mu}_c,-0.975,0.975))/0.72$ in~\eqref{eq:post_ste}, $\nu_i \ge 10^{-5}$ with $w_i^{\mathrm{var}} \in [0.10,8.0]$ in~\eqref{eq:hf_var}, and $\mathbf{c}_{\mathrm{link}} = [\bar{\gamma}_{\mathrm{dB}}/15, \bar{\sigma}_{\mathrm{sel}}, k/96, \bar{R}_{\mathrm{rx}}/8, \mathbb{I}_{\mathrm{fade}}, \clip(\mathrm{std}_s(\gamma_{s,\mathrm{dB}})/10,0,2)]^\top$. For Tables~\ref{tab:multipath_main}--\ref{tab:imperfect_csi}, Stage-2 warm-starts from the $6{,}600$-step Stage-1 \texttt{Ours} checkpoint and fine-tunes jointly with \texttt{SemHead} ($186{,}497$ params; $36.84$M total) for $1{,}500$ updates under nominal-$N_0$ fading and ideal headers, sharing one Stage-2 checkpoint across policies $A_{\mathrm{blk}}$--$E'$.
+
+\emph{Comparators and Metrics:} All neural digital comparators share the pretrained SwinJSCC backbone and train for $6{,}600$ steps under~\eqref{eq:loss_uclr} across two parameter-matched tiers (Table~\ref{tab:power_audit}):
+\begin{enumerate}
+\item \emph{$33.15$M No-Restorer Tier ($33{,}149{,}904$--$33{,}149{,}919$ params):} Swin-backbone \textbf{DeepJSCC-Q} adaptations~\cite{tung2022deepjsccq} at \texttt{16/64-QAM} (unit-RMS 2D pairs soft-to-hard assigned to $\mathcal{C}_M$, temperature annealed $2\to 10$, $0.02\,D_{\mathrm{KL}}(\bar{\mathbf{w}}\|\mathcal{U}_M)$ loss), scalar \textbf{SwinJSCC-16/64QAM-Perc} (1D PAM + Wiener scaling under perceptual loss), and \textbf{Ours w/o UCLR} (\texttt{Swin-NQ} + 1D soft posterior without $\mathcal{F}_\theta$).
+\item \emph{$36.65$M Single-Pass Restorer Tier ($36{,}654{,}015$ vs. $36{,}654{,}032$ params):} Capacity-matched \textbf{Swin-VQ-16QAM + UCLR} initializes its $16\times 2$ VQ codebook to $0.85\,\mathcal{C}_{\text{Gray-16QAM}}$, uses $0.10$ VQ loss, 2D Gaussian soft demapping ($0.8/0.2$ soft-posterior/encoder-input STE blend during training), and the identical $N=1$ \texttt{UCLR} restorer without velocity penalties.
+\item \emph{Separated Digital and Analog References:} \textbf{\texttt{Full-Res BPG + 5G NR LDPC}} pairs BPG~\cite{sullivan2012hevc,bellard2014bpg} ($\mathrm{QP}\in\{0,\dots,51\}$) with 3GPP TS~38.212/38.214 LDPC~\cite{richardson2018nrldpc,ts38212,ts38214} ($1{,}024$-symbol transport blocks, $0.65$~dB SINR margin, $20$ min-sum iterations, actual bitstream decoding with CRC verification). \textbf{\texttt{Adaptive-Scale BPG + 5G NR LDPC}} searches full, $1/2\times$, and $1/4\times$ downsampled BPG streams (bicubic-upsampled at RX) to eliminate low-SNR transport outages. Continuous \textbf{\texttt{ADJSCC}}~\cite{xu2021adjscc} and \textbf{\texttt{Official SwinJSCC}}~\cite{yang2024swinjscc} serve as analog references.
+\end{enumerate}
+Metrics span PSNR, MS-SSIM~\cite{wang2003msssim}, LPIPS~\cite{zhang2018lpips}, DISTS~\cite{ding2020dists}, CLIP-I~\cite{radford2021clip}, DINOv2~\cite{oquab2024dinov2}, ConvNeXt-Tiny~\cite{liu2022convnext} Top-1 on \texttt{Clean300} (binomial SE $\approx 2.7$~percentage points (pp) at $N=300$), and CLIP-T on \texttt{MS-COCO-200}, with $5{,}000$-resample \emph{pointwise} paired bootstrap $95\%$ CIs~\cite{efron1979bootstrap} (unadjusted for multiplicity across the SNR grid).
+
 \begin{figure*}[t]
 \centering
-\includegraphics[width=0.96\textwidth]{figures/figB8_scpba_equal_bit_budget.pdf}
-\caption{Causal \texttt{UCLR + SC-PBA} attribution and robustness: (a) 16-subband fading PSNR with noisy $\mathrm{RM}(1,4)$ QPSK control, (b) $8$~dB nominal CSI-error sweep, (c) $12$~dB flat-AWGN non-routed prefix allocation ($F$) vs. zero-overhead 2D checkerboard, (d)--(f) \texttt{kodim23} (\texttt{seed 710122}, $8$~dB fading) zero-parameter variance map $w_i^{\mathrm{var}}$~\eqref{eq:hf_var} and subband-SNR/order maps (unmarked cells: $16$-QAM) comparing unrouted AMC ($B$, $24.74$~dB) against zero-parameter \texttt{SC-PBA} ($E$: $27.21$~dB; 45-bit $E'$: $27.37$~dB), and (g)--(j) reconstructed foreground ROI zooms ($18.1 \to 22.7/22.9$~dB, $+4.7$ to $+4.8$~dB local ROI gain).}
+\art{figB8_scpba_equal_bit_budget}
+\caption{Orthogonal MMSE imperfect-CSI analysis, control-code reliability, and 3GPP \texttt{TDL-C} spatial visualization: (a) $8$~dB \texttt{TDL-C} reciprocal TDD sweep on \texttt{Kodak24}, (b) FDD noisy-feedback sweep ($-15$~dB feedback noise; implicit $A_{\mathrm{hlp}}$ drops to $14.62$--$14.87$~dB below axis range), (c) control header FER comparing $80$-bit $16\times\mathrm{RM}(1,4)$, $45$-bit $9\times\mathrm{RM}(1,4)$, and $45$-bit \texttt{CA-Polar-160}, (d)--(f) representative \texttt{kodim23} ($8$~dB \texttt{TDL-C}) spatial-variance weights $w_i^{\mathrm{var}}$ and subband-SNR maps for unrouted AMC vs. $45$-bit variance routing, and (g)--(j) single-seed foreground ROI reconstructions ($17.8\to 21.8\to 22.6$~dB; 3-seed mean ROI PSNR: $20.32, 21.63, 22.68$~dB).}
 \label{fig:scpba_detail}
 \end{figure*}
 
-\subsection{Causal Multipath Attribution, 45-Bit Variance Routing, and Imperfect CSI}
-Figs.~\ref{fig:fading_main}--\ref{fig:scpba_detail} and Table~\ref{tab:scpba_causal_and_csi} evaluate the 13-row multipath causal matrix at $\le 4.0000$~bit/sym (policies $A$--$H$ sharing the 2.2k+1.2k checkpoint):
+\subsection{Matched-Order AWGN Results and Convergence}
+Figs.~\ref{fig:awgn_main}--\ref{fig:visual_plate} and Tables~\ref{tab:awgn_main}--\ref{tab:iso_ci_and_bpg} establish two primary findings on flat AWGN links:
 
-\emph{1) Routing vs. Prefix Bit Allocation:} Comparing unrouted policies $A$ ($24.75$~dB at $8$~dB), channel-only $B$ ($24.68$~dB), semantic-only $C$ ($24.69$~dB), and non-routed joint allocation $F$ ($24.68$~dB) against routed policies $D', E', D, E, G$ ($25.47$--$25.63$~dB) demonstrates that fixed-order HLP semantic routing captures most of the selective-fading PSNR improvement at an integer $4.0$~bit/sym budget, whereas non-routed bit allocation alone cannot rescue salient blocks left in deep spectral nulls once control puncturing is billed.
+\emph{1) Matched-Order Gains and Convergence:} In the $36.65$M tier, our Stage-1 \texttt{16-QAM} slice beats \texttt{Swin-VQ-16QAM + UCLR} at all $7/7$ SNRs on \texttt{Kodak24} across PSNR, LPIPS, and DISTS ($+0.10$~dB at $-2$~dB, $+0.29$~dB $[+0.23,+0.35]$ at $4$~dB, $+0.30$~dB $[+0.25,+0.35]$ at $7$~dB, $+0.23$~dB $[+0.18,+0.28]$ at $10$~dB), and on \texttt{Clean300} achieves pointwise $95\%$ CIs excluding zero at $7/7$ SNRs on DISTS and $6/7$ SNRs ($1$--$18$~dB) on PSNR and LPIPS (tying at $-2$~dB: $+0.01\,[-0.03,+0.05]$~dB PSNR, $-0.09\,[-0.23,+0.04]\times 10^{-2}$ LPIPS; Table~\ref{tab:iso_ci_and_bpg}(a)). Fig.~\ref{fig:constellation}(e) shows \texttt{VQ-16QAM} plateauing across $2.2$k--$6.6$k steps ($24.94\to 24.84$~dB at $4$~dB; $25.94\to 26.01$~dB at $10$~dB) while \texttt{Ours (16-QAM)} reaches $25.14$ and $26.24$~dB. In the $33.15$M tier, \texttt{Ours w/o UCLR} beats \texttt{DeepJSCC-Q} and \texttt{SwinJSCC-QAM-Perc} across $-2$ to $4$~dB at \texttt{16-QAM} ($+0.33$--$0.40$~dB over \texttt{DeepJSCC-Q}) and \texttt{64-QAM} ($+0.21$--$0.39$~dB, tying at $13$--$18$~dB), while adding \texttt{UCLR} yields $7/7$-SNR superiority over \texttt{DeepJSCC-Q} on \texttt{Kodak24} ($+0.20$--$0.49$~dB) and \texttt{Clean300} ($+0.19$--$0.43$~dB). Nominal-$N_0$ evaluation (Table~\ref{tab:iso_ci_and_bpg}(b)) retains $+0.29$~dB ($4$~dB) and $+0.22$~dB ($10$~dB) gains over VQ.
 
-\emph{2) Mechanism and Competitiveness of Parameter-Free Variance Routing ($E', E$):} Because Stage-1 \texttt{argsort} routing is non-differentiable, \texttt{SemHead} receives only indirect Stage-2 order-mixing gradients and compresses its spatial weights into a narrower band than direct latent variance $w_i^{\mathrm{var}}$~\eqref{eq:hf_var}, explaining why parameter-free $E'$ and $E$ match or slightly exceed learned $D'$ and $G$ across all fading SNRs (Table~\ref{tab:scpba_causal_and_csi}(a); Fig.~\ref{fig:scpba_detail}(d)--(f)). Dropping order bits in fixed-16-QAM routing further trims the header from $80$ bits ($16\times\mathrm{RM}(1,4)$, $3.9375$~bit/sym, $4$~dB \texttt{Kodak24} FER $3.24\%$--$4.63\%$) to $45$ Lehmer bits ($9\times\mathrm{RM}(1,4)$, $80$ reserved slots, $3.9609$~bit/sym, FER $2.31\%$--$2.55\%$): at $8$~dB, $E'$ slightly outperforms 80-bit $G$ ($+0.16$~dB, CI $[+0.04,+0.37]$; $D'-E'$ CI $[-0.29,+0.01]$~dB) and gains $+0.882$~dB PSNR ($[+0.615,+1.192]$; $+0.95$~dB over $B$) and $+7.67$~pp \texttt{Clean300} Top-1 ($[+3.33,+12.00]$) over $A$ at $0.00\%$ FER. Adding mixed-order Top-$K$ allocation ($E$) yields the highest \texttt{Kodak24} PSNR at extreme $4$ and $16$~dB fading ($24.37$ and $26.51$~dB), while on $12$~dB flat AWGN (Table~\ref{tab:scpba_causal_and_csi}(c)), non-routed prefix allocation ($F$) beats a zero-overhead 2D checkerboard at fractional $3.0$~bit/sym ($+0.159$~dB, $[+0.042,+0.277]$; $\Delta\text{DISTS}=-0.0046$), ties at $5.0$~bit/sym, and trails uniform modes by $0.09$~dB at integer $4.0, 6.0$~bit/sym due to 4-symbol puncturing.
+\emph{2) Adaptive-Scale Separated Coding vs. Neural JSCC:} At $-2$~dB AWGN, full-resolution \texttt{BPG + 5G NR LDPC} suffers $37.5\%$ (\texttt{Kodak24}), $87.7\%$ (\texttt{Clean300}), and $94.5\%$ (\texttt{COCO-200}) outages because minimum \texttt{QP=51} streams exceed \texttt{MCS-2} capacity ($0.0\%$ LDPC CRC failures; Table~\ref{tab:iso_ci_and_bpg}(c)). Multi-scale fallback (\texttt{Adaptive-Scale BPG + 5G NR LDPC}) eliminates outages ($0.0\%$, downsampling $263/300$ \texttt{Clean300} frames at $-2$~dB) and recovers pixel PSNR ($23.91$~dB on \texttt{Kodak24}), yet coarse spatial quantization degrades LPIPS by $2.5\times$ ($0.607$ vs. $0.244$), DISTS ($0.313$ vs. $0.210$), and \texttt{Clean300} Top-1 threefold ($11.0\%$ vs. $33.0\%$ for \texttt{Ours 16-QAM} and $37.3\%$ for \texttt{Ours 256-QAM}; Fig.~\ref{fig:visual_plate}). At $\ge 10$~dB, BPG leads in pixel PSNR ($28.92$ vs. $26.24$--$26.86$~dB at $10$~dB) at $2.7\times$--$3.0\times$ higher LPIPS at $10$~dB ($2.1\times$--$2.5\times$ at $18$~dB) and $3.06$~s CPU latency.
 
-\emph{3) Imperfect CSI and Deployment Runtime:} Across $8$--$16$~dB perfect-CSI fading, noisy $\mathrm{RM}(1,4)$ headers incur $0.00\%$--$0.23\%$ \texttt{Kodak24} FER (up to $0.33\%$ on \texttt{Clean300}), matching error-free control $H$ within $0.08$~dB. Under nominal $-10$~dB CSI error at $8$~dB fading (Table~\ref{tab:scpba_causal_and_csi}(b)), $E'$ maintains $0.00\%$ FER and widens its lead over channel-only AMC $B$ to $+1.24$~dB ($24.26$ vs. $23.02$~dB). In A800 \texttt{torch.no\_grad()} deployment benchmarks ($256^2, B=1$, Table~\ref{tab:soft_and_calib}(b)), base \texttt{UCLR} runs in $34.68$~ms ($7.1\times$ faster than the $244.7$~ms 50-step unrolled sweep; $43.2$~ms vs. $244.7$~ms, or $5.7\times$, within the matched NFE-sweep timer), and full \texttt{UCLR + SC-PBA} ($G$) runs in $37.55$~ms ($+2.87$~ms over base \texttt{UCLR}, $>26$~fps).
+\subsection{Operational Value of Prefix Nesting: Iso-Bit Crossovers and Multi-CBR}
+When symbol count $N_{\mathrm{sym}}$ is fixed ($\mathrm{CBR}=1/48$, Table~\ref{tab:awgn_main}) and uncoded symbols are soft-demapped, higher QAM orders act as finer quantizers on $[-1,1)^2$ ($\text{256-QAM} \ge \text{64-QAM} \ge \text{16-QAM} \ge \text{QPSK}$), providing \emph{single-checkpoint hardware constellation-ceiling compatibility} across QPSK-limited to 256-QAM radios.
 
-\section{Discussion, Scope, and Conclusion}
-\emph{Scope and Limitations:} Operating at the frequency-domain semantic-constellation interface, our study models block AWGN and 16-subband OFDM fading with nominal CSI error up to $-10$~dB and noisy $\mathrm{RM}(1,4)$ control headers, leaving time-domain RF impairments (carrier frequency offset, phase noise, power-amplifier PAPR clipping) and multi-antenna non-diagonal noise-covariance spatial multiplexing to future work.
+When a MAC transport-block allocation instead fixes the \emph{total bit payload} $B_{\mathrm{tot}} = 2 b N_{\mathrm{sym}}(k)$ while permitting variable symbol count and frame energy (\texttt{Iso-Bit} benchmark, Table~\ref{tab:isobit_multicbr}(a) and Fig.~\ref{fig:awgn_main}(d)), trading modulation order $2b$ against active channel count $k$ produces sharp cross-order crossovers from the \emph{same} Stage-1 checkpoint:
+\begin{itemize}
+\item At $0.250$~bpp ($16{,}384$ bits at $256^2$), wide \texttt{QPSK ($k=64$)} beats \texttt{16-QAM ($k=32$)} across $4$--$7$~dB by $+0.25$--$0.26$~dB (\texttt{Kodak24}) and $+0.16$--$0.17$~dB (\texttt{Clean300}, $+7.7$~pp Top-1 at $4$~dB) and beats \texttt{256-QAM ($k=16$)} by $>2.0$~dB; once SNR reaches $10$--$18$~dB, \texttt{QPSK} saturates at its four-cell quantization floor and \texttt{16-QAM ($k=32$)} overtakes it on \texttt{Clean300} from $+0.19$~dB ($10$~dB) up to $+0.73$~dB ($[+0.66,+0.79]$ at $18$~dB; $+0.43$~dB on \texttt{Kodak24} at $18$~dB) using half the channel symbols.
+\item At $0.375$~bpp ($24{,}576$ bits), \texttt{QPSK ($k=96$)} leads \texttt{64-QAM ($k=32$)} by $+0.84$--$0.85$~dB (\texttt{Kodak24}) and $+0.76$~dB (\texttt{Clean300}) at $4$--$7$~dB, before \texttt{64-QAM ($k=32$)} overtakes \texttt{QPSK ($k=96$)} at $18$~dB by $+0.48$~dB ($[+0.41,+0.56]$) on \texttt{Clean300} ($+0.15$~dB and lower LPIPS $0.090$ vs. $0.098$ on \texttt{Kodak24}) at one-third the symbol bandwidth.
+\end{itemize}
+Across $\mathrm{CBR}\in\{1/96,1/48,1/24,1/16\}$ at $10$~dB (Table~\ref{tab:isobit_multicbr}(b), Fig.~\ref{fig:constellation}(f)), \texttt{Ours (256-QAM)} achieves the lowest LPIPS across all four rates, while \texttt{Ours (16-QAM)} beats matched 4-bit/sym \texttt{DeepJSCC-Q} across all four rates and beats \texttt{VQ-16QAM} across $k\in\{32,64,96\}$ (tying in PSNR at $k=16$).
 
-\emph{Conclusion:} We introduced \texttt{Swin-NQ + UCLR + SC-PBA}, unifying standardized \{QPSK, 16-QAM, 64-QAM, 256-QAM\} constellation mapping via codebook-free dyadic prefix slicing, factorized 1D dual-source uncertainty soft demapping, two-step decoder-coupled latent refinement, and overhead-billed semantic subband scheduling at $>26$~fps deployment throughput.
+\section{Receiver Ablations and 3GPP Multipath Routing Analysis}
+\subsection{Retrained Receiver Ablations, Rank Correlation, and Runtime}
+\label{sec:ablations}
+To avoid conflating feature utility with zero-retrain input-masking covariate shift, Table~\ref{tab:uclr_ablations} and Fig.~\ref{fig:receiver_ablations} evaluate six Stage-1 models \emph{independently retrained for $6{,}600$ steps from the same pretrained \texttt{SwinJSCC} initialization} (evaluating \texttt{TDL-C} on one 16-subband realization per image):
+
+\emph{1) Factorized 1D Soft Posterior vs. Retrained Hard-ML:} Against retrained \texttt{Hard-ML ($N=1$)} at $36.65$M capacity (Fig.~\ref{fig:receiver_ablations}(a)), 1D soft demapping improves $-2$~dB QPSK PSNR by $+0.57$~dB ($1/96$) and $+0.74$~dB ($1/48$), $4$--$10$~dB 16/256-QAM AWGN PSNR by $+0.15$--$0.27$~dB at $1/48$ ($+0.03$--$0.27$~dB including $1/96$), and $4$--$12$~dB 3GPP \texttt{TDL-C} PSNR by $+0.24$--$0.48$~dB on \texttt{Kodak24} ($+0.48$~dB on \texttt{Clean300} at $8$~dB, $23.24$ vs. $22.76$~dB). At $18$~dB AWGN, differences span $-0.07$ to $+0.09$~dB (Hard-ML leads by $0.07$~dB at $k=16$ 16-QAM; soft demapping leads by $0.09$~dB at $k=32$ 256-QAM).
+
+\emph{2) Single-Pass ($N=1$) vs. Two-Pass ($N=2$) and Explicit Uncertainty Ablations:} Retrained $N=1$ ($30.90$~ms) and $N=2$ ($34.91$~ms) differ by $0.008$~dB mean absolute PSNR across all $32$ \texttt{Kodak24} AWGN settings ($-0.001$~dB signed mean on \texttt{Clean300}) and tie across \texttt{TDL-C} fading (Table~\ref{tab:uclr_ablations}, Fig.~\ref{fig:receiver_ablations}(b),(d)), showing one pass ($4.30$~ms isolated) captures the $+0.04$--$0.19$~dB AWGN and $+0.10$--$0.15$~dB \texttt{TDL-C} gains over $33.15$M no-\texttt{UCLR}. Retraining \texttt{w/o Uncert.} ($36.65$M, keeping $\mathcal{F}_\theta$ while zeroing $\sigma_{\mathrm{tot}}, H_b, \boldsymbol{\Sigma}_{\mathrm{map}}, \bar{\sigma}_{\mathrm{sel}}$) matches full conditioning on \texttt{TDL-C} ($25.08$ vs. $25.08$~dB at $8$~dB) and shifts flat-AWGN \texttt{Kodak24} PSNR by $-0.01$ to $+0.16$~dB, showing Bayes shrinkage in $\mu_c(\tilde{y})$ plus $\mathbf{e}_b$ and $\mathbf{c}_{\mathrm{link}}$ suffices once retrained (whereas \texttt{w/o $1/(3L^2)$} trails default $N=1$ by $0.03$--$0.04$~dB on adaptive \texttt{TDL-C}).
+
+\emph{3) Full-Cohort Rank Correlation, Prior Check, and Latency Modes:} Across all $300$ \texttt{Clean300} images under $8$~dB 16-subband fading ($4{,}800$ subbands, Fig.~\ref{fig:receiver_ablations}(c)), $\sigma_{\mathrm{tot}}$ tracks empirical quantizer-cube RMSE with Pearson $r=0.9761$ and Spearman $\rho=0.9920$ (slope $1.02$), and remains strongly \emph{rank-correlated} with 32-channel Swin latent error ($r=0.8494, \rho=0.8969$; total affine slope $4.45$, plotted in Fig.~\ref{fig:receiver_ablations}(c) after latent-RMS normalization and division by its $2.1$ normalized slope). Replacing EMA priors ($\max|\pi_{b,m}-1/L| \le 0.045$) with uniform $1/L$ shifts \texttt{Kodak24} PSNR by $\le 0.048$~dB. Median $256^2$ runtime is $30.90$~ms ($32.4$~frames/s) on GPU under $10$~dB AWGN, $33.71$~ms for full GPU fading+routing+$9\times\mathrm{RM}(1,4)$, and $43.41$~ms ($23.0$~frames/s) for fading+routing with CPU-assisted NumPy $\mathrm{CA\text{-}SCL}$ Polar decoding.
+
+\input{tables/tab7_imperfect_csi}
+
+\subsection{3GPP Multipath OFDM Attribution, Short-Block Control, and TDD/FDD Imperfect CSI}
+\label{sec:multipath_exp}
+Figs.~\ref{fig:fading_main}--\ref{fig:scpba_detail} and Tables~\ref{tab:multipath_main}--\ref{tab:imperfect_csi} benchmark $14$ multipath policies across 6-frame \texttt{Kodak24} and \texttt{Clean300} over 3GPP \texttt{TDL-C}, \texttt{TDL-A}, and 4-Tap channels:
+
+\emph{1) Gains Over Zero-Overhead Symbol Interleaving and Higher-Order References:} Symbol-level frequency interleaving ($A_{\mathrm{sym}}$, $4.0000$~bit/sym, zero control) beats naive block-uniform mapping ($A_{\mathrm{blk}}$) by $+0.26$--$0.42$~dB at $4$--$8$~dB ($+0.07$--$0.42$~dB across $4$--$16$~dB) on \texttt{Kodak24} \texttt{TDL-C} and $+0.24$--$0.40$~dB at $8$~dB ($+0.15$--$0.40$~dB across $8$--$12$~dB) on \texttt{Clean300}. Even so, $45$-bit zero-parameter spatial-variance routing with joint Polar control ($E'_{\mathrm{Pol}}$, $3.9609$~bit/sym billed) consistently outperforms $A_{\mathrm{sym}}$ across $8$--$16$~dB: at $8$~dB, $E'_{\mathrm{Pol}}$ gains $+0.48$~dB ($[+0.38,+0.58]$) on \texttt{Kodak24} \texttt{TDL-C} and $+0.42$~dB ($[+0.34,+0.50]$, \texttt{TDL-C}), $+0.43$~dB ($[+0.37,+0.49]$, \texttt{TDL-A}), and $+0.39$~dB ($[+0.23,+0.52]$, \texttt{4-Tap}) on \texttt{Clean300} ($+3.0$--$7.3$~pp Top-1, with \texttt{TDL-A} $+7.3$~pp and \texttt{4-Tap} $+4.7$~pp CIs excluding zero while \texttt{TDL-C} $+3.0$~pp spans $[-1.0,+7.3]$~pp), surpassing symbol-interleaved \texttt{VQ-16QAM} by $+0.64$--$0.85$~dB and \texttt{DeepJSCC-Q} by $+0.98$--$1.14$~dB at $8$~dB. At $8$~dB \texttt{TDL-C}, $3.9609$~bit/sym $E'_{\mathrm{Pol}}$ ($25.66$~dB \texttt{Kodak24}, $24.12$~dB / $69.3\%$ \texttt{Clean300}) matches unconstrained $6.0$~bit/sym symbol-interleaved \texttt{64-QAM} ($25.52$~dB, $24.09$~dB / $67.7\%$) at $34\%$ lower bit rate. On \texttt{kodim23} (Fig.~\ref{fig:scpba_detail}(d)--(j)), routing lifts 3-seed mean ROI PSNR from $20.32$~dB (AMC) and $21.63$~dB ($A_{\mathrm{sym}}$) to $22.68$~dB ($+1.05$~dB over $A_{\mathrm{sym}}$).
+
+\emph{2) Routing vs. Bit Loading, Learned Heads, and Control Codes:} Table~\ref{tab:multipath_main} isolates three mechanisms: (i) unrouted AMC ($B$) and prefix allocation ($F$) trail $A_{\mathrm{blk}}$ by $\approx 0.08$~dB at $8$--$12$~dB due mainly to $4$-slot control puncturing ($0.06$--$0.07$~dB zero-puncture diagnostic gap) without spatial rearrangement; (ii) $80$-bit mixed-order Top-$K$ loading ($E$, $3.9375$~bit/sym) incurs higher $4$--$8$~dB header FER than fixed-16-QAM $45$-bit routing while adding only $+0.03$~dB at $12$~dB and $+0.08$~dB ($[+0.03,+0.14]$) at $16$~dB \texttt{Kodak24} \texttt{TDL-C}; and (iii) under identical $9\times\mathrm{RM}(1,4)$ control, zero-parameter $E'_{\mathrm{RM}}$ is statistically indistinguishable from the $186$k-parameter \texttt{SemHead} ($D'$, trailing by $0.13$--$0.16$~dB at $4$--$8$~dB with CIs spanning zero and tying at $26.25$ vs. $26.24$~dB at $12$~dB). Across the same $80$ QPSK slots (Fig.~\ref{fig:scpba_detail}(c)), replacing $9\times\mathrm{RM}(1,4)$ with joint \texttt{CA-Polar-160} cuts $4$~dB \texttt{TDL-C} FER by $4.1\times$ ($15.3\%\to 3.7\%$, $+1.76$~dB PSNR) and achieves $0/432$ errors at $8$~dB ($0.9\%\to 0.0\%$, $95\%$ Clopper--Pearson bound $0.69\%$~\cite{clopper1934binomial}; $0.99\%$ for $0/300$; $+0.30$~dB PSNR), while at $4$~dB zero-overhead $A_{\mathrm{sym}}$ remains safer ($+0.19$~dB on \texttt{Kodak24} \texttt{TDL-C}, CI $[-0.67,+0.23]$; $+0.75$~dB on \texttt{4-Tap}).
+
+\emph{3) TDD vs. FDD Imperfect CSI Crossover:} Table~\ref{tab:imperfect_csi} and Fig.~\ref{fig:scpba_detail}(a)--(b) clarify the role of explicit $45$-bit permutation signaling across receiver CSIR error ($\eta=0$ and $10\log_{10}\eta\in\{-25,-20,-15,-10\}$~dB). Under reciprocal TDD ($\mathrm{CSIT}=\mathrm{CSIR}=\hat{h}_s$), implicit zero-header $A_{\mathrm{hlp}}$ preserves exact TX/RX rank agreement and leads at severe $-10$~dB CSIR NMSE ($24.37$ vs. $24.15$~dB for $A_{\mathrm{sym}}$). Under FDD with $-15$~dB additive feedback noise, however, subband-gain perturbations flip TX vs. RX rankings and degrade implicit $A_{\mathrm{hlp}}$ to $14.62$--$14.87$~dB ($>10$~dB loss relative to TDD through $-15$~dB NMSE, and $9.75$~dB at $-10$~dB). On \texttt{Kodak24} \texttt{TDL-C}, explicit $45$-bit Polar signaling ($E'_{\mathrm{Pol}}$) maintains $+0.20$ to $+0.48$~dB pointwise gains over $A_{\mathrm{sym}}$ from $\eta=0$ through $-15$~dB NMSE in both TDD and FDD; on \texttt{Clean300} \texttt{TDL-C} (Table~\ref{tab:imperfect_csi} footer) and \texttt{4-Tap}, $E'_{\mathrm{Pol}}$ maintains $+0.24$--$0.42$~dB gains through $-20$~dB (\texttt{Clean300} \texttt{TDL-C}) and $-25$~dB (\texttt{4-Tap}), reaches statistical parity with $A_{\mathrm{sym}}$ at $-15$~dB NMSE ($\Delta$PSNR $-0.17$ to $-0.02$~dB, CIs spanning zero), and crosses below zero-control $A_{\mathrm{sym}}$ at $-10$~dB NMSE where corrupted CSIT misdirects TX pairing and raises header FER to $3.2\%$--$4.2\%$.
+
+\section{Conclusion}
+We presented a digital semantic transceiver combining codebook-free dyadic prefix-nested QAM (\texttt{Swin-NQ}), factorized 1D Bayesian soft demapping with single-pass bottleneck restoration (\texttt{UCLR}), and billed zero-parameter spatial-variance subband routing. Under per-frame matched $P_{\mathrm{frame}}/N_0$ and $6{,}600$-step perceptual training, one Stage-1 checkpoint outperforms capacity-matched 2D-VQ and a Swin-backbone \texttt{DeepJSCC-Q} adaptation at matched QAM orders while enabling fixed-payload cross-order crossovers.
+
+Independently retrained Stage-1 ablations and Stage-2 3GPP \texttt{TDL-C}/\texttt{TDL-A} evaluations established three insights: 1) 1D soft demapping and one $4.30$~ms bottleneck pass capture the primary receiver gains ($30.90$~ms AWGN GPU runtime), while retraining without explicit uncertainty features recovers performance via posterior-mean shrinkage; 2) over selective OFDM links, fixed-order $45$-bit spatial-variance routing with joint CRC-aided Polar control captures the dominant gain over zero-overhead symbol interleaving across $8$--$16$~dB; and 3) explicit permutation signaling avoids the FDD rank-mismatch collapse of implicit CSI-sorted routing, preserving gains down to $-15$~dB CSIR NMSE on \texttt{Kodak24} and $-20$~dB on \texttt{Clean300} \texttt{TDL-C}, with symbol interleaving serving as a fallback at $4$~dB SNR or $\ge -15$~dB CSI error.
+
+This study assumes single-antenna block-fading OFDM with known scalar frame power, unquantized FDD feedback noise, and one-way transmission without HARQ. Future work includes quantized CSI feedback billing under Doppler spread, GPU-native Polar decoding, RF nonlinearity/phase-noise calibration, and multi-antenna spatial multiplexing.
 
 \bibliographystyle{IEEEtran}
 \bibliography{references}

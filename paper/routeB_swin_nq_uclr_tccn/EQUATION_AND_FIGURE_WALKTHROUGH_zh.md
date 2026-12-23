@@ -1,8 +1,9 @@
-# Route B 论文全公式（式 1–25）与全图表（Fig. 1–8 & Table I–VII）逐一精讲手册
+# Route B 论文全公式（式 1–19 + 引理 1 / 注记 1）与全图表（Fig. 1–7 & Table I–VII）逐一精讲手册
 
-> [!TIP]
-> **这份手册与你最新的 13 页双栏正式稿 [routeB_swin_nq_uclr_tccn_double.pdf](main_double.pdf) 编号 100% 一一对应。**  
-> 阅读建议：上半部分按章节拆解 **式 (1)–式 (25) + 命题 1 + 定理 1**（每个公式都配有“白话直觉 + 符号字典 + 代入真实数字算一遍”）；下半部分逐张拆解 **Fig. 1–Fig. 8** 与 **Table I–Table VII**（怎么看坐标轴、导师问起时指哪条线、每张图封死了审稿人什么质疑）。
+> [!IMPORTANT]
+> **Major Revision 同步更新说明（2026-12-24）**：本手册顶部新增了与修订后 13 页正式稿 [main_double.pdf](main_double.pdf) 100% 同步的**公式与图表快速索引表**（全部 11 个 Stage-1 模型升级为 `6,600` 步等损失去混淆训练、逐帧精确匹配接收 $E_s/N_0$、默认单步 `N=1` `UCLR`（`30.90 ms`）、正交 MMSE 非理想 CSI（式 5–6）、`Lemma 1 / Remark 1`、3GPP `TDL-C`/`TDL-A` 多径符号交织基线与 `45 bit CA-Polar-160` 控制码）。
+> - **修订稿公式编号映射**：式 (1) CBR；式 (2) 3GPP PAM 格点；式 (3) 逐帧精确匹配接收 $E_s/N_0$ 噪声方差 $N_{0,\mathrm{frame}}$；式 (4) 16 子带 OFDM 接收模型；式 (5)–(6) 标准正交 MMSE 信道误差分解 $h_s=\hat{h}_s+e_s$（$\hat{h}_s \perp e_s$）与等效解调方差；式 (7)–(10) `Swin-NQ` 二进前缀嵌套量化、STE 与双拉格朗日帧功率正则；式 (11)–(16) 一维分解贝叶斯软后验、格内底噪不确定度 $\sigma_{\mathrm{tot}}$ 与无重复计数梯度代理 $\tilde{\mu}_c$；式 (17)–(18) 单步瓶颈恢复器 `UCLR`（$N=1$）与统一感知训练目标；式 (19) 零参数块内空间方差权重 $w_i^{\mathrm{var}}$ + `Lemma 1`（HLP 排序）+ `Remark 1`（边际比特加载 vs 固定阶路由）。
+> - **修订稿图表编号映射**：`Fig. 1` 系统总体架构图；`Fig. 2` 去混淆 AWGN 主曲线与单模型 `Iso-Bit` 跨阶交叉；`Fig. 3` 四阶星座实测功率、`6,600` 步收敛曲线、多码率 LPIPS 与全 7-SNR 置信区间；`Fig. 4` `Kodak24` 高低信噪比原图/重建大图（含 `DeepJSCC-Q` 与 `Adaptive-Scale BPG+LDPC`）；`Fig. 5` 从头 `6,600` 步重训接收端消融、全量 `300` 图 `4,800` 子带秩相关（$\rho=0.9920$）与 A800 时延；`Fig. 6` 3GPP `TDL-C`/`TDL-A`/4-Tap 多径主对比；`Fig. 7` TDD/FDD 非理想 CSI 扫描、控制码 FER 对比与 `kodim23` 路由热力图；`Table I` 参数量与 `300` 图功率审计；`Table II` 多数据集 AWGN 主表；`Table III` 全 7-SNR 配对 95% CI、标称 $N_0$ 核验与 BPG 尺度统计；`Table IV` 单模型 `Iso-Bit` 交叉与多 CBR 表；`Table V` 从头重训 `UCLR` 消融表；`Table VI` 14 种多径策略主表；`Table VII` TDD/FDD 正交 MMSE 非理想 CSI 表。
 
 ---
 

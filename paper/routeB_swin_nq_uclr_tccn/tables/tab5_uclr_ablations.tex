@@ -1,0 +1,31 @@
+\begin{table*}[!t]
+\centering
+\caption{Independently Retrained ($6{,}600$-Step) Stage-1 Receiver and Bottleneck Restorer Ablations (PSNR in dB$\uparrow$ / LPIPS$\downarrow$), Full $300$-Image \texttt{ImageNet-Clean300} ($4{,}800$-Subband) Error Rank Correlation, and Median Synchronized A800 Latency ($256\times 256$, $B=1$)}
+\label{tab:uclr_ablations}
+\scriptsize
+\setlength{\tabcolsep}{3.1pt}
+\renewcommand{\arraystretch}{0.99}
+\fitwidth{\textwidth}{%
+\begin{tabular}{lcccccc}
+\toprule
+Dataset / Channel / Rate / Order & \textbf{Default $N=1$} & $N=2$ ($36.65$M) & w/o Uncert. ($36.65$M) & w/o $1/(3L^2)$ ($36.65$M) & w/o UCLR ($33.15$M) & Hard-ML ($36.65$M) \\
+\midrule
+Kod. AWGN $1/96$, QPSK $-2$~dB & 19.90/.397 & 19.91/.397 & 20.02/.392 & 19.89/.397 & 19.75/.406 & 19.34/.428 \\
+Kod. AWGN $1/96$, 16Q $4$~dB & 23.02/.248 & 23.03/.247 & 23.08/.243 & 23.00/.248 & 22.88/.253 & 22.83/.254 \\
+Kod. AWGN $1/96$, 256Q $10$~dB & 24.08/.195 & 24.09/.194 & 24.15/.190 & 24.06/.195 & 23.94/.201 & 24.04/.194 \\
+\midrule
+Kod. AWGN $1/48$, QPSK $-2$~dB & 21.65/.290 & 21.68/.289 & 21.72/.288 & 21.68/.289 & 21.57/.295 & 20.91/.326 \\
+Kod. AWGN $1/48$, 16Q $4$~dB & 25.14/.149 & 25.13/.149 & 25.15/.148 & 25.12/.150 & 25.04/.153 & 24.87/.157 \\
+Kod. AWGN $1/48$, 16Q $10$~dB & 26.24/.114 & 26.24/.114 & 26.25/.113 & 26.21/.115 & 26.12/.117 & 26.09/.118 \\
+Kod. AWGN $1/48$, 256Q $10$~dB & 26.86/.101 & 26.85/.101 & 26.86/.100 & 26.85/.102 & 26.71/.104 & 26.67/.105 \\
+\midrule
+Kod. TDL-C Block-16Q, $4$~dB & 23.82/.192 & 23.81/.192 & 23.82/.192 & 23.79/.193 & 23.70/.196 & 23.42/.208 \\
+Kod. TDL-C Block-16Q, $8$~dB & 25.01/.151 & 25.01/.151 & 25.00/.150 & 24.97/.152 & 24.90/.154 & 24.66/.163 \\
+Kod. TDL-C Adapt-QAM, $4$~dB & 23.56/.199 & 23.54/.199 & 23.56/.198 & 23.51/.200 & 23.41/.203 & 23.08/.217 \\
+Kod. TDL-C Adapt-QAM, $8$~dB & 25.08/.148 & 25.08/.148 & 25.08/.147 & 25.04/.149 & 24.97/.151 & 24.72/.160 \\
+Cln. TDL-C Adapt-QAM, $8$~dB & 23.24/.150 & 23.24/.150 & 23.26/.149 & 23.23/.150 & 23.16/.152 & 22.76/.162 \\
+\midrule
+\multicolumn{7}{p{0.94\textwidth}}{\textbf{Clean300 Rank Corr. ($4{,}800$ subbands, $8$~dB):} Quant. cube $r=0.9761, \rho=0.9920$ (slope $1.02$); 32-ch Swin $r=0.8494, \rho=0.8969$ (slope $4.45$). \textbf{Latency ($256^2$):} Mod. $4.30$~ms; JSCC-Q $26.11$~ms; w/o UCLR $26.62$~ms; VQ $30.71$~ms; \textbf{Ours $N\!=\!1$ $30.90$~ms}; $N\!=\!2$ $34.91$~ms; +RM $33.71$~ms; +Polar $43.41$~ms.} \\
+\bottomrule
+\end{tabular}}
+\end{table*}

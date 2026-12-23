@@ -125,7 +125,7 @@ def _draw_visual_plate(
     outer = GridSpec(2, 1, figure=fig, hspace=0.28)
 
     for r_idx, row in enumerate(rows_data):
-        sub = outer[r_idx].subgridspec(2, n_cols, height_ratios=[1.12, 0.88], hspace=0.06, wspace=0.08)
+        sub = outer[r_idx].subgridspec(2, n_cols, height_ratios=[1.12, 0.88], hspace=0.06, wspace=0.11)
         roi1 = row["roi1"]
         roi2 = row["roi2"]
 
@@ -146,7 +146,7 @@ def _draw_visual_plate(
             title_color = PALETTE["blue_main"] if col_item.get("is_ours") else PALETTE["black"]
             ax_top.set_title(
                 f"{col_item['title']}\n{col_item['badge']}",
-                fontsize=6.4,
+                fontsize=5.85,
                 fontweight="bold" if col_item.get("is_ours") else "normal",
                 color=title_color,
                 pad=2.5,

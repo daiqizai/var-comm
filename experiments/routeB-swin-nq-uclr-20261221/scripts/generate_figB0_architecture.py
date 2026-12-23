@@ -34,10 +34,10 @@ PAPER = ROOT / "paper/routeB_swin_nq_uclr_tccn/figures"
 RESULTS = ROOT / "results/routeB_swin_nq_uclr_20261221/figures"
 NAME = "figB0_system_architecture"
 CROPS = {
-    "kodim23_sq_src.png": "b74e469e798a04780b645c0a00ff0bcd74b3c8244099d4fc42741d71e35d5f94",
-    "kodim23_sq_rec.png": "4a6b1d3a9501c3e61ac5f76c7730129c4a043de464df6ece0eb7edc0c6944bf8",
-    "roi_blind_amc.png": "58255adfc867bb907e4e20dee328dfab47119ddecfcef33991fe0fede85b102e",
-    "roi_ours_scpba.png": "d93bb463f31fd0170767ce7f0bc76bffcf63ca4aab8cdb54457eb6dd9cdb5116",
+    "kodim23_sq_src.png": "7c14722ea25dbcbaff5574f2fbcb524062d19801a097fd9b51aa18b37e1cd693",
+    "kodim23_sq_rec.png": "d610ef07708c3dad6a1e18fd583fc00e8734a3d96fe053bf192d1c96757652bb",
+    "roi_blind_amc.png": "f2358da06376e03de03ca88cf14dad593319d2fe0a57b43f2ab47e13e376b547",
+    "roi_ours_scpba.png": "a7a1ea679c4c8ba24e3fc20cdb0de8f024cfff757a6e54bf3708fc8c074da65b",
 }
 W, H = 1814, 1040
 CLEARANCE = 8  # 0.8 mm, measured from the edge of the stroke
@@ -255,19 +255,19 @@ def soft_icon(d, x, y):
 
 
 def steps_icon(d, x, y):
-    for a in [x, x+42]:
-        d.box(a, y, 23, 24, PALE, NAVY, 1.7, 4)
-        d.line([(a+5, y+12), (a+18, y+12)], NAVY, 2)
-        d.line([(a+11.5, y+5), (a+11.5, y+19)], NAVY, 2)
-    d.arrow(x+24, y+12, x+41, y+12, NAVY, 1.8)
-    d.line([(x+11, y), (x+11, y-18), (x+54, y-18), (x+54, y)],
-           SLATE, 1.8, arrow=True, radius=6)
+    d.line([(x+2, y+12), (x+14, y+12)], NAVY, 1.8)
+    d.box(x+14, y, 36, 24, PALE, NAVY, 1.7, 4)
+    d.line([(x+26, y+12), (x+38, y+12)], NAVY, 2)
+    d.line([(x+32, y+6), (x+32, y+18)], NAVY, 2)
+    d.arrow(x+50, y+12, x+65, y+12, NAVY, 1.8)
+    d.line([(x+6, y+12), (x+6, y-14), (x+55, y-14), (x+55, y+12)],
+           SLATE, 1.7, radius=4)
 
 
 def transceiver(d):
     t = d.label
     d.group = "a · System overview and key"
-    t(14, 23, "(a) End-to-End Digital Semantic Transceiver", HEAD, bold=True, align="left")
+    t(14, 23, "End-to-End Digital Semantic Transceiver Overview", HEAD, bold=True, align="left")
     d.box(945, 10, 45, 26, GHOST, MUTED, 1.8, 5, dash=True)
     t(1004, 23, "Pretrained SwinJSCC / OFDM PHY", NOTE, SLATE, align="left")
     for i in range(3):
@@ -300,28 +300,30 @@ def transceiver(d):
     d.arrow(882, tx, 909, tx, SLATE, 1.9)
     dyadic_icon(d, 919, tx-32, 64)
 
-    module(d, 1034, 1526, tx, "2a", "SC-PBA Router")
-    t(1050, tx+6, r"0-param HLP \& Top-K", BODY, align="left")
-    t(1050, tx+36, "RM(1,4) QPSK ctrl", NOTE, SLATE, align="left")
-    for i, bits in enumerate(BITS):
-        c = {2: RULE, 4: BLUE, 6: NAVY}[bits]
+    module(d, 1034, 1526, tx, "2a", "Var-HLP Router")
+    t(1050, tx+6, "0-param 45b routing", BODY, align="left")
+    t(1050, tx+36, "CA-Polar / RM ctrl", NOTE, SLATE, align="left")
+    rank_of_sb = {s: r for r, s in enumerate(ORDER)}
+    for i in range(16):
+        rk = rank_of_sb[i]
+        c = NAVY if rk < 4 else RULE if rk >= 12 else BLUE
         for j in range(8):
             d.box(1330+20*j, tx-40+5*i, 18.5, 4, c)
         d.box(1493, tx-40+5*i, 13, 4, RED)
 
-    module(d, 1188, 1526, rx, "2b", "SC-PBA Unrouter")
-    t(1200, rx-1, "Walsh--Hadamard ML", NOTE, align="left")
-    t(1203, rx+32, r"Unroute $\hat\pi^{-1},\,\{\hat b_g\}$", NOTE, SLATE,
-      "Unroute π̂^{−1}, {b̂_{g}}", align="left")
+    module(d, 1188, 1526, rx, "2b", r"Ctrl Dec. \& Unroute")
+    t(1200, rx-1, "CA-SCL / Hadamard", NOTE, align="left")
+    t(1203, rx+32, r"Unroute $\hat\pi^{-1}$ (45b)", NOTE, SLATE,
+      "Unroute π̂^{−1} (45b)", align="left")
     decoding_icon(d, 1430, rx-1)
     module(d, 842, 1162, rx, "3a", "1D Soft Posterior")
-    t(856, rx+5, r"Exact $\cdot$ $\mathcal O(\sqrt M)$", NOTE, INK, "Exact · O(√M)", align="left")
+    t(856, rx+5, r"Bayes $\cdot$ $\mathcal O(\sqrt M)$", NOTE, INK, "Bayes · O(√M)", align="left")
     t(856, rx+35, r"$(\tilde\mu_c,\,\sigma_{\mathrm{tot}})$",
       NOTE, SLATE, "(μ̃_{c}, σ_{tot})", align="left")
     soft_icon(d, 1046, rx-1)
-    module(d, 493, 816, rx, "3b", "2-Step Shared UCLR")
+    module(d, 493, 816, rx, "3b", "1-Step UCLR")
     t(505, rx+3, r"Denoise $\cdot$ inpaint", NOTE, native="Denoise · inpaint", align="left")
-    t(505, rx+34, r"AdaLN-Zero $\cdot$ 34.7 ms", NOTE, SLATE, "AdaLN-Zero · 34.7 ms", align="left")
+    t(505, rx+34, r"AdaLN-Zero $\cdot$ +4.3 ms", NOTE, SLATE, "AdaLN-Zero · +4.3 ms", align="left")
     steps_icon(d, 742, rx+12)
 
     d.group = "a · Multipath OFDM"
@@ -354,9 +356,9 @@ def transceiver(d):
         d.arrow(fork, 193, fork, 166, SLATE, 1.9)
         d.dot(fork, 193, 3.2, SLATE)
         t(mid, 193, tex, NOTE, SLATE, native)
-    d.line([(1095, 165), (1095, 193), (1064, 193)], NAVY, 2, radius=5)
-    d.line([(902, 193), (871, 193), (871, 166)], NAVY, 2, arrow=True, radius=5)
-    t(983, 193, r"Orders $\{b_g^\star\}$", NOTE, NAVY, "Orders {b_{g}^{★}}")
+    d.line([(1095, 165), (1095, 193), (1048, 193)], NAVY, 2, radius=5)
+    d.line([(918, 193), (871, 193), (871, 166)], NAVY, 2, arrow=True, radius=5)
+    t(983, 193, r"Order $b$", NOTE, NAVY, "Order b")
 
 
 def pillar(d, index, name, subtitle, prior, ours):
@@ -402,9 +404,8 @@ def nested_qam(d):
            "Prior VQ-QAM", "Ours (0 codebooks)")
     for i, j in itertools.product(range(6), range(4)):
         d.box(25+j*9, 483+i*8, 7.5, 6, RED if i == 3 else (MUTED if i % 2 else RULE))
-    t(73, 488, r"Per-order $\mathcal C_M$", NOTE, INK,
-      "Per-order C_{M}", align="left")
-    t(73, 524, r"Flip $\to$ semantic cliff", NOTE, SLATE, "Flip → semantic cliff", align="left")
+    t(73, 488, "Per-order codebooks", NOTE, INK, align="left")
+    t(73, 524, r"Flip $\to$ index jump", NOTE, SLATE, "Flip → index jump", align="left")
     dyadic_icon(d, 314, 485, 32)
     t(356, 488, r"$v\in[0,1)$, MSB shift", NOTE, INK, "v ∈ [0, 1), MSB shift", align="left")
     t(356, 524, r"1 checkpoint$\,{\cdot}\,$4 orders", NOTE, NAVY, "1 checkpoint·4 orders", align="left")
@@ -460,14 +461,15 @@ def nested_qam(d):
     for dx, dy in [(0, 0), (-4, 6), (6, 4), (2, -7), (-6, -3)]:
         d.dot(96+dx, 963+dy, 2.7, SLATE, opacity=.7)
     t(116, 963, "RX", NOTE, SLATE, align="left")
-    t(377, 963, r"3GPP grid$\,{\cdot}\,$Non-doubling STE$\,{\cdot}\,\mathbb{E}[|s|^2]\!\leq\!1$",
-      NOTE, INK, "3GPP grid · Non-doubling STE · 𝔼[|s|²]≤1")
-    t(303, 1015, r"16-QAM, LPIPS \& DISTS below VQ at 7/7 SNRs", BODY, NAVY, bold=True)
+    t(377, 963, r"3GPP grid$\,{\cdot}\,$Matched $P_{\mathrm{frame}}/N_0$",
+      NOTE, INK, "3GPP grid · Matched P_{frame}/N_{0}")
+    t(303, 1015, r"16-QAM: +0.29 / +0.43 dB vs VQ / JSCC-Q",
+      BODY, NAVY, "16-QAM: +0.29 / +0.43 dB vs VQ / JSCC-Q", bold=True)
 
 
 def routing(d):
     t = d.label
-    pillar(d, 2, "SC-PBA", r"0-param variance routing \& Top-K",
+    pillar(d, 2, "Var-HLP Route", r"0-param variance routing \& 45b header",
            "Channel-only AMC", "Ours (0 parameters)")
     for good, x in enumerate((631, 923)):
         c = NAVY if good else RED
@@ -479,10 +481,10 @@ def routing(d):
         d.line([(anchor, 491), pt], c, 2.5, dash=not good)
         d.dot(*pt, 4, c, WHITE, 1)
     t(675, 488, "Content-blind slots", NOTE, align="left")
-    t(675, 524, r"Foreground $-2.5$ dB", NOTE, RED, "Foreground −2.5 dB", align="left")
-    t(976, 488, r"$w_i^{\mathrm{var}}\times\hat\gamma_s$ HLP", BODY, INK,
-      "w_{i}^{var} × γ̂_{s} HLP", align="left")
-    t(969, 524, r"Foreground $+12.6$ dB", NOTE, NAVY, "Foreground +12.6 dB", align="left")
+    t(675, 524, "Foreground in fade", NOTE, RED, align="left")
+    t(976, 488, r"$w_{(r)}\leftrightarrow\hat\gamma_{(r)}$ HLP", BODY, INK,
+      "w_{(r)} ↔ γ̂_{(r)} HLP", align="left")
+    t(969, 524, "Foreground on peak", NOTE, NAVY, align="left")
 
     d.group = "2 · HLP pairing from block rank to subband gain"
     t(618, 575, "Foreground", NOTE, NAVY, align="left")
@@ -507,6 +509,7 @@ def routing(d):
         pts = [(ranks[rank], 643), (ranks[rank], a), (xs[s], b), (xs[s], point(s)[1]-5)]
         d.line(pts, WHITE, 6.6)
         d.line(pts, c, 2.9 if c != MUTED else 1.8, dash=c == RED)
+    rank_of_sb = {s: r for r, s in enumerate(ORDER)}
     for i, x in enumerate(xs):
         c = NAVY if i < 2 else RED if i >= 14 else PALE
         d.box(ranks[i]-widths[i]/2+1.5, 598, widths[i]-3, 43, c)
@@ -515,28 +518,27 @@ def routing(d):
             d.box(ranks[i]-widths[i]/2+1.5, 641-height, widths[i]-3, height, MUTED)
         else:
             t(ranks[i], 619.5, rf"$w_{{({i+1})}}$", BODY, WHITE, f"w_{{({i+1})}}")
-        z = {2: RED, 4: PALE, 6: NAVY}[BITS[i]]
+        rk_s = rank_of_sb[i]
+        z = NAVY if rk_s < 2 else RED if rk_s >= 14 else PALE
         d.dot(*point(i), 5.7, SLATE if z == PALE else z, WHITE, 1.6)
         d.box(x-16, 793, 32, 36, z)
-        t(x, 811, str(BITS[i]), NOTE, INK if z == PALE else WHITE)
-    t(619, 855, r"$|\hat h_s|^2$ (dB) / bits", NOTE, SLATE, "|ĥ_{s}|² (dB) / bits", align="left")
+        t(x, 811, "4", NOTE, INK if z == PALE else WHITE)
+    t(619, 855, r"$|\hat h_s|^2$ / 4b 16-QAM", NOTE, SLATE, "|ĥ_{s}|² / 4b 16-QAM", align="left")
     d.box(830, 845, 6, 20, RED)
-    t(850, 855, "RM(1,4) QPSK in punctured slots", NOTE, INK, align="left")
+    t(850, 855, "80 QPSK ctrl slots (Polar / RM)", NOTE, INK, align="left")
 
-    d.group = "2 · Measured kodim23 eye ROI, 8 dB multipath"
-    # Fig. B8(h,j) at seed 710122. The right crop is mixed E (80 bits),
-    # not permutation-only E' (45 bits, 22.7 dB ROI PSNR).
+    d.group = "2 · Measured kodim23 eye ROI, 8 dB 3GPP TDL-C"
     for good, x, mx, lx, tx_col, file, name, psnr, c in [
-        (False, 618, 766, 784, 832, "roi_blind_amc.png", "Blind AMC", "18.1", RED),
-        (True, 919, 1070, 1091, 1126, "roi_ours_scpba.png", "SC-PBA", "22.9", NAVY)
+        (False, 618, 766, 784, 832, "roi_blind_amc.png", "Blind AMC", "17.8", RED),
+        (True, 919, 1070, 1091, 1126, "roi_ours_scpba.png", "Var-Route", "22.6", NAVY)
     ]:
         d.add("image", [(x, 883), (132, 88)], native=file)
         mark(d, mx, 897, good)
         t(lx, 897, name, NOTE, c, bold=True, align="left")
         t(tx_col, 929, "ROI PSNR", NOTE, SLATE)
         t(tx_col, 962, psnr+" dB", BODY, c, bold=True)
-    t(907, 1015, r"+4.8 dB ROI PSNR $\cdot$ kodim23 $\cdot$ 8 dB multipath", BODY, NAVY,
-      "+4.8 dB ROI PSNR · kodim23 · 8 dB multipath", bold=True)
+    t(907, 1015, r"+0.48 dB vs SymInt $\cdot$ +1.05 dB mean ROI", BODY, NAVY,
+      "+0.48 dB vs SymInt · +1.05 dB mean ROI", bold=True)
 
 
 def pam_plot(d, cx, b, snr):
@@ -547,7 +549,7 @@ def pam_plot(d, cx, b, snr):
     """
     t = d.label
     coarse = b == 1
-    d.group = "3 · " + ("High-SNR QPSK" if coarse else "Low-SNR 256-QAM")
+    d.group = "3 · " + ("High-SNR QPSK" if coarse else "Low-SNR 16-QAM")
     levels = 2**b
     base, half = 692, 123
     obs = .5 if coarse else .09
@@ -557,8 +559,8 @@ def pam_plot(d, cx, b, snr):
     def xy(c):
         return cx+c*half, base-77*math.exp(-((c-obs)*scale)**2/n0)
 
-    t(cx, 575, r"QPSK @ $+18$ dB" if coarse else r"256-QAM @ $-2$ dB",
-      BODY, INK, "QPSK @ +18 dB" if coarse else "256-QAM @ −2 dB", bold=True)
+    t(cx, 575, r"QPSK @ $+18$ dB" if coarse else r"16-QAM @ $-2$ dB",
+      BODY, INK, "QPSK @ +18 dB" if coarse else "16-QAM @ −2 dB", bold=True)
     if coarse:
         d.box(cx, 603, half, base-603, "E2EBF6")
         d.line([(cx, 612), (cx, 601), (cx+half, 601), (cx+half, 612)], NAVY, 2)
@@ -576,43 +578,42 @@ def pam_plot(d, cx, b, snr):
         if base-y > .01:
             d.line([(x, base), (x, y)], NAVY, 2)
         d.dot(x, y, 4.4, NAVY, WHITE, 1.3)
-    t(cx, 722, "Bin floor 1/12" if coarse else "Noise dominates", BODY, NAVY)
+    t(cx, 722, "Bin floor 1/12" if coarse else "Soft shrinkage", BODY, NAVY)
     if coarse:
-        t(cx, 757, r"$-0.34$ dB w/o floor", NOTE, RED, "−0.34 dB w/o floor")
+        t(cx, 757, r"$+0.10$ dB w/ UCLR", NOTE, NAVY, "+0.10 dB w/ UCLR")
     else:
-        t(cx, 757, r"$-1.59$ dB w/o $v_{\mathrm{post}}$", NOTE, RED, "−1.59 dB w/o v_{post}")
+        t(cx, 757, r"$+0.25$ dB vs Hard-ML", NOTE, NAVY, "+0.25 dB vs Hard-ML")
 
 
 def posterior(d):
     t = d.label
-    pillar(d, 3, "UCLR", r"Dual-source uncertainty \& 2-step refinement",
-           "Hard ML (QPSK)", "Ours (dual source)")
+    pillar(d, 3, "UCLR Restorer", r"1D soft posterior \& 1-step 4.3 ms block",
+           "Hard-ML (Retr.)", "Ours (Soft + N=1)")
     d.line([(1231, 529), (1258, 529)], SLATE, 1.8)
     d.line([(1244, 529), (1244, 483)], RED, 2.7)
     d.dot(1244, 483, 4.5, RED)
     d.line([(1231, 517), (1258, 517)], MUTED, 1.8, dash=True)
-    t(1270, 488, r"$-0.80$ dB @ $-2$ dB", NOTE, INK, "−0.80 dB @ −2 dB", align="left")
-    t(1270, 524, r"No $1/(3\cdot2^{2b})$ floor", NOTE, SLATE,
-      "No 1/(3·2^{2b}) floor", align="left")
-    t(1625, 490, r"$\sigma_{\mathrm{tot}}{=}\sqrt{\scriptstyle v_{\mathrm{post}}{+}\frac{1}{3{\cdot}2^{2b}}}$",
-      BODY, INK, "σ_{tot}=√(v_{post}+1/(3·2^{2b}))")
-    t(1770, 490, "(17)", NOTE, SLATE)
+    t(1270, 488, r"$-0.74$ dB @ $-2$ dB", NOTE, INK, "−0.74 dB @ −2 dB", align="left")
+    t(1270, 524, r"$-0.48$ dB @ TDL-C", NOTE, SLATE,
+      "−0.48 dB @ TDL-C", align="left")
+    t(1642, 490, r"$\sigma_{\mathrm{tot}}{\simeq}\sqrt{\scriptstyle v_{\mathrm{post}}{+}\frac{1}{3{\cdot}2^{2b}}}$",
+      BODY, INK, "σ_{tot}≈√(v_{post}+1/(3·2^{2b}))")
     t(1647, 533, r"Masked $\mathbf M_k=0\Rightarrow\sigma=1$", NOTE, NAVY,
       "Masked M_{k} = 0 ⇒ σ = 1")
-    pam_plot(d, 1363, 4, -2)
+    pam_plot(d, 1363, 2, -2)
     pam_plot(d, 1659, 1, 18)
 
-    d.group = "3 · Shared Euler update"
+    d.group = "3 · Single-pass bottleneck restorer"
     d.line([(1511, 562), (1511, 771)], RULE, 1.6)
     d.line([(1659, 782), (1659, 790), (1300, 790), (1300, 841)],
            NAVY, 2.1, arrow=True, radius=5)
     d.line([(1363, 782), (1363, 790)], NAVY, 2.1)
     d.dot(1363, 790, 3.5, NAVY)
-    t(1320, 817, "Shared UCLR", BODY, NAVY, bold=True, align="left")
-    t(1799, 817, r"$r_{\mathrm{cube}}=0.984$ at 8 dB", NOTE, SLATE,
-      "r_{cube} = 0.984 at 8 dB", align="right")
+    t(1320, 817, "1-Step UCLR", BODY, NAVY, bold=True, align="left")
+    t(1799, 817, r"$\rho_{\mathrm{cube}}=0.992$ ($N{=}300$)", NOTE, SLATE,
+      "ρ_{cube} = 0.992 (N=300)", align="right")
     d.box(1223, 844, 154, 84, GREY, radius=3)
-    t(1300, 869, r"$[\mathbf{Z}^{(n)},\mathbf{Z}^{(0)},$", BODY, INK, "[Z^{(n)}, Z^{(0)},")
+    t(1300, 869, r"$[\mathbf{Z}^{(0)},$", BODY, INK, "[Z^{(0)},")
     t(1300, 905, r"$\boldsymbol{\Sigma}_{\mathrm{map}},\mathbf{M}_k]$", BODY, INK, "Σ_{map}, M_{k}]")
     d.arrow(1379, 888, 1398, 888, INK, 2.1)
     d.box(1400, 844, 68, 84, NAVY, radius=6)
@@ -630,11 +631,10 @@ def posterior(d):
     d.line([(1781, 878), (1781, 898)], INK, 2.6)
     d.line([(1300, 928), (1300, 941), (1781, 941), (1781, 907)],
            NAVY, 2.1, arrow=True, radius=5)
-    t(1511, 966, r"Euler $(N=2)\quad\mathbf Z^{(n+1)}=\mathbf Z^{(n)}+\mathcal F_\theta/N$",
-      BODY, INK, "Euler (N = 2)    Z^{(n+1)} = Z^{(n)} + F_{θ}/N")
-    # Full-system timing refers to policy G, the ROI to parameter-free E.
-    t(1511, 1015, r"Full system (G)$\,{\cdot}\,$37.55 ms$\,{\cdot}\,{>}26$ fps (A800, $256^2$)",
-      BODY, NAVY, "Full system (G) · 37.55 ms · >26 fps (A800, 256²)", bold=True)
+    t(1511, 966, r"Single pass $(N=1)\quad\mathbf Z^{(1)}=\mathbf Z^{(0)}+\mathcal F_\theta$",
+      BODY, INK, "Single pass (N = 1)    Z^{(1)} = Z^{(0)} + F_{θ}")
+    t(1511, 1015, r"AWGN: 30.9 ms $\cdot$ RM: 33.7 / Polar: 43.4 ms",
+      BODY, NAVY, "AWGN: 30.9 ms · RM: 33.7 / Polar: 43.4 ms", bold=True)
 
 
 def build():

@@ -42,11 +42,14 @@ def _copy_if_missing_or_newer(src: Path, dst: Path) -> bool:
 
 def sync_to_vault(vault: Path) -> None:
     print(f"[Bootstrap] Syncing local runtime checkpoints & portable assets -> vault {vault}", flush=True)
+    (vault / "trackB_tccn_rev/ckpts").mkdir(parents=True, exist_ok=True)
     (vault / "trackB_clean_v3/ckpts").mkdir(parents=True, exist_ok=True)
     (vault / "trackB_formal/ckpts").mkdir(parents=True, exist_ok=True)
     (vault / "cache").mkdir(parents=True, exist_ok=True)
     (vault / "assets/kodak24").mkdir(parents=True, exist_ok=True)
 
+    for pt in sorted((fc.FORMAL_ROOT / "trackB_tccn_rev/ckpts").glob("*.pt")):
+        _copy_if_missing_or_newer(pt, vault / "trackB_tccn_rev/ckpts" / pt.name)
     for pt in sorted((fc.FORMAL_ROOT / "trackB_clean_v3/ckpts").glob("*.pt")):
         _copy_if_missing_or_newer(pt, vault / "trackB_clean_v3/ckpts" / pt.name)
     for pt in sorted((fc.FORMAL_ROOT / "trackB_formal/ckpts").glob("*.pt")):
@@ -69,7 +72,7 @@ def restore_from_vault(vault: Path) -> int:
     if not vault.exists():
         return 0
     print(f"[Bootstrap] Restoring runtime weights & caches from vault {vault} ...", flush=True)
-    for sub in ("trackB_clean_v3/ckpts", "trackB_formal/ckpts", "cache", "assets", "assets/kodak24"):
+    for sub in ("trackB_tccn_rev/ckpts", "trackB_clean_v3/ckpts", "trackB_formal/ckpts", "cache", "assets", "assets/kodak24"):
         src_d = vault / sub
         if not src_d.exists():
             continue

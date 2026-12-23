@@ -1,8 +1,16 @@
-# Route B (`Swin-NQ + UCLR + SC-PBA`): Prefix-Nested QAM for Digital Semantic Image Transmission
+# Route B (`Swin-NQ + 1-Step UCLR + 45b Spatial-Variance Routing`): IEEE TCCN Revised Package
 
-Dedicated self-contained research branch (`codex/routeB-swin-nq-uclr`) for **Route B** (`Layer 1 [Semantic Representation & RDP Trade-off] × Layer 2 [Neural Channel & Standard Digital QAM Constellation Adaptation]`).
+Dedicated self-contained research branch (`codex/routeB-swin-nq-uclr`) for **Route B** (`Layer 1 [Semantic Representation & RDP Trade-off] × Layer 2 [Standard Digital QAM Constellation Nesting, 1D Soft Posterior & 3GPP Multipath Subband Routing]`).
 
-## Recommended Paper Title & Architecture Naming
+## IEEE TCCN Major Revision Scripts & Verified Master Artifacts (2026-12-24)
+- **Manuscript Title**: *Single-Checkpoint Prefix-Nested QAM for Digital Semantic Image Transmission With Soft Posterior Restoration and Spatial-Variance Subband Routing* (`paper/routeB_swin_nq_uclr_tccn/main_double.pdf`, 13 pages, 52 verified references, 0 Overfull `\hbox`)
+- **Primary Revision Pipelines**:
+  - `scripts/run_routeB_tccn_revision.py` -> `../../results/routeB_swin_nq_uclr_20261221/results_routeB_tccn_revision.json` (`11` Stage-1 `6,600`-step checkpoints + Stage-2 `1,500`-step multipath checkpoint, matched $P_{\mathrm{frame}}/N_0$, Swin-backbone `DeepJSCC-Q`, de-confounded `VQ-16QAM` w/o FM, `Adaptive-Scale BPG + 5G NR LDPC`, `Iso-Bit` crossovers, 3GPP `TDL-C`/`TDL-A`/4-Tap symbol interleaving, TDD/FDD orthogonal MMSE imperfect CSI, `1,654` evaluated cells, `4,600` bootstrap CIs).
+  - `scripts/run_routeB_tccn_supplement.py` -> `../../results/routeB_swin_nq_uclr_20261221/results_routeB_tccn_supplement.json` (joint `[160, 45+CRC6]` Polar `CA-SCL(L=16)` control benchmarked against `9 × RM(1,4)` on the identical `80` QPSK control slots, `3GPP TDL-C` `UCLR` component ablations, and `6,600`-step EMA-vs-uniform prior sensitivity).
+  - `scripts/generate_figB0_architecture.py` & `scripts/generate_routeB_clean_figures.py` -> `paper/routeB_swin_nq_uclr_tccn/figures/` (`Fig. 1` architecture + `Fig. 2`..`Fig. 7`).
+  - `../../paper/routeB_swin_nq_uclr_tccn/derive_latex_tables.py` -> `tables/tab1_*.tex` .. `tables/tab7_*.tex`.
+
+## Legacy / Historical Baseline Notes
 - **Title**: *Prefix-Nested QAM for Digital Semantic Image Transmission With Uncertainty-Aware Latent Refinement and Semantic Subband Routing*
 - **Default Headline Model**: **`Swin-NQ + UCLR` (`Two-Step Uncertainty-Conditioned Latent Refiner`, `ResRefiner w/o FM`, `36.654M` params)**
 - **Core Modules**:
