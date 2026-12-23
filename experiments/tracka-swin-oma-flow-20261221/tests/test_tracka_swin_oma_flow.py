@@ -27,7 +27,7 @@ def test_repo_self_contained_paths_and_bundled_sources() -> None:
     assert (EXP_ROOT / "configs/calibration48_manifest.json").exists()
     assert (EXP_ROOT / "configs/swin_chan_stats_train64.json").exists()
     assert (EXP_ROOT / "results/results_trackA_phase3_complete.json").exists()
-    for ext in ("drawio", "pptx", "svg", "pdf", "png"):
+    for ext in ("tex", "drawio", "pptx", "svg", "pdf", "png"):
         fp = EXP_ROOT / f"figures/figA0_system_architecture.{ext}"
         assert fp.exists() and fp.stat().st_size > 10_000, f"Missing or empty editable FigA0 artifact: {fp.name}"
     assert "<text " in (EXP_ROOT / "figures/figA0_system_architecture.svg").read_text(encoding="utf-8")

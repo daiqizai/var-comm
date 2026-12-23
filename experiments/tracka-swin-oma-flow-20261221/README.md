@@ -61,7 +61,7 @@ bash scripts/sync_assets.sh --push-to-pfs
   - `nr5g_mcs_thresholds.json`: Calibrated 27-MCS 3GPP 5G NR LDPC SINR thresholds.
 - `scripts/`:
   - `run_phase12_train_and_eval.py`: `--stage smoke | train_baselines | train_ours | train_a11_frozen4ring | train_a11_2ring_conjorth | train_a11_hua4ring | train_all | eval_all | update_diag_a9 | update_exp_a11`.
-  - `build_editable_figA0_architecture.py` & `generate_trackA_phase12_figures.py`: Unified editable multi-format architecture builder (`.drawio`, `.pptx`, editable-text `.svg`, Type-42 vector `.pdf`, `600-DPI .png`) and programmatic IEEE double-column (`7.14 in`) `figures4papers` figure suite (`figA0`–`figA6`).
+  - `build_editable_figA0_architecture.py` & `generate_trackA_phase12_figures.py`: Unified CVPR/IEEE-grade editable multi-format architecture builder (standalone TikZ `.tex`, `.drawio`, `.pptx`, editable-text `.svg`, Helvetica/Times vector `.pdf`, `600-DPI .png`) and programmatic IEEE double-column (`7.14 in`) `figures4papers` figure suite (`figA0`–`figA6`).
   - `build_ieee_latex_manuscript.py`: Programmatic `IEEEtran` LaTeX manuscript generator from `results/results_trackA_phase3_complete.json`.
   - `build_verified_guide_tables.py`, `build_chinese_report.py` & `verify_guide_numbers.py`: Verbatim 134-row Markdown table & Chinese report generators and parity auditor.
   - `sync_assets.sh`: One-command checkpoint/cache sync utility (`--pull | --link | --status | --push-to-pfs`).

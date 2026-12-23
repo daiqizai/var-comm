@@ -1,0 +1,483 @@
+\documentclass[tikz,border=3pt]{standalone}
+\usepackage[T1]{fontenc}
+\usepackage{tgheros}
+\usepackage{newtxmath}
+\usepackage{graphicx}
+\renewcommand{\familydefault}{\sfdefault}
+\usetikzlibrary{arrows.meta,positioning,calc,shapes.geometric,fit,backgrounds,shadings}
+
+% --- Modern CVPR / NeurIPS / IEEE JSAC Desaturated Pastel Palette ---
+\definecolor{cInk}{HTML}{1E293B}
+\definecolor{cSubInk}{HTML}{475569}
+\definecolor{cSlateLine}{HTML}{94A3B8}
+\definecolor{cCardBg}{HTML}{F7FAFC}
+\definecolor{cCardBorder}{HTML}{CBD5E1}
+
+\definecolor{cAquaSlab}{HTML}{5BC8D2}
+\definecolor{cAquaEdge}{HTML}{24828D}
+\definecolor{cMaskSlab}{HTML}{DCE3EC}
+\definecolor{cMaskEdge}{HTML}{7C8B9E}
+
+\definecolor{cBlueFill}{HTML}{DFEEFC}
+\definecolor{cBlueBorder}{HTML}{6B9FD4}
+\definecolor{cMintFill}{HTML}{DEF3EA}
+\definecolor{cMintBorder}{HTML}{5DAE8B}
+\definecolor{cLilacFill}{HTML}{ECE5FA}
+\definecolor{cLilacBorder}{HTML}{8E75CC}
+\definecolor{cGoldFill}{HTML}{FDF0D5}
+\definecolor{cGoldBorder}{HTML}{D4963B}
+\definecolor{cCoralFill}{HTML}{FCF1F0}
+\definecolor{cCoralBorder}{HTML}{D9928E}
+\definecolor{cLockFill}{HTML}{E9EEF4}
+\definecolor{cLockBorder}{HTML}{8595A8}
+
+\definecolor{cRingA}{HTML}{D65F8E}
+\definecolor{cRingB}{HTML}{E09132}
+\definecolor{cRingC}{HTML}{2E9C95}
+\definecolor{cRingD}{HTML}{3875C8}
+
+% Helper macro: 3D translucent isometric feature-map slab stack (#1=x, #2=y_mid, #3=depth_w, #4=height, #5=count)
+\newcommand{\drawAquaStack}[5]{%
+  \foreach \i in {1,...,#5} {%
+    \pgfmathsetmacro{\ox}{(\i-1)*0.095}%
+    \pgfmathsetmacro{\oy}{(\i-1)*0.065 - (#5-1)*0.0325}%
+    \pgfmathsetmacro{\yb}{#2 - 0.5*#4 + \oy}%
+    \pgfmathsetmacro{\yt}{#2 + 0.5*#4 + \oy}%
+    \filldraw[fill=cAquaSlab, fill opacity=0.38, draw=cAquaEdge, line width=0.45pt, rounded corners=0.6pt]
+      (#1+\ox, \yb) -- (#1+\ox+#3, \yb+0.20*#4) -- (#1+\ox+#3, \yt+0.20*#4) -- (#1+\ox, \yt) -- cycle;
+  }%
+}
+
+% Helper macro: Stage-4 nested CBR stack (rear gray masked + front aqua active k channels)
+\newcommand{\drawNestedLatentStack}[4]{%
+  \foreach \i in {1,2,3} {%
+    \pgfmathsetmacro{\ox}{(\i-1)*0.085}%
+    \pgfmathsetmacro{\oy}{(\i-1)*0.055 - 0.11}%
+    \pgfmathsetmacro{\yb}{#2 - 0.5*#4 + \oy}%
+    \pgfmathsetmacro{\yt}{#2 + 0.5*#4 + \oy}%
+    \filldraw[fill=cMaskSlab, fill opacity=0.65, draw=cMaskEdge, line width=0.42pt, rounded corners=0.6pt]
+      (#1+\ox, \yb) -- (#1+\ox+#3, \yb+0.20*#4) -- (#1+\ox+#3, \yt+0.20*#4) -- (#1+\ox, \yt) -- cycle;
+  }%
+  \foreach \i in {4,5} {%
+    \pgfmathsetmacro{\ox}{(\i-1)*0.085}%
+    \pgfmathsetmacro{\oy}{(\i-1)*0.055 - 0.11}%
+    \pgfmathsetmacro{\yb}{#2 - 0.5*#4 + \oy}%
+    \pgfmathsetmacro{\yt}{#2 + 0.5*#4 + \oy}%
+    \filldraw[fill=cAquaSlab, fill opacity=0.52, draw=cAquaEdge, line width=0.48pt, rounded corners=0.6pt]
+      (#1+\ox, \yb) -- (#1+\ox+#3, \yb+0.20*#4) -- (#1+\ox+#3, \yt+0.20*#4) -- (#1+\ox, \yt) -- cycle;
+  }%
+}
+
+% Helper macro: Crisp vector padlock icon at (#1=x, #2=y)
+\newcommand{\drawPadlock}[2]{%
+  \draw[cSubInk, line width=0.65pt] (#1-0.075, #2+0.01) arc[start angle=180, end angle=0, radius=0.075cm];
+  \filldraw[fill=white, draw=cSubInk, line width=0.6pt, rounded corners=0.8pt] (#1-0.115, #2-0.145) rectangle (#1+0.115, #2+0.02);
+  \fill[cSubInk] (#1, #2-0.06) circle (0.85pt);
+}
+
+\begin{document}
+\begin{tikzpicture}[
+  x=1cm, y=1cm,
+  >= {Latex[length=3.6pt, width=2.7pt]},
+  thinArr/.style={->, draw=cInk!85, line width=0.62pt, rounded corners=2.5pt},
+  dashArr/.style={->, draw=cSubInk!85, line width=0.55pt, densely dashed, rounded corners=2.5pt},
+  outerZone/.style={fill=cCardBg, draw=cCardBorder, line width=0.58pt, rounded corners=5.5pt},
+  pillTiny/.style={draw, line width=0.46pt, rounded corners=2.4pt, inner xsep=2.0pt, inner ysep=1.6pt, align=center, font=\fontsize{5.1}{5.8}\selectfont, text=cInk},
+  opCirc/.style={circle, draw=cInk!85, fill=white, line width=0.62pt, minimum size=11.5pt, inner sep=0pt, font=\fontsize{7.5}{8}\selectfont\bfseries, text=cInk},
+]
+
+% Master pure-white frameless canvas
+\fill[white] (0, 0) rectangle (25.40, 12.00);
+
+% Subtle structural dashed dividers (Left (a) vs. Right (b)/(c), and TX vs. RX horizon)
+\draw[cSlateLine, line width=0.6pt, dash pattern=on 3.5pt off 2.8pt] (14.82, 0.22) -- (14.82, 11.78);
+\draw[cSlateLine, line width=0.55pt, dash pattern=on 3.5pt off 2.8pt] (0.18, 5.76) -- (10.72, 5.76);
+\draw[cSlateLine, line width=0.55pt, dash pattern=on 3.5pt off 2.8pt] (15.08, 6.60) -- (25.22, 6.60);
+
+% ==============================================================================
+% (a) LEFT PANEL: Symmetric Folded U-Turn Swin-OMA-Flow Transmission Pipeline
+% ==============================================================================
+\node[anchor=west, font=\fontsize{9.6}{11}\selectfont, text=cInk] at (0.16, 11.56)
+  {\textbf{(a)} Symmetric \textsf{Swin-OMA-Flow} Transmission Pipeline};
+
+% Sleek TX / RX horizon tags
+\node[fill=cBlueFill, draw=cBlueBorder, line width=0.5pt, rounded corners=3.5pt, minimum width=1.62cm, minimum height=0.42cm, font=\fontsize{6.8}{8}\selectfont, text=cInk] at (1.02, 6.26) {Transmitter};
+\node[fill=cBlueFill, draw=cBlueBorder, line width=0.5pt, rounded corners=3.5pt, minimum width=1.62cm, minimum height=0.42cm, font=\fontsize{6.8}{8}\selectfont, text=cInk] at (1.02, 5.26) {Receiver};
+
+% --- 1. Source Image x (Top-Left, natural 5:4 landscape) ---
+\node[font=\fontsize{7.4}{8.5}\selectfont, text=cInk] at (1.06, 10.12) {Source $\mathbf{x}$};
+\node[inner sep=1.1pt, fill=white, draw=cCardBorder!90!cSubInk, line width=0.55pt, rounded corners=2pt] (imgSrc) at (1.06, 9.05)
+  {\includegraphics[width=1.72cm, height=1.38cm]{assets/kodim08_src.png}};
+\node[font=\fontsize{6.4}{7.5}\selectfont, text=cSubInk] at (1.06, 8.06) {$3\times H\times W$};
+
+% --- 2. SwinJSCC Encoder Card (4-Stage Hierarchical 3D Feature Pyramids) ---
+\draw[outerZone] (2.16, 7.42) rectangle (10.04, 10.96);
+\node[font=\fontsize{7.4}{8.8}\selectfont, text=cInk] at (6.10, 10.64)
+  {SwinJSCC Encoder $E_\phi$ \textcolor{cSubInk}{(4-Stage Hierarchical, $\gamma_{\mathrm{nom}}$, $k\in\{32,64,96\}$)}};
+
+% S1 -> Pills -> S2 -> Pills -> S3 -> Pills -> S4
+\node[font=\fontsize{5.8}{6.8}\selectfont, text=cSubInk, align=center] at (2.58, 10.14) {S1\\[-1pt]$(C_1,\tfrac{H}{2})$};
+\drawAquaStack{2.32}{8.74}{0.23}{1.26}{3}
+
+\node[pillTiny, fill=cLilacFill, draw=cLilacBorder, minimum height=0.74cm] at (3.18, 8.80) {Patch\\[-1.2pt]Merge};
+\node[pillTiny, fill=cBlueFill, draw=cBlueBorder, minimum height=0.74cm] at (3.74, 8.80) {Swin\\[-1.2pt]Block};
+
+\node[font=\fontsize{5.8}{6.8}\selectfont, text=cSubInk, align=center] at (4.42, 10.14) {S2\\[-1pt]$(C_2,\tfrac{H}{4})$};
+\drawAquaStack{4.18}{8.76}{0.22}{1.02}{3}
+
+\node[pillTiny, fill=cLilacFill, draw=cLilacBorder, minimum height=0.74cm] at (5.02, 8.80) {Patch\\[-1.2pt]Merge};
+\node[pillTiny, fill=cBlueFill, draw=cBlueBorder, minimum height=0.74cm] at (5.58, 8.80) {Swin\\[-1.2pt]Block};
+
+\node[font=\fontsize{5.8}{6.8}\selectfont, text=cSubInk, align=center] at (6.26, 10.14) {S3\\[-1pt]$(C_3,\tfrac{H}{8})$};
+\drawAquaStack{6.00}{8.78}{0.20}{0.82}{4}
+
+\node[pillTiny, fill=cLilacFill, draw=cLilacBorder, minimum height=0.74cm] at (6.94, 8.80) {Patch\\[-1.2pt]Merge};
+\node[pillTiny, fill=cBlueFill, draw=cBlueBorder, minimum height=0.74cm] at (7.49, 8.80) {Swin\\[-1.2pt]Block};
+\node[pillTiny, fill=cMintFill, draw=cMintBorder, minimum height=0.74cm] at (8.04, 8.80) {Chan.\\[-1.2pt]Mod};
+\node[pillTiny, fill=cGoldFill, draw=cGoldBorder, minimum height=0.74cm] at (8.58, 8.80) {Rate\\[-1.2pt]Mod};
+
+\node[font=\fontsize{5.8}{6.8}\selectfont, text=cSubInk, align=center] at (9.40, 10.14) {S4 ($\mathcal{I}_k$)\\[-1pt]$(320,\tfrac{H}{16})$};
+\drawNestedLatentStack{9.08}{8.78}{0.19}{0.64}
+\node[font=\fontsize{5.3}{6.2}\selectfont, text=cSubInk] at (6.10, 7.68)
+  {Active $k$ channels transmitted $\cdot$ $(320{ -}k)$ masked};
+
+\draw[thinArr] (imgSrc.east) -- (2.28, 9.05);
+
+% --- 3. 16 x 256 Multi-Ring Frame & [32,10,12] BCH AGC Card ---
+\draw[outerZone, fill=white] (10.20, 7.42) rectangle (14.58, 10.96);
+\node[font=\fontsize{7.3}{8.6}\selectfont, text=cInk] at (12.39, 10.64)
+  {$16\times 256$ Multi-Ring Frame $\mathbf{X}_f$};
+
+\node[font=\fontsize{5.7}{6.6}\selectfont, text=cSubInk] at (10.94, 10.16) {$16\times 256$ Grid};
+  \filldraw[fill=cLilacFill!95!cLilacBorder, draw=cSlateLine!65, line width=0.28pt, rounded corners=0.4pt] (10.380,9.708) rectangle (10.510,9.867);
+  \filldraw[fill=cBlueFill!95!cBlueBorder, draw=cSlateLine!65, line width=0.28pt, rounded corners=0.4pt] (10.532,9.708) rectangle (10.662,9.867);
+  \filldraw[fill=cMintFill!92!cMintBorder, draw=cSlateLine!65, line width=0.28pt, rounded corners=0.4pt] (10.684,9.708) rectangle (10.814,9.867);
+  \filldraw[fill=cAquaSlab!32!white, draw=cSlateLine!65, line width=0.28pt, rounded corners=0.4pt] (10.836,9.708) rectangle (10.966,9.867);
+  \filldraw[fill=cMintFill!92!cMintBorder, draw=cSlateLine!65, line width=0.28pt, rounded corners=0.4pt] (10.988,9.708) rectangle (11.118,9.867);
+  \filldraw[fill=cAquaSlab!32!white, draw=cSlateLine!65, line width=0.28pt, rounded corners=0.4pt] (11.140,9.708) rectangle (11.270,9.867);
+  \filldraw[fill=cGoldFill, draw=cSlateLine!65, line width=0.28pt, rounded corners=0.4pt] (11.292,9.708) rectangle (11.422,9.867);
+  \filldraw[fill=cBlueFill!95!cBlueBorder, draw=cSlateLine!65, line width=0.28pt, rounded corners=0.4pt] (10.380,9.524) rectangle (10.510,9.683);
+  \filldraw[fill=cLilacFill!95!cLilacBorder, draw=cSlateLine!65, line width=0.28pt, rounded corners=0.4pt] (10.532,9.524) rectangle (10.662,9.683);
+  \filldraw[fill=cAquaSlab!32!white, draw=cSlateLine!65, line width=0.28pt, rounded corners=0.4pt] (10.684,9.524) rectangle (10.814,9.683);
+  \filldraw[fill=cMintFill!92!cMintBorder, draw=cSlateLine!65, line width=0.28pt, rounded corners=0.4pt] (10.836,9.524) rectangle (10.966,9.683);
+  \filldraw[fill=cAquaSlab!32!white, draw=cSlateLine!65, line width=0.28pt, rounded corners=0.4pt] (10.988,9.524) rectangle (11.118,9.683);
+  \filldraw[fill=cMintFill!92!cMintBorder, draw=cSlateLine!65, line width=0.28pt, rounded corners=0.4pt] (11.140,9.524) rectangle (11.270,9.683);
+  \filldraw[fill=cGoldFill, draw=cSlateLine!65, line width=0.28pt, rounded corners=0.4pt] (11.292,9.524) rectangle (11.422,9.683);
+  \filldraw[fill=cLilacFill!95!cLilacBorder, draw=cSlateLine!65, line width=0.28pt, rounded corners=0.4pt] (10.380,9.340) rectangle (10.510,9.499);
+  \filldraw[fill=cBlueFill!95!cBlueBorder, draw=cSlateLine!65, line width=0.28pt, rounded corners=0.4pt] (10.532,9.340) rectangle (10.662,9.499);
+  \filldraw[fill=cMintFill!92!cMintBorder, draw=cSlateLine!65, line width=0.28pt, rounded corners=0.4pt] (10.684,9.340) rectangle (10.814,9.499);
+  \filldraw[fill=cAquaSlab!32!white, draw=cSlateLine!65, line width=0.28pt, rounded corners=0.4pt] (10.836,9.340) rectangle (10.966,9.499);
+  \filldraw[fill=cMintFill!92!cMintBorder, draw=cSlateLine!65, line width=0.28pt, rounded corners=0.4pt] (10.988,9.340) rectangle (11.118,9.499);
+  \filldraw[fill=cAquaSlab!32!white, draw=cSlateLine!65, line width=0.28pt, rounded corners=0.4pt] (11.140,9.340) rectangle (11.270,9.499);
+  \filldraw[fill=cGoldFill, draw=cSlateLine!65, line width=0.28pt, rounded corners=0.4pt] (11.292,9.340) rectangle (11.422,9.499);
+  \filldraw[fill=cBlueFill!95!cBlueBorder, draw=cSlateLine!65, line width=0.28pt, rounded corners=0.4pt] (10.380,9.156) rectangle (10.510,9.315);
+  \filldraw[fill=cLilacFill!95!cLilacBorder, draw=cSlateLine!65, line width=0.28pt, rounded corners=0.4pt] (10.532,9.156) rectangle (10.662,9.315);
+  \filldraw[fill=cAquaSlab!32!white, draw=cSlateLine!65, line width=0.28pt, rounded corners=0.4pt] (10.684,9.156) rectangle (10.814,9.315);
+  \filldraw[fill=cMintFill!92!cMintBorder, draw=cSlateLine!65, line width=0.28pt, rounded corners=0.4pt] (10.836,9.156) rectangle (10.966,9.315);
+  \filldraw[fill=cAquaSlab!32!white, draw=cSlateLine!65, line width=0.28pt, rounded corners=0.4pt] (10.988,9.156) rectangle (11.118,9.315);
+  \filldraw[fill=cMintFill!92!cMintBorder, draw=cSlateLine!65, line width=0.28pt, rounded corners=0.4pt] (11.140,9.156) rectangle (11.270,9.315);
+  \filldraw[fill=cGoldFill, draw=cSlateLine!65, line width=0.28pt, rounded corners=0.4pt] (11.292,9.156) rectangle (11.422,9.315);
+  \filldraw[fill=cLilacFill!95!cLilacBorder, draw=cSlateLine!65, line width=0.28pt, rounded corners=0.4pt] (10.380,8.972) rectangle (10.510,9.131);
+  \filldraw[fill=cBlueFill!95!cBlueBorder, draw=cSlateLine!65, line width=0.28pt, rounded corners=0.4pt] (10.532,8.972) rectangle (10.662,9.131);
+  \filldraw[fill=cMintFill!92!cMintBorder, draw=cSlateLine!65, line width=0.28pt, rounded corners=0.4pt] (10.684,8.972) rectangle (10.814,9.131);
+  \filldraw[fill=cAquaSlab!32!white, draw=cSlateLine!65, line width=0.28pt, rounded corners=0.4pt] (10.836,8.972) rectangle (10.966,9.131);
+  \filldraw[fill=cMintFill!92!cMintBorder, draw=cSlateLine!65, line width=0.28pt, rounded corners=0.4pt] (10.988,8.972) rectangle (11.118,9.131);
+  \filldraw[fill=cAquaSlab!32!white, draw=cSlateLine!65, line width=0.28pt, rounded corners=0.4pt] (11.140,8.972) rectangle (11.270,9.131);
+  \filldraw[fill=cGoldFill, draw=cSlateLine!65, line width=0.28pt, rounded corners=0.4pt] (11.292,8.972) rectangle (11.422,9.131);
+  \filldraw[fill=cBlueFill!95!cBlueBorder, draw=cSlateLine!65, line width=0.28pt, rounded corners=0.4pt] (10.380,8.788) rectangle (10.510,8.947);
+  \filldraw[fill=cLilacFill!95!cLilacBorder, draw=cSlateLine!65, line width=0.28pt, rounded corners=0.4pt] (10.532,8.788) rectangle (10.662,8.947);
+  \filldraw[fill=cAquaSlab!32!white, draw=cSlateLine!65, line width=0.28pt, rounded corners=0.4pt] (10.684,8.788) rectangle (10.814,8.947);
+  \filldraw[fill=cMintFill!92!cMintBorder, draw=cSlateLine!65, line width=0.28pt, rounded corners=0.4pt] (10.836,8.788) rectangle (10.966,8.947);
+  \filldraw[fill=cAquaSlab!32!white, draw=cSlateLine!65, line width=0.28pt, rounded corners=0.4pt] (10.988,8.788) rectangle (11.118,8.947);
+  \filldraw[fill=cMintFill!92!cMintBorder, draw=cSlateLine!65, line width=0.28pt, rounded corners=0.4pt] (11.140,8.788) rectangle (11.270,8.947);
+  \filldraw[fill=cGoldFill, draw=cSlateLine!65, line width=0.28pt, rounded corners=0.4pt] (11.292,8.788) rectangle (11.422,8.947);
+  \filldraw[fill=cLilacFill!95!cLilacBorder, draw=cSlateLine!65, line width=0.28pt, rounded corners=0.4pt] (10.380,8.604) rectangle (10.510,8.763);
+  \filldraw[fill=cBlueFill!95!cBlueBorder, draw=cSlateLine!65, line width=0.28pt, rounded corners=0.4pt] (10.532,8.604) rectangle (10.662,8.763);
+  \filldraw[fill=cMintFill!92!cMintBorder, draw=cSlateLine!65, line width=0.28pt, rounded corners=0.4pt] (10.684,8.604) rectangle (10.814,8.763);
+  \filldraw[fill=cAquaSlab!32!white, draw=cSlateLine!65, line width=0.28pt, rounded corners=0.4pt] (10.836,8.604) rectangle (10.966,8.763);
+  \filldraw[fill=cMintFill!92!cMintBorder, draw=cSlateLine!65, line width=0.28pt, rounded corners=0.4pt] (10.988,8.604) rectangle (11.118,8.763);
+  \filldraw[fill=cAquaSlab!32!white, draw=cSlateLine!65, line width=0.28pt, rounded corners=0.4pt] (11.140,8.604) rectangle (11.270,8.763);
+  \filldraw[fill=cGoldFill, draw=cSlateLine!65, line width=0.28pt, rounded corners=0.4pt] (11.292,8.604) rectangle (11.422,8.763);
+  \filldraw[fill=cBlueFill!95!cBlueBorder, draw=cSlateLine!65, line width=0.28pt, rounded corners=0.4pt] (10.380,8.420) rectangle (10.510,8.579);
+  \filldraw[fill=cLilacFill!95!cLilacBorder, draw=cSlateLine!65, line width=0.28pt, rounded corners=0.4pt] (10.532,8.420) rectangle (10.662,8.579);
+  \filldraw[fill=cAquaSlab!32!white, draw=cSlateLine!65, line width=0.28pt, rounded corners=0.4pt] (10.684,8.420) rectangle (10.814,8.579);
+  \filldraw[fill=cMintFill!92!cMintBorder, draw=cSlateLine!65, line width=0.28pt, rounded corners=0.4pt] (10.836,8.420) rectangle (10.966,8.579);
+  \filldraw[fill=cAquaSlab!32!white, draw=cSlateLine!65, line width=0.28pt, rounded corners=0.4pt] (10.988,8.420) rectangle (11.118,8.579);
+  \filldraw[fill=cMintFill!92!cMintBorder, draw=cSlateLine!65, line width=0.28pt, rounded corners=0.4pt] (11.140,8.420) rectangle (11.270,8.579);
+  \filldraw[fill=cGoldFill, draw=cSlateLine!65, line width=0.28pt, rounded corners=0.4pt] (11.292,8.420) rectangle (11.422,8.579);
+\node[font=\fontsize{5.4}{6.2}\selectfont, text=cSubInk] at (11.58, 9.14) {$\cdots$};
+% Stacked 2-row mini grid legend (zero overlap with polar r=[...] caption)
+\filldraw[fill=cLilacFill!95!cLilacBorder, draw=cSlateLine, line width=0.3pt] (10.38, 7.96) rectangle (10.51, 8.09);
+\node[anchor=west, font=\fontsize{5.0}{5.8}\selectfont, text=cSubInk] at (10.54, 8.03) {Pilot (1.56\%)};
+\filldraw[fill=cMintFill!92!cMintBorder, draw=cSlateLine, line width=0.3pt] (10.38, 7.64) rectangle (10.51, 7.77);
+\node[anchor=west, font=\fontsize{5.0}{5.8}\selectfont, text=cSubInk] at (10.54, 7.71) {Payload};
+
+% 4-Ring Polar Constellation
+\node[font=\fontsize{5.7}{6.6}\selectfont, text=cSubInk] at (12.74, 10.16) {4-Ring Probes};
+\draw[cSlateLine!80, line width=0.38pt] (12.00, 9.14) -- (13.48, 9.14);
+\draw[cSlateLine!80, line width=0.38pt] (12.74, 8.40) -- (12.74, 9.88);
+  \draw[cRingA, line width=0.55pt, densely dashed] (12.72, 9.14) circle (0.190cm);
+  \filldraw[fill=cRingA, draw=white, line width=0.3pt] (12.900, 9.200) circle (1.35pt);
+  \filldraw[fill=cRingA, draw=white, line width=0.3pt] (12.660, 9.320) circle (1.35pt);
+  \filldraw[fill=cRingA, draw=white, line width=0.3pt] (12.540, 9.080) circle (1.35pt);
+  \filldraw[fill=cRingA, draw=white, line width=0.3pt] (12.780, 8.960) circle (1.35pt);
+  \draw[cRingB, line width=0.55pt, densely dashed] (12.72, 9.14) circle (0.362cm);
+  \filldraw[fill=cRingB, draw=white, line width=0.3pt] (12.987, 9.384) circle (1.35pt);
+  \filldraw[fill=cRingB, draw=white, line width=0.3pt] (12.476, 9.407) circle (1.35pt);
+  \filldraw[fill=cRingB, draw=white, line width=0.3pt] (12.453, 8.896) circle (1.35pt);
+  \filldraw[fill=cRingB, draw=white, line width=0.3pt] (12.964, 8.873) circle (1.35pt);
+  \draw[cRingC, line width=0.55pt, densely dashed] (12.72, 9.14) circle (0.517cm);
+  \filldraw[fill=cRingC, draw=white, line width=0.3pt] (12.926, 9.614) circle (1.35pt);
+  \filldraw[fill=cRingC, draw=white, line width=0.3pt] (12.246, 9.346) circle (1.35pt);
+  \filldraw[fill=cRingC, draw=white, line width=0.3pt] (12.514, 8.666) circle (1.35pt);
+  \filldraw[fill=cRingC, draw=white, line width=0.3pt] (13.194, 8.934) circle (1.35pt);
+  \draw[cRingD, line width=0.55pt, densely dashed] (12.72, 9.14) circle (0.660cm);
+  \filldraw[fill=cRingD, draw=white, line width=0.3pt] (12.714, 9.800) circle (1.35pt);
+  \filldraw[fill=cRingD, draw=white, line width=0.3pt] (12.060, 9.134) circle (1.35pt);
+  \filldraw[fill=cRingD, draw=white, line width=0.3pt] (12.726, 8.480) circle (1.35pt);
+  \filldraw[fill=cRingD, draw=white, line width=0.3pt] (13.380, 9.146) circle (1.35pt);
+\node[font=\fontsize{5.0}{5.9}\selectfont, text=cSubInk] at (12.78, 7.71) {$r=[0.41,0.78,1.11,1.42]$};
+
+% Vertical [32,10,12] BCH AGC Pill
+\node[fill=cGoldFill, draw=cGoldBorder, line width=0.52pt, rounded corners=4pt, minimum width=0.80cm, minimum height=2.04cm, align=center, font=\fontsize{5.7}{7.0}\selectfont, text=cInk] at (14.08, 9.12)
+  {10-bit\\$\log_2$\\[2pt]\textbf{[32,10,12]}\\\textbf{BCH}\\\textbf{AGC}};
+
+\draw[thinArr] (9.76, 8.95) -- (10.20, 8.95);
+
+% --- 4. Baseband RF Impairments Card (Crossing TX/RX Horizon on Right, 4 Vector Mini-Plots) ---
+\draw[outerZone, fill=cCoralFill!55!white, draw=cCoralBorder!85] (10.88, 3.92) rectangle (14.58, 7.06);
+\node[font=\fontsize{7.0}{8.2}\selectfont, text=cInk] at (12.73, 6.78) {Baseband RF Impairments};
+
+% Mini-plot 1 (Top-Left): PA Saturation AM/AM S-curve
+\draw[cSlateLine, line width=0.42pt] (11.18, 5.74) -- (11.18, 6.46);
+\draw[cSlateLine, line width=0.42pt] (11.18, 5.74) -- (12.38, 5.74);
+\draw[cSlateLine!80, line width=0.35pt, densely dashed] (11.18, 6.32) -- (12.36, 6.32);
+\draw[cRingD, line width=0.85pt] (11.18, 5.74) .. controls (11.54, 5.78) and (11.64, 6.30) .. (12.34, 6.31);
+\node[font=\fontsize{5.3}{6.2}\selectfont, text=cSubInk] at (11.78, 5.52) {C2: PA saturation};
+
+% Mini-plot 2 (Top-Right): Middleton-A Impulse Stems
+\draw[cSlateLine, line width=0.42pt] (13.06, 5.74) -- (13.06, 6.46);
+\draw[cSlateLine, line width=0.42pt] (13.06, 5.74) -- (14.34, 5.74);
+\foreach \sx/\sh in {13.22/0.11, 13.40/0.08, 13.58/0.13, 13.76/0.63, 13.94/0.09, 14.12/0.12} {
+  \draw[cRingD, line width=0.65pt] (\sx, 5.74) -- (\sx, 5.74+\sh);
+  \fill[cRingD] (\sx, 5.74+\sh) circle (1.0pt);
+}
+\node[font=\fontsize{5.3}{6.2}\selectfont, text=cSubInk] at (13.70, 5.52) {C3: Impulsive};
+
+% Mini-plot 3 (Bottom-Left): Widely-Linear I/Q Skew Ellipse
+\draw[cSlateLine, line width=0.42pt] (11.18, 4.80) -- (12.38, 4.80);
+\draw[cSlateLine, line width=0.42pt] (11.78, 4.38) -- (11.78, 5.22);
+\draw[cRingD, line width=0.8pt, densely dashed, rotate around={28:(11.78,4.80)}] (11.78, 4.80) ellipse (0.46cm and 0.19cm);
+\node[font=\fontsize{5.3}{6.2}\selectfont, text=cSubInk] at (11.78, 4.14) {C4: Widely-linear I/Q};
+
+% Mini-plot 4 (Bottom-Right): 4-Tap Multipath + Stale CQI
+\draw[cSlateLine, line width=0.42pt] (13.06, 4.38) -- (13.06, 5.20);
+\draw[cSlateLine, line width=0.42pt] (13.06, 4.38) -- (14.34, 4.38);
+\draw[cRingD, line width=0.82pt] plot[smooth] coordinates {(13.12,4.90) (13.34,4.54) (13.58,5.04) (13.82,4.48) (14.06,4.86) (14.28,4.64)};
+\node[font=\fontsize{5.3}{6.2}\selectfont, text=cSubInk] at (13.70, 4.14) {C5: Fading + CQI};
+
+\draw[thinArr] (14.08, 7.42) -- (14.08, 7.06);
+
+% --- 5. Receiver Row (Bottom, Right -> Left Symmetric U-Turn!) ---
+\node[fill=cMintFill!75!white, draw=cMintBorder, line width=0.55pt, rounded corners=5pt, minimum width=1.58cm, minimum height=2.12cm, align=center, font=\fontsize{6.6}{8.1}\selectfont, text=cInk] (rxFE) at (13.48, 2.24)
+  {Stage-1A\\Gated\\WL-DA\\Operator\\Frontend\\[2pt]\textcolor{cSubInk}{\fontsize{5.5}{6}\selectfont [see (b)]}};
+
+\draw[thinArr] (14.08, 3.92) |- (rxFE.east);
+
+\node[fill=cLilacFill!75!white, draw=cLilacBorder, line width=0.55pt, rounded corners=5pt, minimum width=1.58cm, minimum height=2.12cm, align=center, font=\fontsize{6.6}{8.1}\selectfont, text=cInk] (rxRef) at (11.42, 2.24)
+  {Stage-1B\\$\alpha$-Control\\320-ch\\Latent\\Refiner\\[2pt]\textcolor{cSubInk}{\fontsize{5.5}{6}\selectfont [see (c)]}};
+
+\draw[thinArr] (rxFE.west) -- (rxRef.east);
+
+% SwinJSCC Decoder + Rank-24 Alpha-LoRA Card (Expanding 3D Feature Pyramids R -> L)
+\draw[outerZone] (3.84, 0.70) rectangle (10.16, 3.84);
+\node[font=\fontsize{7.3}{8.6}\selectfont, text=cInk] at (7.00, 3.53)
+  {SwinJSCC Decoder $D_\psi$ + Rank-24 $\alpha$-LoRA \textcolor{cSubInk}{(4-Stage, $\hat{\gamma}_{\mathrm{est}}$)}};
+
+\node[font=\fontsize{5.7}{6.6}\selectfont, text=cSubInk, align=center] at (9.48, 3.02) {S4\\[-1pt]$(320,\tfrac{H}{16})$};
+\drawAquaStack{9.24}{1.82}{0.19}{0.64}{4}
+
+\node[pillTiny, fill=cGoldFill, draw=cGoldBorder, minimum height=0.72cm] at (8.60, 1.88) {Mod+\\[-1.2pt]$\alpha$-LoRA};
+
+\node[font=\fontsize{5.7}{6.6}\selectfont, text=cSubInk, align=center] at (7.86, 3.02) {S3\\[-1pt]$(C_3,\tfrac{H}{8})$};
+\drawAquaStack{7.62}{1.82}{0.20}{0.82}{4}
+
+\node[pillTiny, fill=cGoldFill, draw=cGoldBorder, minimum height=0.72cm] at (6.96, 1.88) {Swin+\\[-1.2pt]$\alpha$-LoRA};
+
+\node[font=\fontsize{5.7}{6.6}\selectfont, text=cSubInk, align=center] at (6.24, 3.02) {S2\\[-1pt]$(C_2,\tfrac{H}{4})$};
+\drawAquaStack{6.00}{1.82}{0.22}{1.02}{3}
+
+\node[pillTiny, fill=cGoldFill, draw=cGoldBorder, minimum height=0.72cm] at (5.30, 1.88) {Swin+\\[-1.2pt]$\alpha$-LoRA};
+
+\node[font=\fontsize{5.7}{6.6}\selectfont, text=cSubInk, align=center] at (4.48, 3.02) {S1\\[-1pt]$(C_1,\tfrac{H}{2})$};
+\drawAquaStack{4.22}{1.80}{0.23}{1.24}{3}
+
+\draw[thinArr] (rxRef.west) -- (10.16, 2.24);
+
+% --- 6. Dual Natural-Aspect Reconstructed Photos x_hat(alpha=0) & x_hat(alpha=1) + Sleek Slider ---
+\node[font=\fontsize{6.8}{8.0}\selectfont, text=cInk] at (0.94, 3.12) {$\hat{\mathbf{x}}\ (\alpha=0)$};
+\node[inner sep=1.0pt, fill=white, draw=cBlueBorder, line width=0.58pt, rounded corners=2pt] (imgDet) at (0.94, 2.18)
+  {\includegraphics[width=1.52cm, height=1.22cm]{assets/kodim08_det_a0.png}};
+
+\node[font=\fontsize{6.8}{8.0}\selectfont, text=cInk] at (2.70, 3.12) {$\hat{\mathbf{x}}\ (\alpha=1)$};
+\node[inner sep=1.0pt, fill=white, draw=cLilacBorder, line width=0.58pt, rounded corners=2pt] (imgPerc) at (2.70, 2.18)
+  {\includegraphics[width=1.52cm, height=1.22cm]{assets/kodim08_perc_a1.png}};
+
+\draw[thinArr] (3.84, 2.18) -- (imgPerc.east);
+
+% Sleek Distortion <-> Perception Slider Track with Knob
+\node[font=\fontsize{5.9}{6.8}\selectfont, text=cSubInk, align=center] at (0.58, 0.82) {Distortion\\[-1pt]$(\alpha=0)$};
+\shade[left color=cBlueFill!95!cBlueBorder, right color=cCoralBorder!65!cLilacFill, rounded corners=2.4pt]
+  (1.16, 0.74) rectangle (2.48, 0.90);
+\draw[cSlateLine, line width=0.42pt, rounded corners=2.4pt] (1.16, 0.74) rectangle (2.48, 0.90);
+\filldraw[fill=white, draw=cSubInk, line width=0.6pt] (1.82, 0.82) circle (2.6pt);
+\node[font=\fontsize{5.9}{6.8}\selectfont, text=cSubInk, align=center] at (3.06, 0.82) {Perception\\[-1pt]$(\alpha=1)$};
+
+
+% ==============================================================================
+% (b) TOP-RIGHT PANEL: Dual-Anchor WL-DA & Zero-Residual Gated Frontend
+% ==============================================================================
+\node[anchor=west, font=\fontsize{9.3}{11}\selectfont, text=cInk] at (15.08, 11.56)
+  {\textbf{(b)} \textit{Dual-Anchor WL-DA \& Zero-Residual Gated Frontend}};
+
+\node[font=\fontsize{7.1}{8.3}\selectfont, text=cInk, align=center] (inY) at (15.62, 9.48)
+  {$(\mathbf{Y}^{(p)},\mathbf{Y}^{(d)})$\\[-1pt]\textcolor{cSubInk}{\fontsize{5.5}{6.3}\selectfont $16{\times}R,\;16{\times}N_d$}};
+
+\coordinate (busSplit) at (16.54, 9.48);
+\draw[cInk!85, line width=0.62pt] (inY.east) -- (busSplit);
+\fill[cInk!85] (busSplit) circle (1.2pt);
+
+% Rail 1: Unclipped Subband-LMMSE Identity Anchor
+\node[fill=cBlueFill, draw=cBlueBorder, line width=0.55pt, rounded corners=4pt, minimum width=3.74cm, minimum height=0.74cm, inner xsep=4pt, align=center, font=\fontsize{6.7}{7.9}\selectfont, text=cInk] (bLMMSE) at (18.83, 10.68)
+  {Unclipped Subband-LMMSE\\[-1pt]\textcolor{cSubInk}{\fontsize{5.6}{6.5}\selectfont $\hat{\mathbf{S}}_{\mathrm{LMMSE}},\;\nu_b,\;\hat{\gamma}_{\mathrm{lin}}$ (Step-0: $\Delta\mathbf{S}_\theta\equiv 0$)}};
+
+% Rail 2: 2x2 Pilot WL-Gram & O(N_d) Circularity Gate g_WL
+\node[fill=cMintFill, draw=cMintBorder, line width=0.55pt, rounded corners=4pt, minimum width=3.74cm, minimum height=0.78cm, inner xsep=4pt, align=center, font=\fontsize{6.7}{7.9}\selectfont, text=cInk] (bWLDA) at (18.83, 9.48)
+  {$2{\times}2$ WL-Gram \& Circularity Gate\\[-1pt]\textcolor{cSubInk}{\fontsize{5.5}{6.4}\selectfont $O(N_d)$ Pool $c_{2,b} \to g_{\mathrm{WL}},\;\bar{\eta}_{\mathrm{DA}},\;\Delta\hat{\mathbf{S}}_{\mathrm{WL}}$}};
+
+\node[fill=cMintFill!45!white, draw=cMintBorder, line width=0.48pt, densely dashed, rounded corners=3.5pt, minimum width=2.24cm, minimum height=0.68cm, inner xsep=3.5pt, align=center, font=\fontsize{5.8}{6.8}\selectfont, text=cInk] (bClosedWL) at (22.58, 9.48)
+  {Closed-Form WL-DA\\[-1pt]\textcolor{cSubInk}{$\hat{\mathbf{S}}_{\mathrm{LMMSE}}+d_{\mathrm{WL}}$ ($27.70$\,dB)}};
+
+% Rail 3: Wideband Operator Transformer -> 21-d MLP -> (x) -> (+)
+\node[fill=cLilacFill, draw=cLilacBorder, line width=0.55pt, rounded corners=4pt, minimum width=3.14cm, minimum height=0.78cm, inner xsep=3.5pt, align=center, font=\fontsize{6.7}{7.9}\selectfont, text=cInk] (bOpTr) at (18.53, 8.16)
+  {Wideband Operator Tr.\\[-1pt]\textcolor{cSubInk}{\fontsize{5.5}{6.4}\selectfont $16R$ Probes $\to \mathbf{C}_{\mathrm{op}},\;\hat{\gamma}_{\mathrm{est}},\;g_f$}};
+
+\node[fill=cLilacFill, draw=cLilacBorder, line width=0.55pt, rounded corners=4pt, minimum width=1.72cm, minimum height=0.78cm, inner xsep=3.5pt, align=center, font=\fontsize{6.5}{7.7}\selectfont, text=cInk] (bMLP) at (21.82, 8.16)
+  {21-d MLP $f_\theta$\\[-1pt]\textcolor{cSubInk}{\fontsize{5.4}{6.3}\selectfont Zero-Init}};
+
+\node[opCirc] (opGate) at (23.46, 8.16) {$\times$};
+\node[opCirc] (opAddA) at (24.36, 10.68) {$+$};
+\node[font=\fontsize{7.8}{9}\selectfont, text=cInk] (outS) at (25.06, 10.68) {$\hat{\mathbf{S}}$};
+
+% Detached Stop-Gradient Uncertainty Tap (strictly left-to-right, zero crossing lines!)
+\node[fill=cGoldFill!70!white, draw=cGoldBorder, line width=0.48pt, densely dashed, rounded corners=3pt, minimum width=1.12cm, minimum height=0.46cm, font=\fontsize{6.0}{7.0}\selectfont, text=cInk] (bSG) at (21.26, 7.08)
+  {$\mathrm{sg}[\cdot]$};
+\node[anchor=west, font=\fontsize{6.0}{7.0}\selectfont, text=cSubInk] (bUnc) at (22.24, 7.08)
+  {Uncertainty $(\hat{\sigma}_{\mathrm{ch}}, \hat{\sigma}_{\mathrm{sym}})$};
+
+\draw[thinArr] (busSplit) |- (bLMMSE.west);
+\draw[thinArr] (busSplit) -- (bWLDA.west);
+\draw[thinArr] (busSplit) |- (bOpTr.west);
+
+\draw[thinArr] (bLMMSE.east) -- node[above, font=\fontsize{5.7}{6.5}\selectfont, text=cSubInk] {Identity anchor $\hat{\mathbf{S}}_{\mathrm{LMMSE}}$} (opAddA.west);
+\draw[dashArr] (bWLDA.east) -- (bClosedWL.west);
+\draw[thinArr] (18.53, 9.09) -- node[left, font=\fontsize{5.5}{6.2}\selectfont, text=cSubInk] {$\bar{\eta}_{\mathrm{DA}}$} (bOpTr.north);
+\draw[thinArr] (20.42, 9.09) -- (20.42, 8.76) -| node[pos=0.28, above, font=\fontsize{5.4}{6.1}\selectfont, text=cSubInk] {$\Delta\hat{\mathbf{S}}_{\mathrm{WL}}$} (21.46, 8.55);
+
+\draw[thinArr] (bOpTr.east) -- node[below, font=\fontsize{5.5}{6.2}\selectfont, text=cSubInk] {$\mathbf{c}_b$} (bMLP.west);
+\draw[thinArr] (bMLP.east) -- (opGate.west);
+\node[font=\fontsize{5.6}{6.4}\selectfont, text=cSubInk] at (23.46, 7.70) {$g_f\!\cdot\!g_{\mathrm{sym}}$};
+\draw[thinArr] (opGate.east) -| node[pos=0.76, right, font=\fontsize{5.7}{6.5}\selectfont, text=cSubInk] {$\Delta\mathbf{S}_\theta$} (opAddA.south);
+\draw[thinArr] (opAddA.east) -- (outS.west);
+
+\draw[dashArr] (18.53, 7.77) |- (bSG.west);
+\draw[dashArr] (21.52, 7.77) -- (21.52, 7.31);
+\draw[dashArr] (bSG.east) -- (bUnc.west);
+
+
+% ==============================================================================
+% (c) MIDDLE-RIGHT PANEL: ControlNet-Style Locked Base + Alpha-LoRA Refiner
+% ==============================================================================
+\node[anchor=west, font=\fontsize{9.3}{11}\selectfont, text=cInk] at (15.08, 6.24)
+  {\textbf{(c)} \textit{ControlNet-Style Locked Base + $\alpha$-LoRA Refiner}};
+
+\node[font=\fontsize{7.0}{8.2}\selectfont, text=cInk, align=center] (inZ) at (15.66, 4.46)
+  {$(\mathbf{z}_0,\mathbf{\Sigma},\mathbf{M}_k)$\\[-1pt]\textcolor{cSubInk}{\fontsize{5.5}{6.3}\selectfont $320{\times}H_s{\times}W_s$}};
+
+\coordinate (zSplit) at (16.42, 4.46);
+\draw[cInk!85, line width=0.62pt] (inZ.east) -- (zSplit);
+\fill[cInk!85] (zSplit) circle (1.2pt);
+
+% Stage-1B Latent Refiner + Alpha-Interpolation Mixer
+\node[fill=cGoldFill, draw=cGoldBorder, line width=0.55pt, rounded corners=4pt, minimum width=2.34cm, minimum height=1.18cm, inner xsep=3.5pt, align=center, font=\fontsize{6.4}{7.6}\selectfont, text=cInk] (bDirRef) at (17.84, 3.66)
+  {1-Pass DirectRefiner\\[-0.5pt]\textcolor{cSubInk}{\fontsize{5.5}{6.4}\selectfont 4$\times$ Swin-Latent (or Flow)}\\+ Adapter $g_\omega(\mathbf{c}_{\mathrm{cond}})$};
+
+\node[fill=cMintFill!70!white, draw=cMintBorder, line width=0.55pt, rounded corners=3.8pt, minimum width=1.68cm, minimum height=0.88cm, inner xsep=3.5pt, align=center, font=\fontsize{6.2}{7.4}\selectfont, text=cInk] (bMix) at (20.16, 4.46)
+  {$\mathbf{z}_{\mathrm{dec}}(\alpha)$\\[-1pt]\textcolor{cSubInk}{\fontsize{5.3}{6.2}\selectfont $(1{-}\alpha)\mathbf{z}_0{+}\alpha\mathbf{z}_{\mathrm{perc}}$}};
+
+\draw[thinArr] (zSplit) |- node[pos=0.72, above, font=\fontsize{5.6}{6.4}\selectfont, text=cSubInk] {Exact $\alpha=0$ bypass: $(1-\alpha)\mathbf{z}_0$} (20.16, 5.42) -- (bMix.north);
+\draw[thinArr] (zSplit) |- (bDirRef.west);
+\draw[thinArr] (bDirRef.east) -| (19.16, 4.46) -- (bMix.west);
+\node[font=\fontsize{5.5}{6.3}\selectfont, text=cSubInk] at (17.84, 2.74) {$\uparrow$ $\mathrm{Proj}(\mathbf{C}_{\mathrm{op}}), \hat{\gamma}_{\mathrm{est}}, \hat{\sigma}_{\mathrm{ch}}, k/96$};
+
+\coordinate (decSplit) at (21.22, 4.46);
+\draw[cInk!85, line width=0.62pt] (bMix.east) -- (decSplit);
+\fill[cInk!85] (decSplit) circle (1.2pt);
+
+% Top Branch: ControlNet-Style Locked / Frozen Base W_0 with Padlock Icon
+\draw[fill=cLockFill, draw=cLockBorder, line width=0.55pt, rounded corners=4.5pt] (21.50, 5.00) rectangle (24.30, 5.82);
+\drawPadlock{21.82}{5.46}
+\node[font=\fontsize{6.6}{7.7}\selectfont, text=cInk, align=center] at (23.04, 5.41)
+  {Frozen Base $\mathbf{W}_0$\\[-1pt]\textcolor{cSubInk}{\fontsize{5.4}{6.2}\selectfont (Locked Swin Decoder)}};
+
+% Bottom Branch: Trainable Rank-24 LoRA Container (A -> x alpha -> B)
+\draw[fill=cGoldFill!85!white, draw=cGoldBorder, line width=0.58pt, rounded corners=5pt] (21.50, 2.60) rectangle (24.30, 4.54);
+\node[font=\fontsize{6.1}{7.0}\selectfont, text=cInk] at (22.90, 4.30) {Zero-Init Rank-24 LoRA};
+
+% Contracting trapezoid A (d -> 24)
+\filldraw[fill=cLilacFill, draw=cLilacBorder, line width=0.5pt]
+  (21.66, 3.12) -- (22.34, 3.30) -- (22.34, 3.82) -- (21.66, 4.00) -- cycle;
+\node[font=\fontsize{5.6}{6.3}\selectfont, text=cInk, align=center] at (21.99, 3.56) {$\mathbf{A}$\\[-1.5pt]\fontsize{4.9}{5.5}\selectfont $d{\times}24$};
+
+% Scalar x alpha circle
+\node[circle, draw=cInk!85, fill=white, line width=0.55pt, minimum size=12.5pt, inner sep=0.4pt, font=\fontsize{5.4}{6.0}\selectfont] (mulAlpha) at (22.90, 3.56) {$\times\alpha$};
+
+% Expanding trapezoid B (24 -> d)
+\filldraw[fill=cLilacFill, draw=cLilacBorder, line width=0.5pt]
+  (23.46, 3.30) -- (24.14, 3.12) -- (24.14, 4.00) -- (23.46, 3.82) -- cycle;
+\node[font=\fontsize{5.6}{6.3}\selectfont, text=cInk, align=center] at (23.81, 3.56) {$\mathbf{B}$\\[-1.5pt]\fontsize{4.9}{5.5}\selectfont $24{\times}d$};
+
+\draw[->, draw=cInk!80, line width=0.5pt] (22.34, 3.56) -- (mulAlpha.west);
+\draw[->, draw=cInk!80, line width=0.5pt] (mulAlpha.east) -- (23.46, 3.56);
+\node[font=\fontsize{5.5}{6.2}\selectfont, text=cSubInk] at (22.90, 2.84) {$\alpha\cdot\mathbf{B}\cdot\mathbf{A}$};
+
+\node[opCirc] (opAddC) at (24.66, 4.46) {$+$};
+\node[font=\fontsize{7.3}{8.5}\selectfont, text=cInk] (outX) at (25.14, 4.46) {$\hat{\mathbf{x}}$};
+
+\draw[thinArr] (decSplit) |- (21.50, 5.41);
+\draw[thinArr] (decSplit) |- (21.50, 3.56);
+\draw[thinArr] (24.30, 5.41) -| (opAddC.north);
+\draw[thinArr] (24.30, 3.56) -| (opAddC.south);
+\draw[thinArr] (opAddC.east) -- (outX.west);
+
+
+% ==============================================================================
+% BOTTOM-RIGHT LEGEND CARD (Restormer / ControlNet Style)
+% ==============================================================================
+\draw[outerZone, fill=cCardBg!70!white] (15.14, 0.42) rectangle (25.14, 2.12);
+\node[anchor=west, font=\fontsize{6.8}{8}\selectfont\bfseries, text=cInk] at (15.36, 1.84) {Legend:};
+
+\node[opCirc, minimum size=10pt, font=\fontsize{6.8}{7.5}\selectfont\bfseries] at (15.62, 1.34) {$+$};
+\node[anchor=west, font=\fontsize{6.1}{7.2}\selectfont, text=cSubInk] at (15.88, 1.34) {: Element-wise addition};
+
+\node[opCirc, minimum size=10pt, font=\fontsize{6.8}{7.5}\selectfont\bfseries] at (15.62, 0.78) {$\times$};
+\node[anchor=west, font=\fontsize{6.1}{7.2}\selectfont, text=cSubInk] at (15.88, 0.78) {: Gated / scalar multiplication};
+
+\filldraw[fill=cLockFill, draw=cLockBorder, line width=0.5pt, rounded corners=2.2pt] (20.12, 1.16) rectangle (20.76, 1.52);
+\node[anchor=west, font=\fontsize{6.0}{7.0}\selectfont, text=cSubInk, align=left] at (20.88, 1.34) {: Locked / Frozen Stage-1A};
+
+\filldraw[fill=cGoldFill, draw=cGoldBorder, line width=0.5pt, rounded corners=2.2pt] (20.12, 0.60) rectangle (20.76, 0.96);
+\node[anchor=west, font=\fontsize{6.0}{7.0}\selectfont, text=cSubInk, align=left] at (20.88, 0.78) {: Trainable Stage-1B / LoRA};
+
+\end{tikzpicture}
+\end{document}
