@@ -1,7 +1,7 @@
 """IEEE Print-Size (7.14-in Double-Column) `figures4papers` Complete 6-Figure Suite for
 Track A (`Swin-OMA-Flow` Phase-3 Hardened & Audit-Clean Benchmark).
 
-Generates 600-DPI PNGs in ARTIFACT_DIR + editable vector PDF & SVG in `scratch/trackA/figures_vector/`:
+Generates historical outputs in cache/historical_phase3_figures/:
   - `figA1_main_comparison`            : AWGN, 3GPP Rapp IBO sweep, Middleton-A sweep, 5-Channel LPIPS & Top-1%
   - `figA2_ci_and_probe_ablation`      : Dedicated Paired PSNR CIs (dB), 6-Model Mechanism Ablation, 4-Ring Geometry
   - `figA3_uncertainty_and_operator_pca`: Spatial Impulse Tracking & Held-Out Iso-SNR 10 dB Operator PCA
@@ -41,7 +41,8 @@ from matplotlib.patches import Circle, FancyArrowPatch, FancyBboxPatch, Rectangl
 import numpy as np
 import torch
 
-VECTOR_DIR = fc.FORMAL_ROOT / "figures"
+# Archived Phase 3 renders must never replace the multiseed paper.
+VECTOR_DIR = fc.CACHE_LOCAL / "historical_phase3_figures"
 VECTOR_DIR.mkdir(parents=True, exist_ok=True)
 
 PALETTE: dict[str, str] = {
@@ -113,7 +114,7 @@ def style_grid(ax: plt.Axes, axis: str = "y") -> None:
 
 
 def save_pub_figure(fig: plt.Figure, stem: str) -> None:
-    png_p = fc.ARTIFACT_DIR / f"{stem}.png"
+    png_p = VECTOR_DIR / f"{stem}.png"
     pdf_p = VECTOR_DIR / f"{stem}.pdf"
     svg_p = VECTOR_DIR / f"{stem}.svg"
     fig.savefig(png_p, dpi=600, bbox_inches="tight", pad_inches=0.04)
@@ -128,13 +129,11 @@ def save_pub_figure(fig: plt.Figure, stem: str) -> None:
 # ==============================================================================
 
 def render_figA0(res: dict[str, Any]) -> None:
-    import build_editable_figA0_architecture as be
-
-    be.build_all_figA0(res, extra_png_paths=[fc.ARTIFACT_DIR / "figA0_system_architecture.png"])
+    _legacy_render_figA0(res)
     return
 
 
-def _legacy_render_figA0_unused(res: dict[str, Any]) -> None:
+def _legacy_render_figA0(res: dict[str, Any]) -> None:
     fig = plt.figure(figsize=(IEEE_DBL_W, 3.68))
     ax = fig.add_axes([0.0, 0.0, 1.0, 1.0])
     ax.set_xlim(0.0, 100.0)

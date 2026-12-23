@@ -282,7 +282,8 @@ def test_guide_and_results_json_integrity() -> None:
     assert len(auto_lines) == 134
     assert all(ln in guide_txt for ln in auto_lines)
 
-    expected_tex = bl.build_manuscript(res)
+    v31 = json.loads((EXP_ROOT / "results/results_v3_multiseed_complete.json").read_text())
+    expected_tex = bl.build_manuscript(v31)
     saved_tex = (EXP_ROOT / "paper_ieee/swin_oma_flow_ieee_twc.tex").read_text()
     assert expected_tex == saved_tex
 

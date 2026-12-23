@@ -248,7 +248,7 @@ def drawio_style(i, assets):
 
 def drawio(scene, output):
     doc = ET.Element("mxfile", host="app.diagrams.net", type="device")
-    diagram = ET.SubElement(doc, "diagram", name="Swin-OMA-Flow", id="figA0")
+    diagram = ET.SubElement(doc, "diagram", name="Dual-domain image JSCC", id="figA0")
     model = ET.SubElement(diagram, "mxGraphModel", page="1", pageScale="1", grid="0",
                           pageWidth=num(scene["width"]), pageHeight=num(scene["height"]))
     root = ET.SubElement(model, "root")

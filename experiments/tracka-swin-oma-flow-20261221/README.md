@@ -1,6 +1,6 @@
 # Track A: Swin-OMA-Flow
 
-**Structured Pilot Probing and Controllable Latent Refinement for Impairment-Adaptive Image JSCC**
+**[Dual-Domain Multi-Ring Pilot Probing and Widely-Linear Equalization for Impairment-Adaptive Image JSCC](paper_ieee/swin_oma_flow_ieee_twc.pdf)**
 *(Targeted at IEEE Transactions on Cognitive Communications and Networking — Discrete-Time Symbol-Level Multi-Subchannel Baseband JSCC)*
 
 ## 1. Clone & Continue Immediately
@@ -24,7 +24,7 @@ All pure-Python & C++ sources (`src/swinjscc_backbone/`, `src/csrc/nr_decode.cpp
 # Optional: materialize local copies (or fast symlinks via `--link`) of checkpoints & caches into this clone
 bash scripts/sync_assets.sh --link    # or: bash scripts/sync_assets.sh --pull
 
-# Run full smoke test, regenerate all 7 figures, verify 134 table rows, compile IEEE PDF, and run pytest
+# Run full smoke test, refresh figures with available assets, verify 134 table rows, compile IEEE PDF, and run pytest
 bash scripts/run_tracka_pipeline.sh
 ```
 
@@ -42,7 +42,7 @@ bash scripts/sync_assets.sh --push-to-pfs
    ```bash
    bash scripts/run_tracka_pipeline.sh
    ```
-   This runs `pytest` (unit tests including weight-free `SwinTrackACodecV2(..., pretrained=False)` forward/Step-0 LMMSE floor equivalence, `Exp A11` frozen 4-ring & 2-ring conjugate-orthogonal $G_{12}=0$ verification, zero-pilot WL numerical stability, exhaustive `[32,10,12]` distance-12 codebook verification, and automatic `nr_decode.cpp -> nr_decode.so` C++ compilation), full gradient/CAZAC/puncturing smoke verification, `figA0`/`A1`/`A2`/`A3`/`A5`/`A6` generation, 134-row table verification, and IEEE `IEEEtran` LaTeX generation/compilation.
+   This runs `pytest` (unit tests including weight-free `SwinTrackACodecV2(..., pretrained=False)` forward/Step-0 LMMSE floor equivalence, `Exp A11` frozen 4-ring & 2-ring conjugate-orthogonal $G_{12}=0$ verification, zero-pilot WL numerical stability, exhaustive `[32,10,12]` distance-12 codebook verification, and automatic `nr_decode.cpp -> nr_decode.so` C++ compilation), full gradient/CAZAC/puncturing smoke verification, release-only generation of figures A1, A2, A5 and A6, 134-row table verification, and IEEE `IEEEtran` LaTeX generation/compilation.
 3. **To run full pretrained evaluation or re-train from official DIV2K SwinJSCC**:
    Run `bash scripts/sync_assets.sh` to display exact local placement paths under `weights/`, `checkpoints/`, and `data/` (or override via `TRACKA_CKPT_DIR`, `TRACKA_DATA_DIR`, `SWINJSCC_PRETRAINED_CKPT`, `BPG_TOOLS_PREFIX`).
 
@@ -61,10 +61,74 @@ bash scripts/sync_assets.sh --push-to-pfs
   - `nr5g_mcs_thresholds.json`: Calibrated 27-MCS 3GPP 5G NR LDPC SINR thresholds.
 - `scripts/`:
   - `run_phase12_train_and_eval.py`: `--stage smoke | train_baselines | train_ours | train_a11_frozen4ring | train_a11_2ring_conjorth | train_a11_hua4ring | train_all | eval_all | update_diag_a9 | update_exp_a11`.
-  - `build_editable_figA0_architecture.py` & `generate_trackA_phase12_figures.py`: Unified CVPR/IEEE-grade editable multi-format architecture builder (standalone TikZ `.tex`, `.drawio`, `.pptx`, editable-text `.svg`, Helvetica/Times vector `.pdf`, `600-DPI .png`) and programmatic IEEE double-column (`7.14 in`) `figures4papers` figure suite (`figA0`–`figA6`).
-  - `build_ieee_latex_manuscript.py`: Programmatic `IEEEtran` LaTeX manuscript generator from `results/results_trackA_phase3_complete.json`.
+  - `build_editable_figA0_architecture.py` & `generate_v31_publication_figures.py`: Unified CVPR/IEEE-grade editable multi-format architecture builder (standalone TikZ `.tex`, `.drawio`, `.pptx`, editable-text `.svg`, Helvetica/Times vector `.pdf`, `600-DPI .png`) and programmatic IEEE double-column (`7.16 in`) `figures4papers` figure suite (`figA0`–`figA6`).
+  - `build_ieee_latex_manuscript.py`: Programmatic `IEEEtran` LaTeX manuscript generator from `results/results_v3_multiseed_complete.json` and `scripts/ieee_v31.tex.in`.
   - `build_verified_guide_tables.py`, `build_chinese_report.py` & `verify_guide_numbers.py`: Verbatim 134-row Markdown table & Chinese report generators and parity auditor.
   - `sync_assets.sh`: One-command checkpoint/cache sync utility (`--pull | --link | --status | --push-to-pfs`).
   - `run_tracka_pipeline.sh`: End-to-end verification, figure build, LaTeX compile, and pytest runner.
 - `tests/test_tracka_swin_oma_flow.py`: Path hygiene, C++ LDPC auto-build, CAZAC/interleaving bijection, weight-free codec forward, and JSON/table parity tests.
 - `results/`, `figures/`, `paper_ieee/`, `FINAL_REPORT_TRACKA_SWIN_OMA_FLOW_zh.md`: Authoritative JSON metrics, 600-DPI PNG + vector PDF figures, `IEEEtran` manuscript & PDF (`<= 13` pages, `IEEE TCCN` format), and Chinese technical report.
+
+## 3. Step 2 V3.1 multiseed suite (Canonical Non-Legacy Entrypoint)
+
+> **Canonical Entrypoint Note:** All V3.1 multi-seed training, evaluation, latency, and report results in the paper execute through `scripts/run_step2_multiseed_suite.py` (which instantiates `FastWLDABussgangFrontendV3(..., legacy=False)` with `2D Chu-CO-4Ring` pilots, `(1 - g_WL)`-protected subband smoothing, and the 11-feature subband-energy operator token). The helper `src/wlda_bussgang_v3.py:build()` is retained solely for historical single-seed Step-1 regression checks (`scripts/run_step1_v3_validation.py`).
+
+Run from this directory in the Track A visual environment. The digital simulations require the cached BPG ladders and py3gpp. The reference mask check uses the original PyTorch 1.12.1 + cu116, torchvision 0.13.1, timm 0.4.12 and NumPy 1.26 environment. Set `TORCH112_SITE` to its package search path. All other steps use the current visual runtime.
+
+The two GPU workers are pinned to physical GPUs 1 and 3. Each checks idle status and UUID before launching. GPU 3 also requires less than 25,000 MiB in use. Run both workers together for training and again for evaluation. Allow the devices to become idle between stages.
+
+```bash
+set -e
+export CUDA_VISIBLE_DEVICES="" CUDA_DEVICE_ORDER=PCI_BUS_ID
+python -m pytest -q tests
+python scripts/step2_reference.py prepare
+python scripts/step2_digital.py --shard 0 & nr0=$!
+python scripts/step2_digital.py --shard 1 & nr1=$!
+run_v31_pair() {
+    CUDA_VISIBLE_DEVICES=1 python -u scripts/run_step2_multiseed_suite.py --gpu-worker 1 --stage "$1" & worker1=$!
+    CUDA_VISIBLE_DEVICES=3 python -u scripts/run_step2_multiseed_suite.py --gpu-worker 3 --stage "$1" & worker3=$!
+    wait "$worker1"
+    wait "$worker3"
+}
+run_v31_pair train
+wait "$nr0"
+wait "$nr1"
+CUDA_VISIBLE_DEVICES=1 python scripts/run_step2_multiseed_suite.py --gpu-worker 1 --stage latency
+run_v31_pair eval
+CUDA_VISIBLE_DEVICES=1 PYTHONPATH="${TORCH112_SITE:?}" python scripts/step2_reference.py reference
+CUDA_VISIBLE_DEVICES=1 python scripts/step2_reference.py score
+python scripts/run_step2_multiseed_suite.py --stage report
+python scripts/verify_step2_results.py
+```
+
+Checkpoints are local to `checkpoints/v31_*.pt`. Per-image scores, digital choices, reference reconstructions and Fisher coordinates remain in `cache/v31/`. The report requires the full evaluation grid and matching source fingerprints. See [tables](results/v3_multiseed_tables.md) and [compact data with schema](results/results_v3_multiseed_complete.json).
+
+## 4. Step 3 publication build on CPU
+
+The publication scripts pin both Step 2 report hashes. The archived single-seed figure generator now writes to cache/historical_phase3_figures/ to keep those results separate. The previous report and its table tests remain available.
+
+Run from this experiment directory. The full rebuild requires the Step 2 cache, checkpoints, Kodak inputs, pretrained weights including LPIPS-VGG, and the digital codec environment. Figure A0 also uses cached Tectonic assets and offline uv environments for PyMuPDF and python-pptx. Set TIKZ_SKILL_DIR to the installed tikz-diagrams skill directory. The QA interpreter needs NumPy, Pillow and PyMuPDF.
+
+    export CUDA_VISIBLE_DEVICES="" MPLBACKEND=Agg
+    python scripts/verify_step2_results.py
+    python scripts/generate_v31_publication_figures.py
+    python scripts/build_ieee_latex_manuscript.py
+    (
+        cd paper_ieee
+        set -e
+        name=swin_oma_flow_ieee_twc
+        if command -v pdflatex && command -v bibtex; then
+            pdflatex -halt-on-error -interaction=nonstopmode "$name.tex"
+            bibtex "$name"
+            pdflatex -halt-on-error -interaction=nonstopmode "$name.tex"
+            pdflatex -halt-on-error -interaction=nonstopmode "$name.tex"
+        else
+            tectonic --only-cached --keep-logs --keep-intermediates "$name.tex"
+        fi
+    )
+    python scripts/verify_v31_publication.py
+    python -m pytest -q tests
+
+The verifier uses pdftoppm when available and otherwise renders with PyMuPDF. Inspect all seven cache/step3/inspection-*.png previews at 200 DPI. The [QA receipt](results/step3_publication_qa.json) records the actual tools, file digests and illustrative CPU scores. To regenerate the four charts that depend only on the release, use the figure generator with --only 1 2 5 6.
+
+The two plate examples use one CPU draw. Their full-image scores are computed before PNG quantization. BPG uses the corresponding cached EVM-CQI and clipped-LLR decision. The benchmark tables retain the original aggregate results and the archived A800 timings. The official unpiloted reference is available only at the primary AWGN point. Fixed references have no training-seed variance. The Fisher plot uses one validation fit so its coordinates have consistent axes.
