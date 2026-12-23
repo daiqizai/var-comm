@@ -42,7 +42,7 @@ Despite these advances, two structural tensions limit practical wireless deploym
 \begin{figure*}[!t]
     \centering
     \includegraphics[width=\textwidth]{../figures/figA0_system_architecture.pdf}
-    \caption{\textbf{(a)} \texttt{Swin-OMA-Flow} transmits $k$ latent channels. The constellation shows the 64 learned pilots on four rings ($1.56\%$ of the frame). An optional in-band BCH header carries the AGC index in place of protected signaling. \textbf{(b)} The Stage-1A frontend uses WL-DA features to predict a gated correction to the linear estimate. Dashed paths indicate the standalone WL-DA estimate and stop-gradient uncertainty readouts. \textbf{(c)} Stage-1B uses a ControlNet-style frozen base. The same $\alpha$ controls latent interpolation and the rank-24 decoder update. The \texttt{kodim08} examples show the exact bypass at $\alpha=0$ and the perceptual endpoint at $\alpha=1$.}
+    \caption{\textbf{(a)} \texttt{Swin-OMA-Flow} with a pretrained SwinJSCC backbone. \textbf{(1)} At the same $1.56\%$ pilot budget, ZC samples a single amplitude. Four learned radii bracket the PA compression knee (C2, $1$\,dB IBO). The optional in-band header carries the AGC index. \textbf{(2)} Stage-1A starts at unclipped LMMSE and gates the WL-DA feature using payload circularity. Values show mean gates on Kodak24. Dashed paths mark the standalone estimate and stop-gradient readout. \textbf{(3)} One-pass refinement uses estimated SNR and rate (latency includes TX and RX on A800). Two-step Flow also uses operator tokens and uncertainty. A single $\alpha$ controls latent interpolation and rank-24 LoRA. The \texttt{kodim08} crops show the exact bypass and perceptual endpoints.}
     \label{fig:arch}
 \end{figure*}
 

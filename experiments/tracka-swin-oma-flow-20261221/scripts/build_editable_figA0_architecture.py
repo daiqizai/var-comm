@@ -1,7 +1,7 @@
 """Figure 1. One drawing for TikZ, PowerPoint and diagrams.net.
 
 Coordinates have a top-left origin. Units (including type and stroke sizes)
-are half big points. Only the three original Kodak crops are bitmap assets.
+are half big points. Only the Kodak crops and their detail views are bitmap assets.
 Run this script to refresh all six formats. No model or GPU is needed.
 """
 from __future__ import annotations
@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parents[1]
 FIG = ROOT / "figures"
 RESULTS = ROOT / "results/results_trackA_phase3_complete.json"
 STEM = "figA0_system_architecture"
-WIDTH, HEIGHT = 1320, 778
+WIDTH, HEIGHT = 1320, 856
 
 INK, WIRE, SUB = "152840", "273D54", "425973"
 RULE, WHITE = "B5C9D8", "FFFFFF"
@@ -96,368 +96,393 @@ class Drawing:
         self.path((x, y+3*s), (x, y+6*s), lw=1.8*s, color=WHITE)
 
 
-def key(d):
-    d.group = "Pipeline title"
-    d.label(6, 18, 468, "(a)   End-to-end Swin-OMA-Flow pipeline", 23,
-            tex=r"(a)\quad End-to-end Swin-OMA-Flow pipeline", bold=True, align="left")
-    d.group = "Operator and parameter key"
-    for x, fill, stroke, text, tex in [
-        (490, "59B9CC", "328FA9", "k active", "$k$ active"),
-        (591, "CFDCEB", "8297B0", "320−k masked", r"$320{-}k$ masked"),
+# All three formats use identical, unfiltered pixel windows for the detail views.
+ROI = (10, 115, 66, 143)
+ENDPOINTS = ("kodim08_det_a0", "kodim08_perc_a1")
+AMBER = "AA5606"
+RINGS = ("C83A69", "DC8219", "038F80", "215FB4")
+
+
+def badge(d, x, y, n, color, radius=16):
+    d.circle(x, y, radius, color)
+    d.label(x, y, radius*1.8, str(n), radius*1.34, color=WHITE, bold=True)
+
+
+def taper(d, x, y, w, full, narrow, palette, expand=False):
+    a, b = (narrow, full) if expand else (full, narrow)
+    d.add("poly", points=[(x, y-a/2), (x+w, y-b/2), (x+w, y+b/2), (x, y+a/2)],
+          fill=palette[0], end=palette[1], stroke=palette[2], lw=1.45)
+
+
+def overview(d):
+    d.group = "Swin-OMA-Flow and notation"
+    d.label(5, 19, 356, "(a)   Swin-OMA-Flow", 25,
+            tex=r"(a)\quad Swin-OMA-Flow", bold=True, align="left")
+    for x, icon, name, w in [(429, "+", "Add", 42), (508, "×", "Gate", 47)]:
+        d.op(x, 19, icon, 10)
+        d.label(x+17, 19, w, name, 16, align="left")
+    d.lock(596, 18.5, .91)
+    d.label(612, 19, 67, "Frozen", 16, align="left")
+    d.box(693, 10, 26, 18, HONEY, r=4)
+    d.label(727, 19, 78, "Trainable", 16, align="left")
+    d.arrow((824, 19), (856, 19), lw=2.6, color=TEAL)
+    d.label(863, 19, 179, "Receiver context", 16, color=TEAL, align="left")
+    d.path((4, 40), (1034, 40), color=RULE, lw=1)
+    cy = 102
+    d.group = "Pretrained encoder"
+    d.photo(5, 71.2, 77, "kodim08_src.png", "8CA7BF")
+    d.label(43.5, 56, 84, "RGB x", 16, tex=r"RGB $\mathbf{x}$", bold=True)
+    taper(d, 103, cy, 107, 94, 58, SLATE)
+    d.label(156, 91, 105, "SwinJSCC", 17, color=SUB, bold=True)
+    d.label(156, 113, 103, "Encoder E_{φ}", 16, tex=r"Encoder $E_\phi$", color=SUB)
+    d.label(156, 159, 119, "Pretrained", 15.8, color=SUB)
+    d.group = "Nested rate mask"
+    d.label(270, 65, 109, "k active", 16.5, tex=r"$k$ active", color=BLUE, bold=True)
+    for j in range(10):
+        fill = ("1B6FA5", "398DC1", "6AB9D6")[j] if j < 3 else "DFE7F1"
+        d.solid(230+j*8.1, 81, 6.3, 42, fill, r=1.2, stroke="5F9DBF" if j < 3 else "B8C8D9", lw=.7)
+    d.label(270, 140, 111, "320−k unsent", 15.4, tex=r"$320{-}k$ unsent", color=SUB)
+    d.label(270, 161, 125, "k ∈ {32,64,96}", 16, tex=r"$k\in\{32,64,96\}$", color=BLUE)
+    d.group = "Blind transmitter"
+    d.label(172, 198, 329, "TX sees nominal or stale γ_{nom} only", 16.7,
+            tex=r"TX sees nominal or stale $\gamma_{\mathrm{nom}}$ only", color=SUB)
+
+    for n, x, width, title, sub, fill, color in [
+        (1, 330, 128, "Four rings", "1.56% pilots", SKY, BLUE),
+        (2, 581, 148, "Gated WL-DA", "Stage 1A", MINT, TEAL),
+        (3, 752, 151, "α-refinement", "Stage 1B", HONEY, AMBER),
     ]:
-        d.solid(x, 11, 14, 14, fill, r=1.4, stroke=stroke, lw=1)
-        d.label(x+21, 18, 80 if x == 490 else 138, text, 16, tex=tex, align="left")
-    d.path((750, 7), (750, 29), color=RULE, lw=1)
-    for x, sign, name in [(786, "+", "Addition"), (905, "×", "Gating")]:
-        d.op(x, 18, sign, 10)
-        d.label(x+17, 18, 81, name, 16, align="left")
-    d.box(998, 7, 31, 22, SLATE, r=4)
-    d.lock(1013.5, 17.5, 0.78)
-    d.label(1037, 18, 139, "Locked / frozen", 16, align="left")
-    d.box(1184, 7, 31, 22, HONEY, r=4)
-    d.label(1223, 18, 92, "Trainable", 16, align="left")
+        d.group = f"{n} {title}"
+        d.box(x, 66, width, 78, fill, shadow=True)
+        badge(d, x+width/2, 66, n, color)
+        d.label(x+width/2, 100, width-4, title, 19, tex=title.replace("α", r"$\alpha$"), bold=True, color=color)
+        d.label(x+width/2, 124, width-5, sub, 17)
+    d.group = "RF channel"
+    d.label(519, 71, 113, "RF link", 17, bold=True)
+    rng = random.Random(128)
+    d.path(*[(480+i, cy+(19 if i == 28 else -18 if i == 55 else rng.gauss(0, 6)))
+             for i in range(79)], color="A44564", lw=1.65)
+    d.label(519, 139, 88, "C1–C5", 16.5, color="963451", bold=True)
+    d.label(523, 173, 368, "C1 AWGN  ·  C2 PA  ·  C3 Impulses", 16, color=SUB)
+    d.label(523, 198, 380, "C4 I/Q skew  ·  C5 Multipath + stale CQI", 16, color=SUB)
+    d.path((342, 160), (342, 211), color=RULE, lw=1.15)
+    d.path((704, 160), (704, 211), color=RULE, lw=1.15)
+
+    d.group = "Locked decoder and shared control"
+    taper(d, 924, cy+2, 108, 109, 65, SLATE, True)
+    d.lock(1013, 65, .81)
+    d.label(978, 87, 106, "SwinJSCC", 17, color=SUB, bold=True)
+    d.label(978, 107, 106, "Decoder D_{ψ}", 16, tex=r"Decoder $D_\psi$", color=SUB)
+    d.box(962, 118, 62, 21, HONEY, r=4, lw=1)
+    d.label(993, 128.5, 60, "+ αBA", 16, tex=r"$+\alpha\mathbf B\mathbf A$", color=AMBER)
+    d.label(872, 173, 294, "One checkpoint", 18, bold=True, color=GOLD)
+    d.label(872, 198, 326, "Refiner and LoRA share α ∈ [0,1]", 16.5,
+            tex=r"Refiner and LoRA share $\alpha\in[0,1]$", color=SUB)
+    d.group = ""
+    for a, b in [(85, 103), (210, 230), (310, 330), (458, 478), (561, 581),
+                 (729, 752), (903, 924), (1032, 1053)]:
+        d.arrow((a, cy), (b, cy))
 
 
-def photos(d):
-    d.group = "RGB input"
-    d.label(112, 60, 195, "RGB source  x", 19, tex=r"RGB source $\mathbf{x}$", bold=True)
-    d.photo(25, 78, 174, "kodim08_src.png", "95ADC3")
-    d.group = "Endpoint reconstructions"
-    for x, alpha, file, color, name in [
-        (8, 0, "kodim08_det_a0.png", BLUE, "Distortion"),
-        (119, 1, "kodim08_perc_a1.png", PURPLE, "Perception"),
-    ]:
-        d.label(x+49, 274, 100, f"x̂(α = {alpha})", 18,
-                tex=rf"$\hat{{\mathbf{{x}}}}(\alpha={alpha})$")
-        d.photo(x, 294, 98, file, color)
-        d.label(x+49, 391, 108, name, 16, color=color, bold=True)
-    d.box(15, 409, 194, 7, ("509BE3", "9765C6", "6980BB"), r=3.5, lw=0.6, horizontal=True)
-    d.circle(112, 412.5, 8.5, stroke=WIRE, lw=2)
-    d.label(112, 435, 162, "α ∈ [0, 1]", 16.5, tex=r"$\alpha\in[0,1]$")
+def endpoints(d):
+    left, top, right, bottom = ROI
+    w, y = 120, 33
+    z = 144
+    for j, (name, title, color) in enumerate(zip(ENDPOINTS, ("Distortion", "Perception"), (BLUE, PURPLE))):
+        x = 1056+137*j
+        d.group = f"{title} endpoint and matched detail"
+        d.label(x+w/2, 14, w+12, f"{title} x̂({j})", 16.8, bold=True, color=color,
+                tex=title+rf" $\hat{{\mathbf x}}({j})$")
+        d.photo(x, y, w, name+".png", color)
+        # Outline on the source image and two straight magnifier leaders.
+        xl, xr = (x+p*w/325 for p in (left, right))
+        yt, yb = (y+p*w/325 for p in (top, bottom))
+        for stroke, lw in [(WIRE, 3.2), ("FFF184", 2)]:
+            d.solid(xl, yt, xr-xl, yb-yt, None, stroke=stroke, lw=lw)
+        for a, b in ((xl, x), (xr, x+w)):
+            d.path((a, yb), (b, z), color=WHITE, lw=3.4)
+            d.path((a, yb), (b, z), color=color, lw=1.7)
+        h = w*(bottom-top)/(right-left)
+        d.add("image", x=x, y=z, w=w, h=h, file=name+"_detail.png")
+        d.solid(x, z, w, h, None, stroke=color, lw=1.7)
+    d.group = "Continuous distortion-perception control"
+    d.box(1106, 219, 157, 6, ("4C92D8", "8962BF", "879AC7"), horizontal=True, r=3, lw=.6)
+    d.circle(1184.5, 222, 8.5, WHITE, stroke=WIRE, lw=1.9)
+    d.label(1054, 222, 54, "α = 0", 16.3, tex=r"$\alpha=0$", align="left", color=BLUE)
+    d.label(1316, 222, 54, "α = 1", 16.3, tex=r"$\alpha=1$", align="right", color=PURPLE)
 
 
-def glass(d, x, y, w, h, masked=False):
-    """Draw staggered volumes with three individually editable faces."""
-    count = 4 if masked else 3
-    depth, step = w * 0.144, w * (0.16 if masked else 0.19)
-    face = w - (count-1)*step - depth
-    dy, rise = 0.19*h, 0.15*h
-    z = h - dy - rise
-    for i in reversed(range(count)):
-        left = x-w/2 + i*step
-        top = y-h/2 + dy + rise
-        a, b = (left, top), (left+face, top-dy)
-        c, e = (left+face, top-dy+z), (left, top+z)
-        f, g, j = ((u+depth, v-rise) for u, v in (a, b, c))
-        if masked and i > 0:
-            front, side, edge, cap, light = "CED9E5", "9EAFC6", "8297B0", "E3EBF2", "F5F8FC"
-        else:
-            front, side, edge, cap, light = "73DDE4", "279FB1", "408FA3", "A3E9EE", "E0FAFF"
-        d.add("poly", points=[a, b, g, f], fill=WHITE, end=cap, stroke=edge, lw=0.82)
-        d.add("poly", points=[b, g, j, c], fill=cap, end=side, stroke=edge, lw=0.82)
-        d.add("poly", points=[a, b, c, e], fill=light, end=front, stroke=edge, lw=0.82, opacity=0.83)
-        d.path((b[0]+1.25, b[1]-0.2), (c[0]+1.25, c[1]-2.6), color="E1FBFF", lw=0.85)
-        if i == 0:
-            # A faint grid on the foremost plane conveys spatial resolution.
-            for t in (0.25, 0.5, 0.75):
-                px, py = left+t*face, top-t*dy
-                d.path((px, py+1), (px, py+z-1), lw=0.55, color="E6FFFF")
-            for j in range(1, 7):
-                py = top+j*z/7
-                d.path((left+1, py-0.55), (left+face-1, py-dy+0.55), lw=0.55, color="E6FFFF")
+def headings(d):
+    """Large repeated indices connect the small pipeline with the three mechanisms."""
+    for j, (x, w, title, color) in enumerate([
+        (5, 354, "Multi-amplitude probing", BLUE),
+        (384, 457, "Dual-anchor equalization", TEAL),
+        (866, 449, "One-pass refinement + α-LoRA", AMBER),
+    ], 1):
+        d.group = f"{j} {title}"
+        d.path((x, 240), (x+w, 240), color=color, lw=3.1)
+        badge(d, x+22, 274, j, color, 20.5)
+        d.label(x+55, 274, w-55, title, 24, tex=title.replace("α", r"$\alpha$"), bold=True, color=color, align="left")
+    d.group = "Panel dividers"
+    d.path((372, 258), (372, 849), color="C5D3DE", lw=1.1)
+    for a, b in ((257, 308), (380, 617), (746, 849)):
+        d.path((854, a), (854, b), color="C5D3DE", lw=1.1)
 
 
-STAGES = [(288, 64, 104), (409, 55, 93), (522, 48, 75), (695, 56, 58)]
-
-
-def backbone(d, encoder):
-    name = "Encoder" if encoder else "Decoder"
-    top = 45 if encoder else 255
-    cy = top + 98
-    d.group = name
-    d.box(244, top, 493, 184, ICE, r=11, shadow=True)
-    d.path((245, top+36), (736, top+36), color="B8D3E5", lw=1)
-    d.solid(256, top+7, 36, 22, BLUE, r=4)
-    d.label(274, top+18, 34, "TX" if encoder else "RX", 15, color=WHITE, bold=True)
-    d.label(303, top+18, 243, "SwinJSCC encoder  E_{ϕ}" if encoder else "SwinJSCC decoder  D_{ψ}",
-            18.5, tex=r"SwinJSCC encoder $E_\phi$" if encoder else r"SwinJSCC decoder $D_\psi$",
-            align="left", bold=True)
-    if encoder:
-        d.label(723, top+18, 172, "k ∈ {32, 64, 96}", 17, tex=r"$k\in\{32,64,96\}$",
-                color=BLUE, align="right")
+def constellation(d, cx, cy, bank, ours):
+    """Use the learned complex symbols and even-length Chu sequence, on identical axes."""
+    scale = 40.5
+    if ours:
+        radii = bank["radii_per_ring_mean"]
+        points = bank["probes_iq_64"]
+        colors = RINGS
     else:
-        d.label(723, top+18, 170, "Rank-24 α-LoRA", 17, tex=r"Rank-24 $\alpha$-LoRA",
-                align="right", color=GOLD, bold=True)
-    for i, (x, w, h) in enumerate(STAGES):
-        d.group = f"{name} S{i+1}"
-        glass(d, x, cy, w, h, masked=encoder and i == 3)
-        d.label(x, top+168, 49, f"S{i+1}", 16.5, color=BLUE, bold=True)
-    if encoder:
-        stages = [("Patch merge", IRIS), ("Swin block", SKY)]
-        for i, (x, mods) in enumerate([(351, stages), (467, stages),
-                                       (606, stages+[("Channel mod.", MINT), ("Rate mod.", ("FFFAEE", "F8DBBD", "C88961"))])]):
-            d.group = f"Encoding operators {i+1}"
-            n = len(mods)
-            for j, (label, palette) in enumerate(mods):
-                mid = x + (j - (n-1)/2) * 25.5
-                d.box(mid-11.25, cy-52, 22.5, 104, palette, r=5, lw=1.15, horizontal=True)
-                d.label(mid, cy, 100, label, 14.4, angle=-90)
-        d.group = "Encoder stage order"
-        for (x1, _, _), (x2, _, _) in zip(STAGES, STAGES[1:]):
-            d.arrow((x1+23, 213), (x2-23, 213), color="6A93B1", lw=1.35)
-    else:
-        for i, (a, b) in enumerate(zip(STAGES, STAGES[1:])):
-            d.group = f"Decoder expansion {i+1}"
-            left, right = a[0]+a[1]/2+6, b[0]-b[1]/2-6
-            mid = (left+right)/2
-            d.arrow((right, cy), (left, cy))
-            d.label(mid, cy-17, 59, "2×", 16, tex=r"$2\times$", color=SUB)
-        d.label(606, 378, 111, "Patch expand", 15, color=SUB)
+        radii = (1.,)
+        # Coincident phases can be rendered once, as they represent the same point.
+        angles = {-7*math.pi*(j*j % 128)/64 for j in range(64)}
+        points = [(math.cos(a), math.sin(a)) for a in sorted(angles)]
+        colors = (SUB,)
+    d.path((cx-66, cy), (cx+66, cy), color=RULE, lw=1.1)
+    d.path((cx, cy-65), (cx, cy+65), color=RULE, lw=1.1)
+    for radius, color in zip(radii, colors):
+        d.circle(cx, cy, radius*scale, None, stroke=color, lw=1.05)
+    for i, (re, im) in enumerate(points):
+        d.circle(cx+scale*re, cy-scale*im, 2.95, colors[i % len(colors)], stroke=WHITE, lw=.6)
 
 
-def frame(d, bank):
-    d.group = "Frame"
-    d.box(761, 45, 303, 184, PAPER, r=11, shadow=True)
-    d.label(912.5, 63, 289, "16 × 256 multi-ring frame  X_{f}", 18,
-            tex=r"$16\times256$ multi-ring frame $\mathbf{X}_f$", bold=True)
-    d.path((762, 81), (1063, 81), color=RULE, lw=1)
-    d.group = "16 subbands and selected slots"
-    # Four pilots per row. The ellipsis suppresses the interior data slots.
-    pilot, data = "8A78D3", "66CABC"
+def pa_response(d, cx, radii, colors):
+    """Canonical C2 Rapp AM/AM, p=2, IBO=1 dB, before noise and phase rotation."""
+    x0, y0 = cx-73, 593
+    saturation = 10**(1/20)
+
+    def xy(r):
+        amp = r/(1+(r/saturation)**4)**.25
+        return x0+98*r, y0-82*amp
+
+    d.path((x0, y0-105), (x0, y0), (x0+150, y0), color="8599AE", lw=1.4)
+    d.path((x0, y0), (x0+98*105/82, y0-105), color="99ABBE", lw=1.35, dash=True)
+    d.label(x0+42, y0-89, 79, "AM/AM", 15.5, color=SUB)
+    d.path(*[xy(j/60) for j in range(92)], color=WIRE, lw=2.8)
+    for radius, color in zip(radii, colors):
+        x, y = xy(radius)
+        d.path((x, y), (x, y0), color=color, lw=1.65, dash=True)
+        d.circle(x, y, 5.3, color, stroke=WHITE, lw=1.1)
+        d.label(x+9*(radius-1), y0+14, 31, f"{radius:.2f}" if len(radii) > 1 else "1", 14.2,
+                color=color)
+
+
+def probing(d, bank):
+    d.group = "Single-radius Zadoff-Chu"
+    d.label(88, 317, 167, "ZC  |p| = 1", 18, tex=r"ZC \ $|p|=1$", bold=True, color=SUB)
+    constellation(d, 88, 398, bank, False)
+    d.group = "Learned four-ring constellation"
+    d.label(270, 317, 175, "Ours (4 radii)", 18, bold=True, color=BLUE)
+    constellation(d, 270, 398, bank, True)
+    d.group = "Response to constant and varying probe amplitudes"
+    d.path((181, 310), (181, 454), color="D1DBE8", lw=1)
+    d.label(181, 476, 342, "PA output vs. probe radius", 17.5, bold=True)
+    pa_response(d, 88, (1.,), (SUB,))
+    pa_response(d, 270, bank["radii_per_ring_mean"], RINGS)
+    d.label(88, 635, 176, "Knee unresolved", 17, color=SUB, bold=True)
+    d.label(270, 635, 179, "Spans the knee", 17, color=BLUE, bold=True)
+    d.group = "16 subbands, 256 slots each"
+    d.path((5, 657), (357, 657), color=RULE, lw=1.1)
+    d.label(9, 678, 320, "16 × 256 frame  X_{f}", 18.8,
+            tex=r"$16\times256$ frame $\mathbf X_f$", bold=True, align="left")
+    pilot, data = BLUE, "96CEDE"
+    # Four pilots per row, with a break in the 252 payload positions.
     for row in range(16):
-        for col in (*range(10), 12, 13):
-            fill = pilot if col < 4 else data
-            d.solid(774+6.3*col, 93+5*row, 5.6, 4.35, fill, r=0.45)
+        for col in (*range(11), 13, 14, 15):
+            d.solid(10+9.2*col, 700+5.45*row, 8.25, 4.68, pilot if col < 4 else data, r=.45)
     for j in range(3):
-        d.circle(838.5+3.75*j, 132.5, 1.2, SUB)
-    d.solid(773, 182, 12, 12, pilot)
-    d.label(790, 188, 106, "Pilots (1.56%)", 14, align="left")
-    d.solid(893, 182, 12, 12, data)
-    d.label(910, 188, 70, "Payload", 14, align="left")
-    d.group = "Learned four-ring pilot constellation"
-    cx, cy, scale = 920, 132, 29.4
-    rings = ["CA4474", "E18B22", "119583", "2C66BE"]
-    d.path((cx-48, cy), (cx+48, cy), color=RULE, lw=1)
-    d.path((cx, cy-47), (cx, cy+47), color=RULE, lw=1)
-    means = bank["radii_per_ring_mean"]
-    for radius, color in zip(means, rings):
-        d.circle(cx, cy, radius*scale, None, stroke=color, lw=0.78)
-    for i, (real, imag) in enumerate(bank["probes_iq_64"]):
-        d.circle(cx+scale*real, cy-scale*imag, 2.12, rings[i % 4], stroke=WHITE, lw=0.52)
-    radii = ", ".join(f"{r:.2f}" for r in means)
-    d.label(912.5, 212, 295, f"Probe radii  [{radii}]", 15, color=SUB)
-    d.group = "Optional in-band AGC"
-    d.box(977, 92, 77, 104, ("FFF8FB", "F6DFEB", "C17698"), r=7)
-    for j, line in enumerate(("10-bit", "AGC", "BCH", "[32,10,12]", "optional")):
-        d.label(1015.5, 105 + 19*j, 75, line, 14 if j >= 3 else 16, bold=j==1,
-                color="90375C" if j in (1, 4) else INK)
+        d.circle(114.5+j*5.3, 743, 1.48, SUB)
+    d.solid(174, 703, 13.5, 13.5, pilot, r=1.6)
+    d.label(195, 710, 161, "64 probes", 17, align="left", bold=True, color=BLUE)
+    d.label(195, 735, 165, "1.56% of slots", 17, align="left", color=BLUE)
+    d.solid(174, 762, 13.5, 13.5, data, r=1.6)
+    d.label(195, 769, 165, "4032 payload", 17, align="left")
+    d.group = "Optional header in place of protected signaling"
+    d.box(6, 802, 351, 46, ICE, r=6)
+    d.label(181, 825, 347, "Optional 10-bit AGC  ·  BCH [32,10,12]", 16.5, color=SUB)
 
 
-def channel(d):
-    """The RF traces are schematics of four separate symbol-level models."""
-    d.group = "Baseband impairments"
-    d.box(1088, 45, 225, 394, ("FFFEFE", "FCF9FA", "CCACAD"), r=11, shadow=True)
-    d.label(1200.5, 63, 221, "Baseband RF impairments", 16.1, bold=True)
-    for y in (81, 132, 280):
-        d.path((1089, y), (1312, y), color="DDCED2", lw=1)
-    d.path((1200.5, 132), (1200.5, 438), color="DDCED2", lw=1)
-    d.group = "C1 AWGN"
-    d.label(1139, 106, 94, "C1  AWGN", 16, bold=True)
-    rng = random.Random(106)
-    d.path(*[(1193+i, 106+5.8*rng.gauss(0, 1)) for i in range(106)], color="5874A0", lw=1.45)
-    axis, blue, coral = "8A9DB2", "2263BD", "D84A56"
-    for n, cx, cy, title, subtitle in [
-        (2, 1144, 185, "PA", "saturation"),
-        (3, 1257, 185, "Impulses", "Middleton-A"),
-        (4, 1144, 338, "I/Q", "imbalance"),
-        (5, 1257, 338, "Multipath", "stale CQI"),
+
+def gate_icon(d, x, y, active):
+    # Schematic of proper vs. improper quadratures. The actual gate uses
+    # smoothed payload moments, never the channel family at test time.
+    d.path((x-16, y), (x+16, y), color="9BB2C1", lw=1)
+    d.path((x, y-16), (x, y+16), color="9BB2C1", lw=1)
+    if active:
+        d.path(*[(x+12*math.cos(t)+4*math.sin(t), y-11*math.cos(t)+4*math.sin(t))
+                 for t in (i*math.pi/20 for i in range(41))], color=TEAL, lw=2.35)
+    else:
+        d.circle(x, y, 12, None, stroke=SUB, lw=2)
+
+
+def frontend(d, gate_activity):
+    d.group = "Stage 1A input and LMMSE skip"
+    d.path((412, 344), (412, 587))
+    for y in (344, 452, 587):
+        d.arrow((412, y), (427, y))
+    d.circle(412, 452, 3.7, WIRE)
+    d.label(392, 435, 38, "Y^{(p)}", 16, tex=r"$\mathbf Y^{(p)}$")
+    d.label(392, 469, 38, "Y^{(d)}", 16, tex=r"$\mathbf Y^{(d)}$")
+    d.box(427, 310, 260, 66, ICE, shadow=True)
+    d.label(557, 330, 253, "Unclipped subband LMMSE", 17.5, bold=True)
+    d.label(557, 355, 253, "Step 0   Ŝ = Ŝ_{LMMSE}", 17,
+            tex=r"Step 0 \ $\hat S=\hat S_{\mathrm{LMMSE}}$", color=BLUE)
+    d.arrow((687, 344), (821, 344))
+    d.label(752, 324, 93, "Ŝ_{LMMSE}", 16.4, tex=r"$\hat{\mathbf{S}}_{\mathrm{LMMSE}}$", color=BLUE)
+    d.op(833, 344)
+    d.arrow((845, 344), (876, 344))
+    d.label(859, 323, 31, "Ŝ", 18.2, tex=r"$\hat{\mathbf S}$")
+    d.group = "Circularity gate and standalone WL-DA estimate"
+    d.box(427, 391, 307, 126, ("F6FFFD", "E3F7F2", "57AA97"), r=9)
+    d.label(580, 410, 302, "2 × 2 WL-Gram + circularity gate g_{WL}", 16.1,
+            tex=r"$2\times 2$ WL-Gram $+$ circularity gate $g_{\mathrm{WL}}$", bold=True, color=TEAL)
+    d.label(580, 435, 299, "Pool c_{2,b} in O(N_{d}) per subband", 16.5,
+            tex=r"Pool $c_{2,b}$ in $O(N_d)$ per subband")
+    d.path((438, 450), (723, 450), lw=1, color="A0D4C8")
+    d.path((581, 458), (581, 511), lw=1, color="A0D4C8")
+    means = {ch[:2]: vals["mean_g_wl"] for ch, vals in gate_activity.items()}
+    proper = [means[ch] for ch in ("C1", "C2", "C3", "C5")]
+    for x, tag, value, active in [
+        (451, "C1–C3, C5", f"{min(proper):.2f}–{max(proper):.2f}", False),
+        (605, "C4 I/Q skew", f"{means['C4']:.2f}", True),
     ]:
-        d.group = f"C{n} {title}"
-        d.label(cx, cy+53, 112, f"C{n}  {title}", 15.4, bold=True)
-        d.label(cx, cy+75, 112, subtitle, 15, color=SUB)
-        x, y = cx-40, cy+31
-        if n == 4:
-            d.path((cx-45, cy), (cx+45, cy), color=axis, lw=1.1)
-            d.path((cx, cy-39), (cx, cy+39), color=axis, lw=1.1)
-            d.circle(cx, cy, 30, None, stroke=axis, lw=1, dash=True)
-            points = [(cx+37*math.cos(t), cy-23*math.cos(t)-15*math.sin(t))
-                      for t in [j*math.pi/48 for j in range(97)]]
-            d.path(*points, color=blue, lw=2.25)
-            for px, py in points[::8]:
-                d.circle(px, py, 2.45, blue)
-            continue
-        base = cy+6 if n == 3 else y
-        d.path((x, cy-34), (x, base), (x+85, base), color=axis, lw=1.2)
-        if n == 2:
-            d.path((x, y), (x+42, y-63), color=axis, lw=1.2, dash=True)
-            d.path((x, y-54), (x+84, y-54), color=axis, lw=1, dash=True)
-            d.path(*[(x+i, y-54*(i/36)/(1+(i/36)**4)**0.25) for i in range(83)],
-                   color=blue, lw=2.7)
-        elif n == 3:
-            values = [rng.gauss(0, 2.7) for _ in range(82)]
-            for i, height in ((14, -18), (32, 29), (52, -41), (69, -13)):
-                values[i] = height
-            d.path(*[(x+i, base+v) for i, v in enumerate(values)], color=coral, lw=1.75)
-        else:
-            for i, power in enumerate((0.52, 0.26, 0.14, 0.08)):
-                px, py = x+12+19*i, y-118*power
-                d.path((px, y), (px, py), color=blue, lw=2.45)
-                d.circle(px, py, 3.85, blue)
+        gate_icon(d, x, 483, active)
+        d.label(x+73, 464, 109, tag, 15.5, color=SUB)
+        d.label(x+73, 484, 109, "On" if active else "Mostly off", 16, bold=True,
+                color=TEAL if active else SUB)
+        d.label(x+73, 504, 109, value, 15.2, color=TEAL if active else SUB)
+    d.arrow((734, 451), (752, 451), color=TEAL, lw=1.5, dash=True)
+    d.box(752, 413, 60, 76, (WHITE, WHITE, TEAL), r=5, dash=True)
+    for j, s in enumerate(("Closed", "form", "WL-DA")):
+        d.label(782, 431+20*j, 57, s, 15, bold=j == 2, color=TEAL)
+    d.group = "WL-DA features and gated learned residual"
+    for x, tag, tex in [(512, "η̄_{DA}", r"$\bar{\eta}_{\mathrm{DA}}$"),
+                        (693, "ΔŜ_{WL}", r"$\Delta\hat{S}_{\mathrm{WL}}$")]:
+        d.arrow((x, 517), (x, 550), color=TEAL)
+        d.label(x+10, 532, 65, tag, 16.3, tex=tex, align="left", color=TEAL)
+    d.box(427, 550, 181, 77, MINT, shadow=True)
+    for j, line in enumerate(["Wideband operator", "Transformer", "64 probes"]):
+        d.label(517.5, 566+22*j, 176, line, 16.3, bold=j != 2, color=TEAL if j == 2 else INK)
+    d.arrow((608, 587), (629, 587))
+    d.box(629, 550, 121, 77, IRIS, shadow=True)
+    for j, line in enumerate(["21-d MLP", "Zero-init", "ΔS_{θ} = 0"]):
+        d.label(689.5, 566+22*j, 118, line, 16.7, bold=j == 0, tex=r"$\Delta S_\theta=0$" if j == 2 else None)
+    d.arrow((750, 587), (821, 587))
+    d.label(784, 566, 62, "ΔS_{θ}", 15.5, tex=r"$\Delta S_\theta$")
+    d.op(833, 587, "×")
+    # Return on the outer rail to leave the analytical tap independent.
+    d.arrow((833, 575), (833, 356))
+    d.arrow((833, 622), (833, 599))
+    d.label(818, 640, 95, "g_{frame} g_{sym}", 15.6, tex=r"$g_{\mathrm{frame}}\,g_{\mathrm{sym}}$")
+    d.group = "Operator and uncertainty bridge"
+    d.arrow((492, 627), (492, 667), color=TEAL, lw=2.3)
+    d.arrow((688, 627), (688, 646), (626, 646), (626, 667), color=TEAL, dash=True, radius=3)
+    d.label(598, 645, 49, "sg[·]", 16.5, tex=r"$\mathrm{sg}[\cdot]$", color=TEAL)
+    d.box(408, 667, 400, 72, ("E7FAF5", "D1F2EC", TEAL), r=9, lw=1.6, shadow=True)
+    d.label(608, 686, 390, "Operator and uncertainty context", 19, bold=True, color=TEAL)
+    d.label(608, 716, 345, "C_{op}     γ̂_{est}     σ̂_{ch}     σ̂_{sym}", 19,
+            tex=r"$\mathbf C_{\mathrm{op}}\qquad \hat\gamma_{\mathrm{est}}\qquad"
+                r"\hat\sigma_{\mathrm{ch}}\qquad \hat\sigma_{\mathrm{sym}}$")
+    d.group = "Payload cost at fixed pilot count"
+    d.path((388, 757), (837, 757), color=RULE, lw=1.2)
+    d.label(611, 777, 438, "Payload scaling", 17.5, bold=True)
+    d.label(495, 804, 197, "Full-subband ICL", 17, color=SUB)
+    d.label(495, 832, 187, "O(BN_{d}^{2})", 20, tex=r"$O(BN_d^2)$", color=SUB)
+    d.arrow((588, 818), (632, 818), color=TEAL, lw=2.55)
+    d.label(720, 804, 193, "Gated frontend", 17, bold=True, color=TEAL)
+    d.label(720, 832, 193, "O(BN_{d})", 20, tex=r"$O(BN_d)$", color=TEAL)
 
 
-def receiver(d):
-    for x, mark, name, line1, line2, palette, color in [
-        (761, "(c)", "Stage 1B", "α-controlled", "latent refiner", HONEY, GOLD),
-        (934, "(b)", "Stage 1A", "Gated WL-DA", "frontend", MINT, TEAL),
-    ]:
-        d.group = name
-        mid = x + 65
-        d.box(x, 286, 130, 125, palette, r=10, shadow=True)
-        d.label(mid, 310, 130, mark+"  "+name, 17.5, bold=True, color=color)
-        d.path((x+10, 329), (x+120, 329), color=palette[2], lw=1)
-        d.label(mid, 353, 130, line1, 17, tex=r"$\alpha$-controlled" if mark == "(c)" else None)
-        d.label(mid, 377, 130, line2, 17)
-    d.group = ""
-    d.label(912.5, 333, 40, "z_{0}", 18, tex=r"$\mathbf{z}_0$")
-    for x1, x2, y in [(202, 244, 143), (737, 761, 143), (1064, 1088, 143),
-                      (1088, 1064, 353), (934, 891, 353), (761, 737, 353), (244, 220, 353)]:
-        d.arrow((x1, y), (x2, y), lw=2.25)
-
-
-def frontend(d):
-    """The WL path supplies features. Only the neural residual joins the sum."""
-    d.group = "Stage 1A title"
-    d.label(6, 484, 642, "(b)   Stage 1A    Dual-anchor WL-DA and zero-residual gating",
-            21, tex=r"(b)\quad Stage 1A\quad Dual-anchor WL-DA and zero-residual gating",
-            color=TEAL, bold=True, align="left")
-    d.group = ""
-    d.label(54, 620, 99, "(Y⁽ᵖ⁾, Y⁽ᵈ⁾)", 16,
-            tex=r"$(\mathbf{Y}^{(p)},\mathbf{Y}^{(d)})$")
-    d.arrow((101, 620), (137, 620))
-    for y in (540, 705):
-        d.arrow((112, 620), (112, y), (137, y), radius=5)
-    d.circle(112, 620, 3.6, WIRE)
-    d.group = "Linear anchor"
-    d.box(137, 515, 211, 50, SKY, shadow=True)
-    d.label(242.5, 530, 215, "Unclipped", 16)
-    d.label(242.5, 551, 215, "Subband LMMSE", 17.5, bold=True)
-    d.label(439, 523, 190, "Ŝ_{LMMSE}", 17, tex=r"$\hat{\mathbf S}_{\mathrm{LMMSE}}$", color=BLUE)
-    d.arrow((348, 540), (566, 540))
-    d.op(578, 540)
-    d.arrow((590, 540), (616, 540))
-    d.label(633, 540, 32, "Ŝ", 21, tex=r"$\hat{\mathbf S}$")
-    d.group = "Analytical features and independent WL-DA tap"
-    d.box(137, 595, 211, 50, MINT, shadow=True)
-    d.label(242.5, 610, 207, "2 × 2 WL-Gram", 17,
-            tex=r"$2\times2$ WL-Gram", bold=True)
-    d.label(242.5, 631, 210, "Circularity gate  g_{WL}", 16,
-            tex=r"Circularity gate $g_{\mathrm{WL}}$")
-    d.arrow((348, 620), (369, 620), color=TEAL, dash=True)
-    d.box(369, 595, 147, 50, ("FCFFFD", "EAF8F4", "459D8B"), dash=True)
-    d.label(442.5, 610, 141, "Closed-form", 16, color=TEAL)
-    d.label(442.5, 631, 141, "WL-DA", 17, bold=True, color=TEAL)
-    d.arrow((226, 645), (226, 675), color=TEAL)
-    d.label(254, 659, 48, "η̄_{DA}", 15, tex=r"$\bar\eta_{\mathrm{DA}}$", color=TEAL)
-    d.arrow((325, 645), (325, 659), (403, 659), (403, 675), color=TEAL, radius=3)
-    d.label(445, 659, 71, "ΔŜ_{WL}", 15, tex=r"$\Delta\hat S_{\mathrm{WL}}$", color=TEAL)
-    d.group = "Wideband operator and zero-initialized output"
-    d.box(137, 675, 211, 60, IRIS, shadow=True)
-    d.label(242.5, 693, 219, "Wideband operator", 17, bold=True)
-    d.label(242.5, 717, 219, "Transformer (64 probes)", 16)
-    d.arrow((348, 705), (369, 705))
-    d.box(369, 675, 147, 60, IRIS, shadow=True)
-    d.label(442.5, 693, 147, "21-d MLP", 17.5, bold=True)
-    d.label(442.5, 717, 147, "Zero-init output", 16)
-    d.arrow((516, 705), (566, 705))
-    d.label(541, 685, 53, "ΔS_{θ}", 16, tex=r"$\Delta S_\theta$")
-    d.op(578, 705, "×")
-    d.arrow((578, 693), (578, 552))
-    d.arrow((578, 733), (578, 717))
-    d.label(578, 747, 135, "g_{frame} g_{sym}", 16, tex=r"$g_{\mathrm{frame}}\,g_{\mathrm{sym}}$")
-    d.group = "Detached uncertainty heads"
-    d.path((176, 735), (176, 759), (234, 759), lw=1.5, color=SUB, dash=True, radius=4)
-    d.path((443, 735), (443, 745), (234, 745), (234, 759), lw=1.5, color=SUB, dash=True, radius=3)
-    d.circle(234, 759, 2.6, SUB)
-    d.arrow((234, 759), (265, 759), lw=1.5, color=SUB, dash=True)
-    d.label(290, 759, 49, "sg[·]", 17, tex=r"$\mathrm{sg}[\cdot]$")
-    d.arrow((315, 759), (345, 759), lw=1.5, color=SUB, dash=True)
-    d.label(434, 759, 192, "Uncertainty  σ̂_{ch}, σ̂_{sym}", 15.5,
-            tex=r"Uncertainty $\hat\sigma_{\mathrm{ch}},\hat\sigma_{\mathrm{sym}}$", color=SUB)
-
-
-def refiner(d):
-    d.group = "Stage 1B title"
-    d.label(680, 484, 634, "(c)   Stage 1B    Controllable refinement and rank-24 α-LoRA",
-            21, tex=r"(c)\quad Stage 1B\quad Controllable refinement and rank-24 $\alpha$-LoRA",
-            color=GOLD, bold=True, align="left")
-    d.group = "Exact distortion bypass"
-    d.label(696, 610, 38, "z_{0}", 20, tex=r"$\mathbf z_0$")
-    d.path((713, 610), (728, 610))
-    d.arrow((728, 610), (728, 544), (938, 544), (938, 598), radius=6)
-    d.label(833, 525, 205, "Exact bypass at α = 0", 16.4,
-            tex=r"Exact bypass at $\alpha=0$", bold=True)
-    d.label(833, 562, 181, "(1−α)z_{0}", 17, tex=r"$(1-\alpha)\mathbf z_0$", color=SUB)
-    d.arrow((728, 610), (728, 676), (750, 676), radius=6)
-    d.circle(728, 610, 3.6, WIRE)
-    d.group = "Perceptual endpoint"
-    d.box(750, 632, 168, 88, HONEY, shadow=True)
-    d.label(834, 650, 166, "DirectRefiner", 17.5, bold=True)
-    d.label(834, 670, 166, "1 pass", 16, color=GOLD)
-    d.path((763, 684), (905, 684), color=HONEY[2], lw=1)
-    d.label(834, 702, 168, "or 2-step Flow", 16.5)
-    d.arrow((834, 743), (834, 720), color=GOLD)
-    d.label(834, 759, 296, "Flow inputs   C_{op}, γ̂_{est}, σ̂_{ch}, k", 16.5,
-            tex=r"Flow inputs \ $\mathbf C_{\mathrm{op}},\,\hat\gamma_{\mathrm{est}},\,\hat\sigma_{\mathrm{ch}},\,k$",
-            color=SUB)
-    d.arrow((918, 676), (938, 676), (938, 622), radius=5)
-    d.label(922, 609, 110, "α z_{perc}", 17, tex=r"$\alpha\mathbf z_{\mathrm{perc}}$",
-            align="right", color=GOLD)
-    d.op(938, 610)
-    d.group = "Decoder projection"
-    d.path((950, 610), (1018, 610))
-    d.label(982, 591, 69, "z_{dec}(α)", 16.5, tex=r"$\mathbf z_{\mathrm{dec}}(\alpha)$")
-    d.arrow((1018, 610), (1018, 548), (1042, 548), radius=6)
-    d.arrow((1018, 610), (1018, 684), (1042, 684), radius=6)
-    d.circle(1018, 610, 3.6, WIRE)
-    d.arrow((1239, 548), (1262, 548), (1262, 598), radius=6)
-    d.arrow((1239, 684), (1262, 684), (1262, 622), radius=6)
-    d.op(1262, 610)
-    d.arrow((1274, 610), (1304, 610))
-    d.label(1292, 587, 53, "x̂(α)", 17.6, tex=r"$\hat{\mathbf x}(\alpha)$")
-    d.group = "Frozen Swin projection"
-    d.box(1042, 516, 197, 64, SLATE, shadow=True)
-    d.lock(1065, 548, 1.25)
-    d.label(1156, 538, 156, "Frozen base W_{0}", 17, tex=r"Frozen base $\mathbf W_0$", bold=True)
-    d.label(1156, 559, 154, "Swin decoder", 16, color=SUB)
-    d.group = "Trainable low-rank update"
-    d.box(1042, 616, 197, 136, HONEY, shadow=True)
-    d.label(1140.5, 637, 196, "Rank-24 LoRA", 17.5, bold=True, color=GOLD)
-    for x, sign, letter, dim in [(1054, 1, "A", "d × 24"), (1227, -1, "B", "24 × d")]:
-        pts = [(x, 651), (x+sign*49, 668), (x+sign*49, 700), (x, 717)]
-        d.add("poly", points=pts, fill=IRIS[0], end=IRIS[1], stroke=IRIS[2], lw=1.35)
-        d.label(x+sign*23, 684, 41, letter, 19, tex=rf"$\mathbf{{{letter}}}$", color=PURPLE)
-        d.label(x+sign*26, 733, 68, dim, 15, tex="$"+dim.replace("×", r"\times")+"$")
-    d.arrow((1103, 684), (1122.5, 684))
-    d.circle(1140.5, 684, 18, stroke=WIRE, lw=1.65)
-    d.label(1140.5, 684, 36, "×α", 16, tex=r"$\times\alpha$")
-    d.arrow((1158.5, 684), (1178, 684))
-    d.label(1140.5, 733, 68, "B_{0} = 0", 15, tex=r"$\mathbf B_0{=}0$", color=GOLD)
+def refiner(d, latency):
+    d.group = "Zero-filled latent and exact deterministic bypass"
+    d.box(876, 311, 242, 65, ICE, shadow=True)
+    d.label(997, 331, 233, "Received latent z_{0}", 18, tex=r"Received latent $\mathbf z_0$", bold=True)
+    d.label(997, 355, 235, "320 channels, zero-filled", 16.7, color=SUB)
+    d.arrow((1118, 344), (1285, 344), (1285, 510), radius=6)
+    d.label(1211, 319, 177, "Exact α = 0 bypass", 17,
+            tex=r"Exact $\alpha=0$ bypass", bold=True, color=BLUE)
+    d.label(1211, 366, 150, "(1−α) z_{0}", 18, tex=r"$(1-\alpha)\mathbf z_0$", color=BLUE)
+    d.arrow((1042, 376), (1042, 434))
+    d.label(1058, 404, 225, "No diffusion iterations", 16.5, align="left", color=SUB)
+    d.group = "One-pass DirectRefiner or alternative flow head"
+    d.box(953, 434, 259, 180, HONEY, shadow=True)
+    d.solid(966, 449, 80, 30, AMBER, r=6)
+    d.label(1006, 464, 76, "1 pass", 18.4, color=WHITE, bold=True)
+    d.label(1127, 464, 152, "DirectRefiner", 19, bold=True, color=GOLD)
+    d.label(1083, 500, 247, f"{latency:.0f} ms total at 256^{{2}}", 17.5,
+            tex=rf"{latency:.0f} ms total at $256^2$")
+    d.path((965, 527), (1200, 527), color="DDA055", lw=1.2)
+    d.label(1083, 552, 235, "or 2-step Flow", 18, bold=True, color=GOLD)
+    d.label(1083, 584, 248, "Full receiver context + k", 16.8, tex=r"Full receiver context $+\,k$")
+    d.arrow((1212, 522), (1273, 522))
+    d.label(1243, 499, 59, "α z_{perc}", 16.7, tex=r"$\alpha\mathbf z_{\mathrm{perc}}$", color=GOLD)
+    d.op(1285, 522)
+    d.group = "Guidance from receiver measurements"
+    d.path((808, 703), (887, 703), (887, 475), color=TEAL, lw=3, radius=7)
+    for y, text, tex in [(475, "γ̂_{est}, k", r"$\hat\gamma_{\mathrm{est}},k$"),
+                         (578, "C_{op}, Σ", r"$\mathbf C_{\mathrm{op}},\Sigma$")]:
+        d.arrow((887, y), (953, y), color=TEAL, lw=3)
+        d.label(920, y-19, 64, text, 15.8, tex=tex, color=TEAL)
+    d.circle(887, 578, 4, TEAL)
+    d.group = "ControlNet-style decoder projection"
+    d.arrow((1285, 534), (1285, 653), (933, 653), (933, 696), (968, 696), radius=6)
+    d.label(1243, 632, 139, "z_{dec}(α)", 18.2, tex=r"$\mathbf z_{\mathrm{dec}}(\alpha)$")
+    d.arrow((933, 696), (933, 791), (969, 791), radius=5)
+    d.circle(933, 696, 3.7, WIRE)
+    d.box(968, 671, 249, 50, SLATE, shadow=True)
+    d.lock(994, 696, 1.1)
+    d.label(1111, 696, 204, "Locked Swin base W_{0}", 17.3,
+            tex=r"Locked Swin base $\mathbf W_0$", bold=True, color=SUB)
+    d.arrow((1217, 696), (1252, 696), (1252, 730), radius=5)
+    d.arrow((1217, 791), (1252, 791), (1252, 754), radius=5)
+    d.op(1252, 742)
+    d.arrow((1264, 742), (1311, 742))
+    d.label(1287, 721, 62, "x̂(α)", 17, tex=r"$\hat{\mathbf x}(\alpha)$")
+    d.group = "Trainable rank-24 LoRA"
+    d.box(969, 736, 248, 112, HONEY, shadow=True)
+    d.label(1093, 754, 243, "Rank-24 α-LoRA", 18.5, tex=r"Rank-24 $\alpha$-LoRA", bold=True, color=GOLD)
+    for x, letter, dim in [(985, "A", "d × 24"), (1138, "B", "24 × d")]:
+        taper(d, x, 791, 63, 44, 25, IRIS, letter == "B")
+        d.label(x+31, 791, 57, letter, 19, tex=rf"$\mathbf{{{letter}}}$", color=PURPLE)
+        d.label(x+31, 830, 73, dim, 16, tex="$"+dim.replace("×", r"\times")+"$")
+    d.arrow((1048, 791), (1074, 791))
+    d.circle(1093, 791, 19, stroke=WIRE, lw=1.6)
+    d.label(1093, 791, 36, "×α", 17.6, tex=r"$\times\alpha$")
+    d.arrow((1112, 791), (1138, 791))
+    d.label(1093, 830, 73, "B_{0} = 0", 16, tex=r"$\mathbf B_0=0$", color=GOLD)
 
 
 def make_scene(res):
     d = Drawing()
-    key(d)
-    photos(d)
-    backbone(d, True)
-    backbone(d, False)
-    frame(d, res["learned_probe_geometry"])
-    channel(d)
-    receiver(d)
-    d.path((5, 460), (1315, 460), color=RULE, lw=1.5)
-    d.path((662, 471), (662, 772), color=RULE, lw=1.25)
-    frontend(d)
-    refiner(d)
+    overview(d)
+    endpoints(d)
+    headings(d)
+    probing(d, res["learned_probe_geometry"])
+    audit = res["exp_a11_mechanism_attribution"]["clean_payload_circularity_and_gate_audit"]
+    frontend(d, audit["canonical_channels_kodak24_gate_activity"])
+    latency = res["exp_a8_complexity_and_latency"]["Ours_OMA_DirectRefiner (1-Pass)"]
+    refiner(d, latency["img256_total_ms"])
     return dict(width=WIDTH, height=HEIGHT, assets=str(FIG / "assets"), items=d.items)
+
+
+def prepare_images(assets, work):
+    """Stage the supplied photographs and cut matching detail crops without resampling."""
+    from PIL import Image
+
+    work.mkdir()
+    for name in ("kodim08_src", *ENDPOINTS):
+        path = assets / (name+".png")
+        (work / path.name).symlink_to(path)
+        if name in ENDPOINTS:
+            with Image.open(path) as photo:
+                if photo.size != (325, 260):
+                    raise ValueError(f"Update ROI for the new photograph size in {path}")
+                photo.crop(ROI).save(work / (name+"_detail.png"))
+
 
 
 def num(x):
@@ -476,7 +501,7 @@ def tikz_item(item):
         return (rf"\node[anchor=north west] at {point(x,y)} "
                 rf"{{\includegraphics[width={num(w/2)}bp]{{assets/{item['file']}}}}};")
     if kind == "text":
-        text = item["tex"] or item["text"].replace("%", r"\%")
+        text = item["tex"] or item["text"].replace("%", r"\%").replace("–", "--").replace("·", r"$\cdot$")
         size = num(item["size"]/2)
         align = item["align"]
         anchor = {"center": "center", "left": "west", "right": "east"}[align]
@@ -519,7 +544,7 @@ def tikz_item(item):
 def tikz_source(scene):
     colors = {i[key] for i in scene["items"] for key in ("fill", "end", "stroke", "color") if i.get(key)}
     lines = [r"""% Auto-generated by scripts/build_editable_figA0_architecture.py.
-% Compile from figures/ with the three original images in assets/.
+% Compile from figures/ with the original images and detail views in assets/.
 \documentclass[tikz,border=0pt]{standalone}
 \usepackage[T1]{fontenc}
 \usepackage{tgheros}
@@ -552,7 +577,7 @@ def editable_svg(page, scene):
 
     Each TikZ axial shading produces an image inside the original vector clip.
     Reuse that clip with a native SVG gradient. The only remaining images are
-    the three photographs, which use image IDs rather than absolute positions.
+    the photographs, which use image IDs rather than absolute positions.
     """
     import pymupdf
     import unicodedata
@@ -643,7 +668,8 @@ def build_all_figA0(res: dict[str, Any] | None = None, extra_png_paths: list[Pat
     paths = {ext: FIG / f"{STEM}.{ext}" for ext in ("tex", "pdf", "png", "svg", "pptx", "drawio")}
     with tempfile.TemporaryDirectory(dir=FIG) as work:
         td = Path(work)
-        (td / "assets").symlink_to(FIG / "assets", target_is_directory=True)
+        prepare_images(FIG / "assets", td / "assets")
+        scene["assets"] = str(td / "assets")
         (td / paths["tex"].name).write_text(tikz_source(scene), encoding="utf-8")
         env = dict(os.environ, CUDA_VISIBLE_DEVICES="")
         subprocess.run(["tectonic", "--only-cached", paths["tex"].name], cwd=td, check=True, env=env)
@@ -656,6 +682,9 @@ def build_all_figA0(res: dict[str, Any] | None = None, extra_png_paths: list[Pat
                         str(Path(__file__).with_name("figA0_native.py")), str(desc),
                         str(td / paths["pptx"].name), str(td / paths["drawio"].name)],
                        check=True, env=env)
+        for name in ENDPOINTS:
+            detail = name + "_detail.png"
+            (td / "assets" / detail).replace(FIG / "assets" / detail)
         for output in paths.values():
             (td / output.name).replace(output)
     for extra in extra_png_paths or []:

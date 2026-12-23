@@ -23,10 +23,13 @@ from pptx.util import Emu, Pt
 
 
 def label_runs(text):
-    """Split the editable notation into regular text and native subscripts."""
-    for index, part in enumerate(re.split(r"_\{([^{}]+)\}", text)):
+    """Keep indices, pilot/payload superscripts and exponents editable."""
+    for part in re.split(r"([_^]\{[^{}]+\})", text):
         if part:
-            yield part, index % 2 == 1
+            if part.startswith(("_{", "^{")):
+                yield part[2:-1], "sub" if part[0] == "_" else "sup"
+            else:
+                yield part, None
 
 
 def groups(scene):
@@ -102,14 +105,14 @@ def ppt_shape(shapes, item, assets, unit):
             p = tf.paragraphs[0]
             p.alignment = getattr(PP_ALIGN, item.get("align", "center").upper())
             p.space_before = p.space_after = Pt(0)
-            for part, subscript in label_runs(item["text"]):
+            for part, script in label_runs(item["text"]):
                 run = p.add_run()
                 run.text = part
                 run.font.name, run.font.size = "Arial", unit(item["size"])
                 run.font.bold = item.get("bold", False)
                 run.font.color.rgb = RGBColor.from_string(item["color"])
-                if subscript:
-                    run._r.get_or_add_rPr().set("baseline", "-25000")
+                if script:
+                    run._r.get_or_add_rPr().set("baseline", "-25000" if script == "sub" else "30000")
             shape.name = p.text
             return shape
         radius = item.get("radius", 0)
@@ -279,8 +282,8 @@ def drawio(scene, output):
             vertex(group, box)
             ox, oy = box[:2]
         for i in items:
-            label = "".join(f"<sub>{escape(s)}</sub>" if sub else escape(s)
-                            for s, sub in label_runs(i.get("text", "")))
+            label = "".join(f"<{tag}>{escape(s)}</{tag}>" if tag else escape(s)
+                            for s, tag in label_runs(i.get("text", "")))
             cell = ET.SubElement(root, "mxCell", id=str(len(root)), parent=parent,
                                  style=drawio_style(i, assets), value=label)
             if i["kind"] == "line":
