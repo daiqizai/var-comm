@@ -1,1066 +1,673 @@
-"""CVPR / IEEE JSAC / TCCN Publication-Grade Multi-Format Editable Architecture Generator
-for Track A (`Swin-OMA-Flow`).
+"""Figure 1. One drawing for TikZ, PowerPoint and diagrams.net.
 
-Visual design synthesized from flagship vision & semantic communication architecture figures
-(Restormer CVPR 2022 Fig. 2, ControlNet ICCV 2023 Fig. 2, MambaJSCC Fig. 1, SwinJSCC Fig. 5)
-and our refined GPT Image reference (`gpt_image_arch_v2_cvpr.png`):
-  - Frameless pure-white canvas, ultra-delicate 0.55pt slate hairlines, TeX Gyre Heros
-    (Helvetica) regular typography paired with IEEE `newtxmath` symbols.
-  - Left 61% (a): Symmetric folded U-turn Transmitter (top, L->R) & Receiver (bottom, R->L)
-    pipeline with translucent 3D multi-slice aqua feature pyramids, 16x256 multi-ring frame &
-    4-ring polar plot, 4 vector RF impairment mini-curves, and natural 5:4 `kodim08` alpha=0/1
-    reconstructions with a sleek D-P slider.
-  - Right 39% (b, c, Legend): Stage-1A dual-anchor WL-DA & zero-residual gated micro-circuit,
-    Stage-1B ControlNet-style Locked Base (with vector padlock) + contracting/expanding Rank-24
-    LoRA (A -> x alpha -> B), and clean 2x2 operator/parameter legend.
-
-Outputs SIX synchronized files in `figures/`:
-  1. `figA0_system_architecture.tex`    : Clean standalone editable LaTeX/TikZ vector source
-  2. `figA0_system_architecture.pdf`    : Vector PDF (Helvetica + IEEE newtxmath)
-  3. `figA0_system_architecture.svg`    : Editable-text vector SVG (`text_as_path=False`)
-  4. `figA0_system_architecture.png`    : 600-DPI publication raster preview
-  5. `figA0_system_architecture.pptx`   : Native editable PowerPoint slide (`python-pptx`)
-  6. `figA0_system_architecture.drawio` : Native click-and-drag Draw.io / diagrams.net XML
+Coordinates have a top-left origin. Units (including type and stroke sizes)
+are half big points. Only the three original Kodak crops are bitmap assets.
+Run this script to refresh all six formats. No model or GPU is needed.
 """
 from __future__ import annotations
 
-import base64
-from html import escape as xml_escape
-import io
 import json
 import math
 import os
 from pathlib import Path
+import random
 import shutil
 import subprocess
-import sys
 import tempfile
 from typing import Any
 
-from PIL import Image, ImageDraw
-
-THIS_DIR = Path(__file__).resolve().parent
-EXP_ROOT = THIS_DIR.parent
-FIG_DIR = EXP_ROOT / "figures"
-ASSET_DIR = FIG_DIR / "assets"
-RES_PATH = EXP_ROOT / "results/results_trackA_phase3_complete.json"
-
-# Master coordinate grid: 25.4 cm x 12.0 cm (2.12:1 sleek CVPR double-column aspect)
-W_CM = 25.4
-H_CM = 12.0
-
-
-def _ensure_fallback_thumb(path: Path, kind: str) -> bytes:
-    if path.exists():
-        return path.read_bytes()
-    img = Image.new("RGB", (325, 260), (224, 236, 248))
-    drw = ImageDraw.Draw(img)
-    drw.rectangle([0, 0, 325, 110], fill=(118, 174, 230))
-    drw.polygon([(0, 140), (115, 52), (225, 140)], fill=(236, 243, 250))
-    drw.polygon([(125, 140), (235, 66), (325, 140)], fill=(212, 226, 240))
-    drw.rectangle([0, 140, 325, 260], fill=(198, 180, 158))
-    step = 20 if kind != "det" else 28
-    for y in range(152, 246, step):
-        for x in range(18, 304, step):
-            col = (118, 86, 62) if kind != "det" else (148, 126, 108)
-            drw.rectangle([x, y, x + 11, y + 13], fill=col)
-    buf = io.BytesIO()
-    img.save(buf, format="PNG")
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(buf.getvalue())
-    return buf.getvalue()
-
-
-def _load_thumbs() -> dict[str, tuple[Path, bytes, str]]:
-    ASSET_DIR.mkdir(parents=True, exist_ok=True)
-    mapping = {
-        "src": ASSET_DIR / "kodim08_src.png",
-        "det": ASSET_DIR / "kodim08_det_a0.png",
-        "perc": ASSET_DIR / "kodim08_perc_a1.png",
-    }
-    out: dict[str, tuple[Path, bytes, str]] = {}
-    for k, p in mapping.items():
-        raw = _ensure_fallback_thumb(p, k)
-        out[k] = (p, raw, base64.b64encode(raw).decode("ascii"))
-    return out
-
-
-def _get_radii(res: dict[str, Any] | None) -> list[float]:
-    if res and "learned_probe_geometry" in res:
-        vals = res["learned_probe_geometry"].get("radii_per_ring_mean")
-        if vals and len(vals) == 4:
-            return [float(v) for v in vals]
-    return [0.41, 0.78, 1.11, 1.41]
-
-
-# ==============================================================================
-# 1. Clean Standalone Editable LaTeX/TikZ Source (`figA0_system_architecture.tex`)
-# ==============================================================================
-
-def build_tikz_source(res: dict[str, Any] | None, asset_rel_prefix: str = "assets") -> str:
-    radii = _get_radii(res)
-    r_str = f"{radii[0]:.2f},{radii[1]:.2f},{radii[2]:.2f},{radii[3]:.2f}"
-    rmax = max(radii[-1], 1e-6)
-    rn = [rv / rmax for rv in radii]
-
-    # Precompute 16 polar probe coordinates around (12.72, 9.14), R_plot = 0.66 cm
-    polar_dots: list[str] = []
-    ring_cnames = ["cRingA", "cRingB", "cRingC", "cRingD"]
-    for idx_r, nr in enumerate(rn):
-        rr = 0.66 * nr
-        polar_dots.append(f"  \\draw[{ring_cnames[idx_r]}, line width=0.55pt, densely dashed] (12.72, 9.14) circle ({rr:.3f}cm);")
-        for q_i in range(4):
-            ang_deg = math.degrees(0.32 + idx_r * 0.42 + q_i * (math.pi * 0.5))
-            px = 12.72 + rr * math.cos(math.radians(ang_deg))
-            py = 9.14 + rr * math.sin(math.radians(ang_deg))
-            polar_dots.append(f"  \\filldraw[fill={ring_cnames[idx_r]}, draw=white, line width=0.3pt] ({px:.3f}, {py:.3f}) circle (1.35pt);")
-    polar_tikz = "\n".join(polar_dots)
-
-    # Precompute 8x7 fine subband-slot grid at x=10.38..11.44, y=8.42..9.86
-    grid_cells: list[str] = []
-    gx0, gy0, cw, ch = 10.38, 8.42, 0.152, 0.184
-    for ri in range(8):
-        for ci in range(7):
-            x_c = gx0 + ci * cw
-            y_c = gy0 + (7 - ri) * ch
-            if ci < 2:
-                fc = "cLilacFill!95!cLilacBorder" if (ri + ci) % 2 == 0 else "cBlueFill!95!cBlueBorder"
-            elif ci < 6:
-                fc = "cMintFill!92!cMintBorder" if (ri + ci) % 2 == 0 else "cAquaSlab!32!white"
-            else:
-                fc = "cGoldFill"
-            grid_cells.append(
-                f"  \\filldraw[fill={fc}, draw=cSlateLine!65, line width=0.28pt, rounded corners=0.4pt] "
-                f"({x_c:.3f},{y_c:.3f}) rectangle ({x_c + cw - 0.022:.3f},{y_c + ch - 0.025:.3f});"
-            )
-    grid_tikz = "\n".join(grid_cells)
-
-    return rf"""\documentclass[tikz,border=3pt]{{standalone}}
-\usepackage[T1]{{fontenc}}
-\usepackage{{tgheros}}
-\usepackage{{newtxmath}}
-\usepackage{{graphicx}}
-\renewcommand{{\familydefault}}{{\sfdefault}}
-\usetikzlibrary{{arrows.meta,positioning,calc,shapes.geometric,fit,backgrounds,shadings}}
-
-% --- Modern CVPR / NeurIPS / IEEE JSAC Desaturated Pastel Palette ---
-\definecolor{{cInk}}{{HTML}}{{1E293B}}
-\definecolor{{cSubInk}}{{HTML}}{{475569}}
-\definecolor{{cSlateLine}}{{HTML}}{{94A3B8}}
-\definecolor{{cCardBg}}{{HTML}}{{F7FAFC}}
-\definecolor{{cCardBorder}}{{HTML}}{{CBD5E1}}
-
-\definecolor{{cAquaSlab}}{{HTML}}{{5BC8D2}}
-\definecolor{{cAquaEdge}}{{HTML}}{{24828D}}
-\definecolor{{cMaskSlab}}{{HTML}}{{DCE3EC}}
-\definecolor{{cMaskEdge}}{{HTML}}{{7C8B9E}}
-
-\definecolor{{cBlueFill}}{{HTML}}{{DFEEFC}}
-\definecolor{{cBlueBorder}}{{HTML}}{{6B9FD4}}
-\definecolor{{cMintFill}}{{HTML}}{{DEF3EA}}
-\definecolor{{cMintBorder}}{{HTML}}{{5DAE8B}}
-\definecolor{{cLilacFill}}{{HTML}}{{ECE5FA}}
-\definecolor{{cLilacBorder}}{{HTML}}{{8E75CC}}
-\definecolor{{cGoldFill}}{{HTML}}{{FDF0D5}}
-\definecolor{{cGoldBorder}}{{HTML}}{{D4963B}}
-\definecolor{{cCoralFill}}{{HTML}}{{FCF1F0}}
-\definecolor{{cCoralBorder}}{{HTML}}{{D9928E}}
-\definecolor{{cLockFill}}{{HTML}}{{E9EEF4}}
-\definecolor{{cLockBorder}}{{HTML}}{{8595A8}}
-
-\definecolor{{cRingA}}{{HTML}}{{D65F8E}}
-\definecolor{{cRingB}}{{HTML}}{{E09132}}
-\definecolor{{cRingC}}{{HTML}}{{2E9C95}}
-\definecolor{{cRingD}}{{HTML}}{{3875C8}}
-
-% Helper macro: 3D translucent isometric feature-map slab stack (#1=x, #2=y_mid, #3=depth_w, #4=height, #5=count)
-\newcommand{{\drawAquaStack}}[5]{{%
-  \foreach \i in {{1,...,#5}} {{%
-    \pgfmathsetmacro{{\ox}}{{(\i-1)*0.095}}%
-    \pgfmathsetmacro{{\oy}}{{(\i-1)*0.065 - (#5-1)*0.0325}}%
-    \pgfmathsetmacro{{\yb}}{{#2 - 0.5*#4 + \oy}}%
-    \pgfmathsetmacro{{\yt}}{{#2 + 0.5*#4 + \oy}}%
-    \filldraw[fill=cAquaSlab, fill opacity=0.38, draw=cAquaEdge, line width=0.45pt, rounded corners=0.6pt]
-      (#1+\ox, \yb) -- (#1+\ox+#3, \yb+0.20*#4) -- (#1+\ox+#3, \yt+0.20*#4) -- (#1+\ox, \yt) -- cycle;
-  }}%
-}}
-
-% Helper macro: Stage-4 nested CBR stack (rear gray masked + front aqua active k channels)
-\newcommand{{\drawNestedLatentStack}}[4]{{%
-  \foreach \i in {{1,2,3}} {{%
-    \pgfmathsetmacro{{\ox}}{{(\i-1)*0.085}}%
-    \pgfmathsetmacro{{\oy}}{{(\i-1)*0.055 - 0.11}}%
-    \pgfmathsetmacro{{\yb}}{{#2 - 0.5*#4 + \oy}}%
-    \pgfmathsetmacro{{\yt}}{{#2 + 0.5*#4 + \oy}}%
-    \filldraw[fill=cMaskSlab, fill opacity=0.65, draw=cMaskEdge, line width=0.42pt, rounded corners=0.6pt]
-      (#1+\ox, \yb) -- (#1+\ox+#3, \yb+0.20*#4) -- (#1+\ox+#3, \yt+0.20*#4) -- (#1+\ox, \yt) -- cycle;
-  }}%
-  \foreach \i in {{4,5}} {{%
-    \pgfmathsetmacro{{\ox}}{{(\i-1)*0.085}}%
-    \pgfmathsetmacro{{\oy}}{{(\i-1)*0.055 - 0.11}}%
-    \pgfmathsetmacro{{\yb}}{{#2 - 0.5*#4 + \oy}}%
-    \pgfmathsetmacro{{\yt}}{{#2 + 0.5*#4 + \oy}}%
-    \filldraw[fill=cAquaSlab, fill opacity=0.52, draw=cAquaEdge, line width=0.48pt, rounded corners=0.6pt]
-      (#1+\ox, \yb) -- (#1+\ox+#3, \yb+0.20*#4) -- (#1+\ox+#3, \yt+0.20*#4) -- (#1+\ox, \yt) -- cycle;
-  }}%
-}}
-
-% Helper macro: Crisp vector padlock icon at (#1=x, #2=y)
-\newcommand{{\drawPadlock}}[2]{{%
-  \draw[cSubInk, line width=0.65pt] (#1-0.075, #2+0.01) arc[start angle=180, end angle=0, radius=0.075cm];
-  \filldraw[fill=white, draw=cSubInk, line width=0.6pt, rounded corners=0.8pt] (#1-0.115, #2-0.145) rectangle (#1+0.115, #2+0.02);
-  \fill[cSubInk] (#1, #2-0.06) circle (0.85pt);
-}}
-
-\begin{{document}}
-\begin{{tikzpicture}}[
-  x=1cm, y=1cm,
-  >= {{Latex[length=3.6pt, width=2.7pt]}},
-  thinArr/.style={{->, draw=cInk!85, line width=0.62pt, rounded corners=2.5pt}},
-  dashArr/.style={{->, draw=cSubInk!85, line width=0.55pt, densely dashed, rounded corners=2.5pt}},
-  outerZone/.style={{fill=cCardBg, draw=cCardBorder, line width=0.58pt, rounded corners=5.5pt}},
-  pillTiny/.style={{draw, line width=0.46pt, rounded corners=2.4pt, inner xsep=2.0pt, inner ysep=1.6pt, align=center, font=\fontsize{{5.1}}{{5.8}}\selectfont, text=cInk}},
-  opCirc/.style={{circle, draw=cInk!85, fill=white, line width=0.62pt, minimum size=11.5pt, inner sep=0pt, font=\fontsize{{7.5}}{{8}}\selectfont\bfseries, text=cInk}},
-]
-
-% Master pure-white frameless canvas
-\fill[white] (0, 0) rectangle ({W_CM:.2f}, {H_CM:.2f});
-
-% Subtle structural dashed dividers (Left (a) vs. Right (b)/(c), and TX vs. RX horizon)
-\draw[cSlateLine, line width=0.6pt, dash pattern=on 3.5pt off 2.8pt] (14.82, 0.22) -- (14.82, 11.78);
-\draw[cSlateLine, line width=0.55pt, dash pattern=on 3.5pt off 2.8pt] (0.18, 5.76) -- (10.72, 5.76);
-\draw[cSlateLine, line width=0.55pt, dash pattern=on 3.5pt off 2.8pt] (15.08, 6.60) -- (25.22, 6.60);
-
-% ==============================================================================
-% (a) LEFT PANEL: Symmetric Folded U-Turn Swin-OMA-Flow Transmission Pipeline
-% ==============================================================================
-\node[anchor=west, font=\fontsize{{9.6}}{{11}}\selectfont, text=cInk] at (0.16, 11.56)
-  {{\textbf{{(a)}} Symmetric \textsf{{Swin-OMA-Flow}} Transmission Pipeline}};
-
-% Sleek TX / RX horizon tags
-\node[fill=cBlueFill, draw=cBlueBorder, line width=0.5pt, rounded corners=3.5pt, minimum width=1.62cm, minimum height=0.42cm, font=\fontsize{{6.8}}{{8}}\selectfont, text=cInk] at (1.02, 6.26) {{Transmitter}};
-\node[fill=cBlueFill, draw=cBlueBorder, line width=0.5pt, rounded corners=3.5pt, minimum width=1.62cm, minimum height=0.42cm, font=\fontsize{{6.8}}{{8}}\selectfont, text=cInk] at (1.02, 5.26) {{Receiver}};
-
-% --- 1. Source Image x (Top-Left, natural 5:4 landscape) ---
-\node[font=\fontsize{{7.4}}{{8.5}}\selectfont, text=cInk] at (1.06, 10.12) {{Source $\mathbf{{x}}$}};
-\node[inner sep=1.1pt, fill=white, draw=cCardBorder!90!cSubInk, line width=0.55pt, rounded corners=2pt] (imgSrc) at (1.06, 9.05)
-  {{\includegraphics[width=1.72cm, height=1.38cm]{{{asset_rel_prefix}/kodim08_src.png}}}};
-\node[font=\fontsize{{6.4}}{{7.5}}\selectfont, text=cSubInk] at (1.06, 8.06) {{$3\times H\times W$}};
-
-% --- 2. SwinJSCC Encoder Card (4-Stage Hierarchical 3D Feature Pyramids) ---
-\draw[outerZone] (2.16, 7.42) rectangle (10.04, 10.96);
-\node[font=\fontsize{{7.4}}{{8.8}}\selectfont, text=cInk] at (6.10, 10.64)
-  {{SwinJSCC Encoder $E_\phi$ \textcolor{{cSubInk}}{{(4-Stage Hierarchical, $\gamma_{{\mathrm{{nom}}}}$, $k\in\{{32,64,96\}}$)}}}};
-
-% S1 -> Pills -> S2 -> Pills -> S3 -> Pills -> S4
-\node[font=\fontsize{{5.8}}{{6.8}}\selectfont, text=cSubInk, align=center] at (2.58, 10.14) {{S1\\[-1pt]$(C_1,\tfrac{{H}}{{2}})$}};
-\drawAquaStack{{2.32}}{{8.74}}{{0.23}}{{1.26}}{{3}}
-
-\node[pillTiny, fill=cLilacFill, draw=cLilacBorder, minimum height=0.74cm] at (3.18, 8.80) {{Patch\\[-1.2pt]Merge}};
-\node[pillTiny, fill=cBlueFill, draw=cBlueBorder, minimum height=0.74cm] at (3.74, 8.80) {{Swin\\[-1.2pt]Block}};
-
-\node[font=\fontsize{{5.8}}{{6.8}}\selectfont, text=cSubInk, align=center] at (4.42, 10.14) {{S2\\[-1pt]$(C_2,\tfrac{{H}}{{4}})$}};
-\drawAquaStack{{4.18}}{{8.76}}{{0.22}}{{1.02}}{{3}}
-
-\node[pillTiny, fill=cLilacFill, draw=cLilacBorder, minimum height=0.74cm] at (5.02, 8.80) {{Patch\\[-1.2pt]Merge}};
-\node[pillTiny, fill=cBlueFill, draw=cBlueBorder, minimum height=0.74cm] at (5.58, 8.80) {{Swin\\[-1.2pt]Block}};
-
-\node[font=\fontsize{{5.8}}{{6.8}}\selectfont, text=cSubInk, align=center] at (6.26, 10.14) {{S3\\[-1pt]$(C_3,\tfrac{{H}}{{8}})$}};
-\drawAquaStack{{6.00}}{{8.78}}{{0.20}}{{0.82}}{{4}}
-
-\node[pillTiny, fill=cLilacFill, draw=cLilacBorder, minimum height=0.74cm] at (6.94, 8.80) {{Patch\\[-1.2pt]Merge}};
-\node[pillTiny, fill=cBlueFill, draw=cBlueBorder, minimum height=0.74cm] at (7.49, 8.80) {{Swin\\[-1.2pt]Block}};
-\node[pillTiny, fill=cMintFill, draw=cMintBorder, minimum height=0.74cm] at (8.04, 8.80) {{Chan.\\[-1.2pt]Mod}};
-\node[pillTiny, fill=cGoldFill, draw=cGoldBorder, minimum height=0.74cm] at (8.58, 8.80) {{Rate\\[-1.2pt]Mod}};
-
-\node[font=\fontsize{{5.8}}{{6.8}}\selectfont, text=cSubInk, align=center] at (9.40, 10.14) {{S4 ($\mathcal{{I}}_k$)\\[-1pt]$(320,\tfrac{{H}}{{16}})$}};
-\drawNestedLatentStack{{9.08}}{{8.78}}{{0.19}}{{0.64}}
-\node[font=\fontsize{{5.3}}{{6.2}}\selectfont, text=cSubInk] at (6.10, 7.68)
-  {{Active $k$ channels transmitted $\cdot$ $(320{{ -}}k)$ masked}};
-
-\draw[thinArr] (imgSrc.east) -- (2.28, 9.05);
-
-% --- 3. 16 x 256 Multi-Ring Frame & [32,10,12] BCH AGC Card ---
-\draw[outerZone, fill=white] (10.20, 7.42) rectangle (14.58, 10.96);
-\node[font=\fontsize{{7.3}}{{8.6}}\selectfont, text=cInk] at (12.39, 10.64)
-  {{$16\times 256$ Multi-Ring Frame $\mathbf{{X}}_f$}};
-
-\node[font=\fontsize{{5.7}}{{6.6}}\selectfont, text=cSubInk] at (10.94, 10.16) {{$16\times 256$ Grid}};
-{grid_tikz}
-\node[font=\fontsize{{5.4}}{{6.2}}\selectfont, text=cSubInk] at (11.58, 9.14) {{$\cdots$}};
-% Stacked 2-row mini grid legend (zero overlap with polar r=[...] caption)
-\filldraw[fill=cLilacFill!95!cLilacBorder, draw=cSlateLine, line width=0.3pt] (10.38, 7.96) rectangle (10.51, 8.09);
-\node[anchor=west, font=\fontsize{{5.0}}{{5.8}}\selectfont, text=cSubInk] at (10.54, 8.03) {{Pilot (1.56\%)}};
-\filldraw[fill=cMintFill!92!cMintBorder, draw=cSlateLine, line width=0.3pt] (10.38, 7.64) rectangle (10.51, 7.77);
-\node[anchor=west, font=\fontsize{{5.0}}{{5.8}}\selectfont, text=cSubInk] at (10.54, 7.71) {{Payload}};
-
-% 4-Ring Polar Constellation
-\node[font=\fontsize{{5.7}}{{6.6}}\selectfont, text=cSubInk] at (12.74, 10.16) {{4-Ring Probes}};
-\draw[cSlateLine!80, line width=0.38pt] (12.00, 9.14) -- (13.48, 9.14);
-\draw[cSlateLine!80, line width=0.38pt] (12.74, 8.40) -- (12.74, 9.88);
-{polar_tikz}
-\node[font=\fontsize{{5.0}}{{5.9}}\selectfont, text=cSubInk] at (12.78, 7.71) {{$r=[{r_str}]$}};
-
-% Vertical [32,10,12] BCH AGC Pill
-\node[fill=cGoldFill, draw=cGoldBorder, line width=0.52pt, rounded corners=4pt, minimum width=0.80cm, minimum height=2.04cm, align=center, font=\fontsize{{5.7}}{{7.0}}\selectfont, text=cInk] at (14.08, 9.12)
-  {{10-bit\\$\log_2$\\[2pt]\textbf{{[32,10,12]}}\\\textbf{{BCH}}\\\textbf{{AGC}}}};
-
-\draw[thinArr] (9.76, 8.95) -- (10.20, 8.95);
-
-% --- 4. Baseband RF Impairments Card (Crossing TX/RX Horizon on Right, 4 Vector Mini-Plots) ---
-\draw[outerZone, fill=cCoralFill!55!white, draw=cCoralBorder!85] (10.88, 3.92) rectangle (14.58, 7.06);
-\node[font=\fontsize{{7.0}}{{8.2}}\selectfont, text=cInk] at (12.73, 6.78) {{Baseband RF Impairments}};
-
-% Mini-plot 1 (Top-Left): PA Saturation AM/AM S-curve
-\draw[cSlateLine, line width=0.42pt] (11.18, 5.74) -- (11.18, 6.46);
-\draw[cSlateLine, line width=0.42pt] (11.18, 5.74) -- (12.38, 5.74);
-\draw[cSlateLine!80, line width=0.35pt, densely dashed] (11.18, 6.32) -- (12.36, 6.32);
-\draw[cRingD, line width=0.85pt] (11.18, 5.74) .. controls (11.54, 5.78) and (11.64, 6.30) .. (12.34, 6.31);
-\node[font=\fontsize{{5.3}}{{6.2}}\selectfont, text=cSubInk] at (11.78, 5.52) {{C2: PA saturation}};
-
-% Mini-plot 2 (Top-Right): Middleton-A Impulse Stems
-\draw[cSlateLine, line width=0.42pt] (13.06, 5.74) -- (13.06, 6.46);
-\draw[cSlateLine, line width=0.42pt] (13.06, 5.74) -- (14.34, 5.74);
-\foreach \sx/\sh in {{13.22/0.11, 13.40/0.08, 13.58/0.13, 13.76/0.63, 13.94/0.09, 14.12/0.12}} {{
-  \draw[cRingD, line width=0.65pt] (\sx, 5.74) -- (\sx, 5.74+\sh);
-  \fill[cRingD] (\sx, 5.74+\sh) circle (1.0pt);
-}}
-\node[font=\fontsize{{5.3}}{{6.2}}\selectfont, text=cSubInk] at (13.70, 5.52) {{C3: Impulsive}};
-
-% Mini-plot 3 (Bottom-Left): Widely-Linear I/Q Skew Ellipse
-\draw[cSlateLine, line width=0.42pt] (11.18, 4.80) -- (12.38, 4.80);
-\draw[cSlateLine, line width=0.42pt] (11.78, 4.38) -- (11.78, 5.22);
-\draw[cRingD, line width=0.8pt, densely dashed, rotate around={{28:(11.78,4.80)}}] (11.78, 4.80) ellipse (0.46cm and 0.19cm);
-\node[font=\fontsize{{5.3}}{{6.2}}\selectfont, text=cSubInk] at (11.78, 4.14) {{C4: Widely-linear I/Q}};
-
-% Mini-plot 4 (Bottom-Right): 4-Tap Multipath + Stale CQI
-\draw[cSlateLine, line width=0.42pt] (13.06, 4.38) -- (13.06, 5.20);
-\draw[cSlateLine, line width=0.42pt] (13.06, 4.38) -- (14.34, 4.38);
-\draw[cRingD, line width=0.82pt] plot[smooth] coordinates {{(13.12,4.90) (13.34,4.54) (13.58,5.04) (13.82,4.48) (14.06,4.86) (14.28,4.64)}};
-\node[font=\fontsize{{5.3}}{{6.2}}\selectfont, text=cSubInk] at (13.70, 4.14) {{C5: Fading + CQI}};
-
-\draw[thinArr] (14.08, 7.42) -- (14.08, 7.06);
-
-% --- 5. Receiver Row (Bottom, Right -> Left Symmetric U-Turn!) ---
-\node[fill=cMintFill!75!white, draw=cMintBorder, line width=0.55pt, rounded corners=5pt, minimum width=1.58cm, minimum height=2.12cm, align=center, font=\fontsize{{6.6}}{{8.1}}\selectfont, text=cInk] (rxFE) at (13.48, 2.24)
-  {{Stage-1A\\Gated\\WL-DA\\Operator\\Frontend\\[2pt]\textcolor{{cSubInk}}{{\fontsize{{5.5}}{{6}}\selectfont [see (b)]}}}};
-
-\draw[thinArr] (14.08, 3.92) |- (rxFE.east);
-
-\node[fill=cLilacFill!75!white, draw=cLilacBorder, line width=0.55pt, rounded corners=5pt, minimum width=1.58cm, minimum height=2.12cm, align=center, font=\fontsize{{6.6}}{{8.1}}\selectfont, text=cInk] (rxRef) at (11.42, 2.24)
-  {{Stage-1B\\$\alpha$-Control\\320-ch\\Latent\\Refiner\\[2pt]\textcolor{{cSubInk}}{{\fontsize{{5.5}}{{6}}\selectfont [see (c)]}}}};
-
-\draw[thinArr] (rxFE.west) -- (rxRef.east);
-
-% SwinJSCC Decoder + Rank-24 Alpha-LoRA Card (Expanding 3D Feature Pyramids R -> L)
-\draw[outerZone] (3.84, 0.70) rectangle (10.16, 3.84);
-\node[font=\fontsize{{7.3}}{{8.6}}\selectfont, text=cInk] at (7.00, 3.53)
-  {{SwinJSCC Decoder $D_\psi$ + Rank-24 $\alpha$-LoRA \textcolor{{cSubInk}}{{(4-Stage, $\hat{{\gamma}}_{{\mathrm{{est}}}}$)}}}};
-
-\node[font=\fontsize{{5.7}}{{6.6}}\selectfont, text=cSubInk, align=center] at (9.48, 3.02) {{S4\\[-1pt]$(320,\tfrac{{H}}{{16}})$}};
-\drawAquaStack{{9.24}}{{1.82}}{{0.19}}{{0.64}}{{4}}
-
-\node[pillTiny, fill=cGoldFill, draw=cGoldBorder, minimum height=0.72cm] at (8.60, 1.88) {{Mod+\\[-1.2pt]$\alpha$-LoRA}};
-
-\node[font=\fontsize{{5.7}}{{6.6}}\selectfont, text=cSubInk, align=center] at (7.86, 3.02) {{S3\\[-1pt]$(C_3,\tfrac{{H}}{{8}})$}};
-\drawAquaStack{{7.62}}{{1.82}}{{0.20}}{{0.82}}{{4}}
-
-\node[pillTiny, fill=cGoldFill, draw=cGoldBorder, minimum height=0.72cm] at (6.96, 1.88) {{Swin+\\[-1.2pt]$\alpha$-LoRA}};
-
-\node[font=\fontsize{{5.7}}{{6.6}}\selectfont, text=cSubInk, align=center] at (6.24, 3.02) {{S2\\[-1pt]$(C_2,\tfrac{{H}}{{4}})$}};
-\drawAquaStack{{6.00}}{{1.82}}{{0.22}}{{1.02}}{{3}}
-
-\node[pillTiny, fill=cGoldFill, draw=cGoldBorder, minimum height=0.72cm] at (5.30, 1.88) {{Swin+\\[-1.2pt]$\alpha$-LoRA}};
-
-\node[font=\fontsize{{5.7}}{{6.6}}\selectfont, text=cSubInk, align=center] at (4.48, 3.02) {{S1\\[-1pt]$(C_1,\tfrac{{H}}{{2}})$}};
-\drawAquaStack{{4.22}}{{1.80}}{{0.23}}{{1.24}}{{3}}
-
-\draw[thinArr] (rxRef.west) -- (10.16, 2.24);
-
-% --- 6. Dual Natural-Aspect Reconstructed Photos x_hat(alpha=0) & x_hat(alpha=1) + Sleek Slider ---
-\node[font=\fontsize{{6.8}}{{8.0}}\selectfont, text=cInk] at (0.94, 3.12) {{$\hat{{\mathbf{{x}}}}\ (\alpha=0)$}};
-\node[inner sep=1.0pt, fill=white, draw=cBlueBorder, line width=0.58pt, rounded corners=2pt] (imgDet) at (0.94, 2.18)
-  {{\includegraphics[width=1.52cm, height=1.22cm]{{{asset_rel_prefix}/kodim08_det_a0.png}}}};
-
-\node[font=\fontsize{{6.8}}{{8.0}}\selectfont, text=cInk] at (2.70, 3.12) {{$\hat{{\mathbf{{x}}}}\ (\alpha=1)$}};
-\node[inner sep=1.0pt, fill=white, draw=cLilacBorder, line width=0.58pt, rounded corners=2pt] (imgPerc) at (2.70, 2.18)
-  {{\includegraphics[width=1.52cm, height=1.22cm]{{{asset_rel_prefix}/kodim08_perc_a1.png}}}};
-
-\draw[thinArr] (3.84, 2.18) -- (imgPerc.east);
-
-% Sleek Distortion <-> Perception Slider Track with Knob
-\node[font=\fontsize{{5.9}}{{6.8}}\selectfont, text=cSubInk, align=center] at (0.58, 0.82) {{Distortion\\[-1pt]$(\alpha=0)$}};
-\shade[left color=cBlueFill!95!cBlueBorder, right color=cCoralBorder!65!cLilacFill, rounded corners=2.4pt]
-  (1.16, 0.74) rectangle (2.48, 0.90);
-\draw[cSlateLine, line width=0.42pt, rounded corners=2.4pt] (1.16, 0.74) rectangle (2.48, 0.90);
-\filldraw[fill=white, draw=cSubInk, line width=0.6pt] (1.82, 0.82) circle (2.6pt);
-\node[font=\fontsize{{5.9}}{{6.8}}\selectfont, text=cSubInk, align=center] at (3.06, 0.82) {{Perception\\[-1pt]$(\alpha=1)$}};
-
-
-% ==============================================================================
-% (b) TOP-RIGHT PANEL: Dual-Anchor WL-DA & Zero-Residual Gated Frontend
-% ==============================================================================
-\node[anchor=west, font=\fontsize{{9.3}}{{11}}\selectfont, text=cInk] at (15.08, 11.56)
-  {{\textbf{{(b)}} \textit{{Dual-Anchor WL-DA \& Zero-Residual Gated Frontend}}}};
-
-\node[font=\fontsize{{7.1}}{{8.3}}\selectfont, text=cInk, align=center] (inY) at (15.62, 9.48)
-  {{$(\mathbf{{Y}}^{{(p)}},\mathbf{{Y}}^{{(d)}})$\\[-1pt]\textcolor{{cSubInk}}{{\fontsize{{5.5}}{{6.3}}\selectfont $16{{\times}}R,\;16{{\times}}N_d$}}}};
-
-\coordinate (busSplit) at (16.54, 9.48);
-\draw[cInk!85, line width=0.62pt] (inY.east) -- (busSplit);
-\fill[cInk!85] (busSplit) circle (1.2pt);
-
-% Rail 1: Unclipped Subband-LMMSE Identity Anchor
-\node[fill=cBlueFill, draw=cBlueBorder, line width=0.55pt, rounded corners=4pt, minimum width=3.74cm, minimum height=0.74cm, inner xsep=4pt, align=center, font=\fontsize{{6.7}}{{7.9}}\selectfont, text=cInk] (bLMMSE) at (18.83, 10.68)
-  {{Unclipped Subband-LMMSE\\[-1pt]\textcolor{{cSubInk}}{{\fontsize{{5.6}}{{6.5}}\selectfont $\hat{{\mathbf{{S}}}}_{{\mathrm{{LMMSE}}}},\;\nu_b,\;\hat{{\gamma}}_{{\mathrm{{lin}}}}$ (Step-0: $\Delta\mathbf{{S}}_\theta\equiv 0$)}}}};
-
-% Rail 2: 2x2 Pilot WL-Gram & O(N_d) Circularity Gate g_WL
-\node[fill=cMintFill, draw=cMintBorder, line width=0.55pt, rounded corners=4pt, minimum width=3.74cm, minimum height=0.78cm, inner xsep=4pt, align=center, font=\fontsize{{6.7}}{{7.9}}\selectfont, text=cInk] (bWLDA) at (18.83, 9.48)
-  {{$2{{\times}}2$ WL-Gram \& Circularity Gate\\[-1pt]\textcolor{{cSubInk}}{{\fontsize{{5.5}}{{6.4}}\selectfont $O(N_d)$ Pool $c_{{2,b}} \to g_{{\mathrm{{WL}}}},\;\bar{{\eta}}_{{\mathrm{{DA}}}},\;\Delta\hat{{\mathbf{{S}}}}_{{\mathrm{{WL}}}}$}}}};
-
-\node[fill=cMintFill!45!white, draw=cMintBorder, line width=0.48pt, densely dashed, rounded corners=3.5pt, minimum width=2.24cm, minimum height=0.68cm, inner xsep=3.5pt, align=center, font=\fontsize{{5.8}}{{6.8}}\selectfont, text=cInk] (bClosedWL) at (22.58, 9.48)
-  {{Closed-Form WL-DA\\[-1pt]\textcolor{{cSubInk}}{{$\hat{{\mathbf{{S}}}}_{{\mathrm{{LMMSE}}}}+d_{{\mathrm{{WL}}}}$ ($27.70$\,dB)}}}};
-
-% Rail 3: Wideband Operator Transformer -> 21-d MLP -> (x) -> (+)
-\node[fill=cLilacFill, draw=cLilacBorder, line width=0.55pt, rounded corners=4pt, minimum width=3.14cm, minimum height=0.78cm, inner xsep=3.5pt, align=center, font=\fontsize{{6.7}}{{7.9}}\selectfont, text=cInk] (bOpTr) at (18.53, 8.16)
-  {{Wideband Operator Tr.\\[-1pt]\textcolor{{cSubInk}}{{\fontsize{{5.5}}{{6.4}}\selectfont $16R$ Probes $\to \mathbf{{C}}_{{\mathrm{{op}}}},\;\hat{{\gamma}}_{{\mathrm{{est}}}},\;g_f$}}}};
-
-\node[fill=cLilacFill, draw=cLilacBorder, line width=0.55pt, rounded corners=4pt, minimum width=1.72cm, minimum height=0.78cm, inner xsep=3.5pt, align=center, font=\fontsize{{6.5}}{{7.7}}\selectfont, text=cInk] (bMLP) at (21.82, 8.16)
-  {{21-d MLP $f_\theta$\\[-1pt]\textcolor{{cSubInk}}{{\fontsize{{5.4}}{{6.3}}\selectfont Zero-Init}}}};
-
-\node[opCirc] (opGate) at (23.46, 8.16) {{$\times$}};
-\node[opCirc] (opAddA) at (24.36, 10.68) {{$+$}};
-\node[font=\fontsize{{7.8}}{{9}}\selectfont, text=cInk] (outS) at (25.06, 10.68) {{$\hat{{\mathbf{{S}}}}$}};
-
-% Detached Stop-Gradient Uncertainty Tap (strictly left-to-right, zero crossing lines!)
-\node[fill=cGoldFill!70!white, draw=cGoldBorder, line width=0.48pt, densely dashed, rounded corners=3pt, minimum width=1.12cm, minimum height=0.46cm, font=\fontsize{{6.0}}{{7.0}}\selectfont, text=cInk] (bSG) at (21.26, 7.08)
-  {{$\mathrm{{sg}}[\cdot]$}};
-\node[anchor=west, font=\fontsize{{6.0}}{{7.0}}\selectfont, text=cSubInk] (bUnc) at (22.24, 7.08)
-  {{Uncertainty $(\hat{{\sigma}}_{{\mathrm{{ch}}}}, \hat{{\sigma}}_{{\mathrm{{sym}}}})$}};
-
-\draw[thinArr] (busSplit) |- (bLMMSE.west);
-\draw[thinArr] (busSplit) -- (bWLDA.west);
-\draw[thinArr] (busSplit) |- (bOpTr.west);
-
-\draw[thinArr] (bLMMSE.east) -- node[above, font=\fontsize{{5.7}}{{6.5}}\selectfont, text=cSubInk] {{Identity anchor $\hat{{\mathbf{{S}}}}_{{\mathrm{{LMMSE}}}}$}} (opAddA.west);
-\draw[dashArr] (bWLDA.east) -- (bClosedWL.west);
-\draw[thinArr] (18.53, 9.09) -- node[left, font=\fontsize{{5.5}}{{6.2}}\selectfont, text=cSubInk] {{$\bar{{\eta}}_{{\mathrm{{DA}}}}$}} (bOpTr.north);
-\draw[thinArr] (20.42, 9.09) -- (20.42, 8.76) -| node[pos=0.28, above, font=\fontsize{{5.4}}{{6.1}}\selectfont, text=cSubInk] {{$\Delta\hat{{\mathbf{{S}}}}_{{\mathrm{{WL}}}}$}} (21.46, 8.55);
-
-\draw[thinArr] (bOpTr.east) -- node[below, font=\fontsize{{5.5}}{{6.2}}\selectfont, text=cSubInk] {{$\mathbf{{c}}_b$}} (bMLP.west);
-\draw[thinArr] (bMLP.east) -- (opGate.west);
-\node[font=\fontsize{{5.6}}{{6.4}}\selectfont, text=cSubInk] at (23.46, 7.70) {{$g_f\!\cdot\!g_{{\mathrm{{sym}}}}$}};
-\draw[thinArr] (opGate.east) -| node[pos=0.76, right, font=\fontsize{{5.7}}{{6.5}}\selectfont, text=cSubInk] {{$\Delta\mathbf{{S}}_\theta$}} (opAddA.south);
-\draw[thinArr] (opAddA.east) -- (outS.west);
-
-\draw[dashArr] (18.53, 7.77) |- (bSG.west);
-\draw[dashArr] (21.52, 7.77) -- (21.52, 7.31);
-\draw[dashArr] (bSG.east) -- (bUnc.west);
-
-
-% ==============================================================================
-% (c) MIDDLE-RIGHT PANEL: ControlNet-Style Locked Base + Alpha-LoRA Refiner
-% ==============================================================================
-\node[anchor=west, font=\fontsize{{9.3}}{{11}}\selectfont, text=cInk] at (15.08, 6.24)
-  {{\textbf{{(c)}} \textit{{ControlNet-Style Locked Base + $\alpha$-LoRA Refiner}}}};
-
-\node[font=\fontsize{{7.0}}{{8.2}}\selectfont, text=cInk, align=center] (inZ) at (15.66, 4.46)
-  {{$(\mathbf{{z}}_0,\mathbf{{\Sigma}},\mathbf{{M}}_k)$\\[-1pt]\textcolor{{cSubInk}}{{\fontsize{{5.5}}{{6.3}}\selectfont $320{{\times}}H_s{{\times}}W_s$}}}};
-
-\coordinate (zSplit) at (16.42, 4.46);
-\draw[cInk!85, line width=0.62pt] (inZ.east) -- (zSplit);
-\fill[cInk!85] (zSplit) circle (1.2pt);
-
-% Stage-1B Latent Refiner + Alpha-Interpolation Mixer
-\node[fill=cGoldFill, draw=cGoldBorder, line width=0.55pt, rounded corners=4pt, minimum width=2.34cm, minimum height=1.18cm, inner xsep=3.5pt, align=center, font=\fontsize{{6.4}}{{7.6}}\selectfont, text=cInk] (bDirRef) at (17.84, 3.66)
-  {{1-Pass DirectRefiner\\[-0.5pt]\textcolor{{cSubInk}}{{\fontsize{{5.5}}{{6.4}}\selectfont 4$\times$ Swin-Latent (or Flow)}}\\+ Adapter $g_\omega(\mathbf{{c}}_{{\mathrm{{cond}}}})$}};
-
-\node[fill=cMintFill!70!white, draw=cMintBorder, line width=0.55pt, rounded corners=3.8pt, minimum width=1.68cm, minimum height=0.88cm, inner xsep=3.5pt, align=center, font=\fontsize{{6.2}}{{7.4}}\selectfont, text=cInk] (bMix) at (20.16, 4.46)
-  {{$\mathbf{{z}}_{{\mathrm{{dec}}}}(\alpha)$\\[-1pt]\textcolor{{cSubInk}}{{\fontsize{{5.3}}{{6.2}}\selectfont $(1{{-}}\alpha)\mathbf{{z}}_0{{+}}\alpha\mathbf{{z}}_{{\mathrm{{perc}}}}$}}}};
-
-\draw[thinArr] (zSplit) |- node[pos=0.72, above, font=\fontsize{{5.6}}{{6.4}}\selectfont, text=cSubInk] {{Exact $\alpha=0$ bypass: $(1-\alpha)\mathbf{{z}}_0$}} (20.16, 5.42) -- (bMix.north);
-\draw[thinArr] (zSplit) |- (bDirRef.west);
-\draw[thinArr] (bDirRef.east) -| (19.16, 4.46) -- (bMix.west);
-\node[font=\fontsize{{5.5}}{{6.3}}\selectfont, text=cSubInk] at (17.84, 2.74) {{$\uparrow$ $\mathrm{{Proj}}(\mathbf{{C}}_{{\mathrm{{op}}}}), \hat{{\gamma}}_{{\mathrm{{est}}}}, \hat{{\sigma}}_{{\mathrm{{ch}}}}, k/96$}};
-
-\coordinate (decSplit) at (21.22, 4.46);
-\draw[cInk!85, line width=0.62pt] (bMix.east) -- (decSplit);
-\fill[cInk!85] (decSplit) circle (1.2pt);
-
-% Top Branch: ControlNet-Style Locked / Frozen Base W_0 with Padlock Icon
-\draw[fill=cLockFill, draw=cLockBorder, line width=0.55pt, rounded corners=4.5pt] (21.50, 5.00) rectangle (24.30, 5.82);
-\drawPadlock{{21.82}}{{5.46}}
-\node[font=\fontsize{{6.6}}{{7.7}}\selectfont, text=cInk, align=center] at (23.04, 5.41)
-  {{Frozen Base $\mathbf{{W}}_0$\\[-1pt]\textcolor{{cSubInk}}{{\fontsize{{5.4}}{{6.2}}\selectfont (Locked Swin Decoder)}}}};
-
-% Bottom Branch: Trainable Rank-24 LoRA Container (A -> x alpha -> B)
-\draw[fill=cGoldFill!85!white, draw=cGoldBorder, line width=0.58pt, rounded corners=5pt] (21.50, 2.60) rectangle (24.30, 4.54);
-\node[font=\fontsize{{6.1}}{{7.0}}\selectfont, text=cInk] at (22.90, 4.30) {{Zero-Init Rank-24 LoRA}};
-
-% Contracting trapezoid A (d -> 24)
-\filldraw[fill=cLilacFill, draw=cLilacBorder, line width=0.5pt]
-  (21.66, 3.12) -- (22.34, 3.30) -- (22.34, 3.82) -- (21.66, 4.00) -- cycle;
-\node[font=\fontsize{{5.6}}{{6.3}}\selectfont, text=cInk, align=center] at (21.99, 3.56) {{$\mathbf{{A}}$\\[-1.5pt]\fontsize{{4.9}}{{5.5}}\selectfont $d{{\times}}24$}};
-
-% Scalar x alpha circle
-\node[circle, draw=cInk!85, fill=white, line width=0.55pt, minimum size=12.5pt, inner sep=0.4pt, font=\fontsize{{5.4}}{{6.0}}\selectfont] (mulAlpha) at (22.90, 3.56) {{$\times\alpha$}};
-
-% Expanding trapezoid B (24 -> d)
-\filldraw[fill=cLilacFill, draw=cLilacBorder, line width=0.5pt]
-  (23.46, 3.30) -- (24.14, 3.12) -- (24.14, 4.00) -- (23.46, 3.82) -- cycle;
-\node[font=\fontsize{{5.6}}{{6.3}}\selectfont, text=cInk, align=center] at (23.81, 3.56) {{$\mathbf{{B}}$\\[-1.5pt]\fontsize{{4.9}}{{5.5}}\selectfont $24{{\times}}d$}};
-
-\draw[->, draw=cInk!80, line width=0.5pt] (22.34, 3.56) -- (mulAlpha.west);
-\draw[->, draw=cInk!80, line width=0.5pt] (mulAlpha.east) -- (23.46, 3.56);
-\node[font=\fontsize{{5.5}}{{6.2}}\selectfont, text=cSubInk] at (22.90, 2.84) {{$\alpha\cdot\mathbf{{B}}\cdot\mathbf{{A}}$}};
-
-\node[opCirc] (opAddC) at (24.66, 4.46) {{$+$}};
-\node[font=\fontsize{{7.3}}{{8.5}}\selectfont, text=cInk] (outX) at (25.14, 4.46) {{$\hat{{\mathbf{{x}}}}$}};
-
-\draw[thinArr] (decSplit) |- (21.50, 5.41);
-\draw[thinArr] (decSplit) |- (21.50, 3.56);
-\draw[thinArr] (24.30, 5.41) -| (opAddC.north);
-\draw[thinArr] (24.30, 3.56) -| (opAddC.south);
-\draw[thinArr] (opAddC.east) -- (outX.west);
-
-
-% ==============================================================================
-% BOTTOM-RIGHT LEGEND CARD (Restormer / ControlNet Style)
-% ==============================================================================
-\draw[outerZone, fill=cCardBg!70!white] (15.14, 0.42) rectangle (25.14, 2.12);
-\node[anchor=west, font=\fontsize{{6.8}}{{8}}\selectfont\bfseries, text=cInk] at (15.36, 1.84) {{Legend:}};
-
-\node[opCirc, minimum size=10pt, font=\fontsize{{6.8}}{{7.5}}\selectfont\bfseries] at (15.62, 1.34) {{$+$}};
-\node[anchor=west, font=\fontsize{{6.1}}{{7.2}}\selectfont, text=cSubInk] at (15.88, 1.34) {{: Element-wise addition}};
-
-\node[opCirc, minimum size=10pt, font=\fontsize{{6.8}}{{7.5}}\selectfont\bfseries] at (15.62, 0.78) {{$\times$}};
-\node[anchor=west, font=\fontsize{{6.1}}{{7.2}}\selectfont, text=cSubInk] at (15.88, 0.78) {{: Gated / scalar multiplication}};
-
-\filldraw[fill=cLockFill, draw=cLockBorder, line width=0.5pt, rounded corners=2.2pt] (20.12, 1.16) rectangle (20.76, 1.52);
-\node[anchor=west, font=\fontsize{{6.0}}{{7.0}}\selectfont, text=cSubInk, align=left] at (20.88, 1.34) {{: Locked / Frozen Stage-1A}};
-
-\filldraw[fill=cGoldFill, draw=cGoldBorder, line width=0.5pt, rounded corners=2.2pt] (20.12, 0.60) rectangle (20.76, 0.96);
-\node[anchor=west, font=\fontsize{{6.0}}{{7.0}}\selectfont, text=cSubInk, align=left] at (20.88, 0.78) {{: Trainable Stage-1B / LoRA}};
-
-\end{{tikzpicture}}
-\end{{document}}
-"""
-
-
-# ==============================================================================
-# 2. Native Editable PowerPoint (`.pptx`) Builder — Exact Same 24.4 x 12.0 Layout
-# ==============================================================================
-
-def build_pptx(out_pptx: Path, res: dict[str, Any] | None, thumbs: dict[str, tuple[Path, bytes, str]]) -> bool:
-    try:
-        from pptx import Presentation
-        from pptx.dml.color import RGBColor
-        from pptx.enum.dml import MSO_LINE_DASH_STYLE
-        from pptx.enum.shapes import MSO_SHAPE
-        from pptx.enum.text import MSO_ANCHOR, PP_ALIGN
-        from pptx.util import Inches, Pt
-    except ImportError:
-        return False
-
-    radii = _get_radii(res)
-    r_str = f"r = [{radii[0]:.2f}, {radii[1]:.2f}, {radii[2]:.2f}, {radii[3]:.2f}]"
-
-    # Scale 24.4 x 12.0 cm grid -> 16.0 x 7.87 in crisp widescreen slide (1 cm = 0.6557 in)
-    SC = 16.0 / W_CM
-    prs = Presentation()
-    prs.slide_width = Inches(W_CM * SC)
-    prs.slide_height = Inches(H_CM * SC)
-    slide = prs.slides.add_slide(prs.slide_layouts[6])
-
-    def X(cm_x: float) -> int:
-        return Inches(cm_x * SC)
-
-    def YT(cm_y_top: float) -> int:
-        return Inches(cm_y_top * SC)
-
-    def YB(cm_y_bot: float) -> float:
-        return H_CM - cm_y_bot
-
-    def rgb(hex_s: str) -> RGBColor:
-        h = hex_s.lstrip("#")
-        return RGBColor(int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16))
-
-    def style_tf(tf, text: str, *, pt: float = 9.0, bold: bool = False, italic: bool = False, color: str = "#1E293B", align=PP_ALIGN.CENTER) -> None:
-        tf.word_wrap = True
-        tf.vertical_anchor = MSO_ANCHOR.MIDDLE
-        tf.margin_left = Inches(0.03)
-        tf.margin_right = Inches(0.03)
-        tf.margin_top = Inches(0.02)
-        tf.margin_bottom = Inches(0.02)
-        for idx, ln in enumerate(text.split("\n")):
-            p = tf.paragraphs[0] if idx == 0 else tf.add_paragraph()
-            p.text = ln
-            p.alignment = align
-            p.font.name = "Arial"
-            p.font.size = Pt(pt)
-            p.font.bold = bold
-            p.font.italic = italic
-            p.font.color.rgb = rgb(color)
-
-    def box_bl(
-        x0: float, y0: float, x1: float, y1: float, text: str = "",
-        *, fill: str | None = "#F7FAFC", stroke: str = "#CBD5E1", lw_pt: float = 0.85,
-        dashed: bool = False, pt: float = 8.5, bold: bool = False, tcol: str = "#1E293B",
-        rounded: bool = True, adj: float = 0.08, v_top: bool = False,
-    ):
-        w, h = x1 - x0, y1 - y0
-        yt = YB(y1)
-        shp = MSO_SHAPE.ROUNDED_RECTANGLE if rounded else MSO_SHAPE.RECTANGLE
-        sh = slide.shapes.add_shape(shp, X(x0), YT(yt), X(w), X(h))
-        if rounded and len(sh.adjustments) > 0:
-            sh.adjustments[0] = adj
-        if fill:
-            sh.fill.solid()
-            sh.fill.fore_color.rgb = rgb(fill)
+ROOT = Path(__file__).resolve().parents[1]
+FIG = ROOT / "figures"
+RESULTS = ROOT / "results/results_trackA_phase3_complete.json"
+STEM = "figA0_system_architecture"
+WIDTH, HEIGHT = 1320, 778
+
+INK, WIRE, SUB = "152840", "273D54", "425973"
+RULE, WHITE = "B5C9D8", "FFFFFF"
+BLUE, TEAL, PURPLE, GOLD = "185999", "00766F", "5840A4", "92500C"
+
+# Top, bottom and outline colors
+ICE = ("FFFFFF", "EFF7FD", "93B3CB")
+SKY = ("F2FAFF", "C4E1FD", "5E99CD")
+MINT = ("EEFFFA", "C7EEE5", "4AAB94")
+IRIS = ("F9F7FF", "DDD5FB", "9476CC")
+HONEY = ("FFFBEB", "FFE2AF", "D89433")
+SLATE = ("F3F7FC", "D5E0EE", "7A94B0")
+PAPER = ("FFFFFF", "F8FCFF", "AAC0D2")
+
+
+class Drawing:
+    """Ordered vector primitives with component names for the selection pane."""
+
+    def __init__(self):
+        self.items = []
+        self.group = ""
+
+    def add(self, kind, **attrs):
+        self.items.append(dict(kind=kind, group=self.group, **attrs))
+
+    def box(self, x, y, w, h, palette=PAPER, r=8, lw=1.25, shadow=False, **kw):
+        fill, end, stroke = palette
+        self.add("rect", x=x, y=y, w=w, h=h, fill=fill, end=end, stroke=stroke,
+                 radius=r, lw=lw, shadow=shadow, **kw)
+
+    def solid(self, x, y, w, h, fill, r=0, **kw):
+        self.add("rect", x=x, y=y, w=w, h=h, fill=fill, radius=r, **kw)
+
+    def circle(self, x, y, r, fill=WHITE, **kw):
+        self.add("ellipse", x=x-r, y=y-r, w=2*r, h=2*r, fill=fill, **kw)
+
+    def path(self, *points, color=WIRE, lw=1.8, arrow=False, **kw):
+        self.add("line", points=points, stroke=color, lw=lw, arrow=arrow, **kw)
+
+    def arrow(self, *points, **kw):
+        self.path(*points, arrow=True, **kw)
+
+    def label(self, x, y, w, text, size=17, *, tex=None, color=INK, bold=False,
+              align="center", angle=0):
+        # x is the alignment point and y the vertical center before rotation.
+        h = size * 1.22
+        left = x - {"left": 0, "center": 0.5, "right": 1}[align] * w
+        self.add("text", x=left, y=y-h/2, w=w, h=h, text=text, tex=tex,
+                 size=size, color=color, bold=bold, align=align, angle=angle)
+
+    def photo(self, x, y, w, filename, edge):
+        h = w * 260 / 325
+        self.box(x-2.5, y-2.5, w+5, h+5, (WHITE, WHITE, edge), r=3.5, shadow=True)
+        self.add("image", file=filename, x=x, y=y, w=w, h=h)
+
+    def op(self, x, y, label="+", r=12):
+        self.circle(x, y, r, stroke=WIRE, lw=1.65)
+        a = r * (0.53 if label == "+" else 0.39)
+        if label == "+":
+            self.path((x-a, y), (x+a, y), lw=1.9)
+            self.path((x, y-a), (x, y+a), lw=1.9)
         else:
-            sh.fill.background()
-        sh.line.color.rgb = rgb(stroke)
-        sh.line.width = Pt(lw_pt)
-        if dashed:
-            sh.line.dash_style = MSO_LINE_DASH_STYLE.DASH
-        if text:
-            style_tf(sh.text_frame, text, pt=pt, bold=bold, color=tcol)
-            if v_top:
-                sh.text_frame.vertical_anchor = MSO_ANCHOR.TOP
-                sh.text_frame.margin_top = Inches(0.05)
-        return sh
+            for s in (1, -1):
+                self.path((x-a, y+s*a), (x+a, y-s*a), lw=1.9)
 
-    def lbl_c(cx: float, cy: float, w: float, h: float, text: str, *, pt: float = 8.5, bold: bool = False, italic: bool = False, tcol: str = "#1E293B", align=PP_ALIGN.CENTER) -> None:
-        tb = slide.shapes.add_textbox(X(cx - 0.5 * w), YT(YB(cy + 0.5 * h)), X(w), X(h))
-        style_tf(tb.text_frame, text, pt=pt, bold=bold, italic=italic, color=tcol, align=align)
+    def lock(self, x, y, scale=1.0):
+        s = scale
+        self.path((x-5*s, y),
+                  *((x-5*s*math.cos(i*math.pi/16), y-s*(4+5*math.sin(i*math.pi/16)))
+                    for i in range(17)), (x+5*s, y), lw=2*s)
+        self.solid(x-8*s, y-2*s, 16*s, 12*s, WIRE, r=2*s)
+        self.circle(x, y+3*s, 1.8*s)
+        self.path((x, y+3*s), (x, y+6*s), lw=1.8*s, color=WHITE)
 
-    def poly_bl(pts_bl: list[tuple[float, float]], *, fill: str, stroke: str | None, lw_pt: float = 0.8, text: str = "", pt: float = 7.5):
-        pts = [(px, YB(py)) for px, py in pts_bl]
-        b = slide.shapes.build_freeform(X(pts[0][0]), YT(pts[0][1]))
-        b.add_line_segments([(X(px), YT(py)) for px, py in pts[1:]], close=True)
-        sh = b.convert_to_shape()
-        sh.fill.solid()
-        sh.fill.fore_color.rgb = rgb(fill)
-        if stroke:
-            sh.line.color.rgb = rgb(stroke)
-            sh.line.width = Pt(lw_pt)
-        else:
-            sh.line.fill.background()
-        if text:
-            style_tf(sh.text_frame, text, pt=pt, bold=True)
-        return sh
 
-    def circ_bl(cx: float, cy: float, r_cm: float, text: str = "", *, fill: str | None = "#FFFFFF", stroke: str = "#1E293B", lw_pt: float = 0.9, dashed: bool = False):
-        sh = slide.shapes.add_shape(MSO_SHAPE.OVAL, X(cx - r_cm), YT(YB(cy + r_cm)), X(2 * r_cm), X(2 * r_cm))
-        if fill:
-            sh.fill.solid()
-            sh.fill.fore_color.rgb = rgb(fill)
-        else:
-            sh.fill.background()
-        sh.line.color.rgb = rgb(stroke)
-        sh.line.width = Pt(lw_pt)
-        if dashed:
-            sh.line.dash_style = MSO_LINE_DASH_STYLE.ROUND_DOT
-        if text:
-            style_tf(sh.text_frame, text, pt=9.5, bold=True, color=stroke)
-        return sh
-
-    def arrow_bl(pts_bl: list[tuple[float, float]], *, col: str = "#1E293B", lw_pt: float = 0.9, dashed: bool = False, head: bool = True) -> None:
-        pts = [(px, YB(py)) for px, py in pts_bl]
-        for i in range(len(pts) - 1):
-            conn = slide.shapes.add_connector(1, X(pts[i][0]), YT(pts[i][1]), X(pts[i + 1][0]), YT(pts[i + 1][1]))
-            conn.line.color.rgb = rgb(col)
-            conn.line.width = Pt(lw_pt)
-            if dashed:
-                conn.line.dash_style = MSO_LINE_DASH_STYLE.DASH
-        if head and len(pts_bl) >= 2:
-            p0, p1 = pts_bl[-2], pts_bl[-1]
-            ang = math.atan2(p1[1] - p0[1], p1[0] - p0[0])
-            hl, hw = 0.14, 0.075
-            bx, by = p1[0] - hl * math.cos(ang), p1[1] - hl * math.sin(ang)
-            poly_bl([p1, (bx + hw * math.sin(ang), by - hw * math.cos(ang)), (bx - hw * math.sin(ang), by + hw * math.cos(ang))], fill=col, stroke=col, lw_pt=0.3)
-
-    def aqua_stack_bl(x: float, ym: float, dw: float, h: float, cnt: int) -> None:
-        for i in range(cnt):
-            ox = i * 0.095
-            oy = i * 0.065 - (cnt - 1) * 0.0325
-            yb, yt = ym - 0.5 * h + oy, ym + 0.5 * h + oy
-            poly_bl([(x + ox, yb), (x + ox + dw, yb + 0.20 * h), (x + ox + dw, yt + 0.20 * h), (x + ox, yt)],
-                    fill="#9FE3E9", stroke="#24828D", lw_pt=0.65)
-
-    # Dashed dividers
-    arrow_bl([(14.82, 0.22), (14.82, 11.78)], col="#94A3B8", lw_pt=0.85, dashed=True, head=False)
-    arrow_bl([(0.18, 5.76), (10.72, 5.76)], col="#94A3B8", lw_pt=0.8, dashed=True, head=False)
-    arrow_bl([(15.08, 6.60), (25.22, 6.60)], col="#94A3B8", lw_pt=0.8, dashed=True, head=False)
-
-    # Headers & TX/RX badges
-    lbl_c(5.2, 11.56, 10.1, 0.45, "(a) Symmetric Swin-OMA-Flow Transmission Pipeline", pt=12.0, bold=False, align=PP_ALIGN.LEFT)
-    box_bl(0.21, 6.05, 1.83, 6.47, "Transmitter", fill="#DFEEFC", stroke="#6B9FD4", pt=8.5, adj=0.35)
-    box_bl(0.21, 5.05, 1.83, 5.47, "Receiver", fill="#DFEEFC", stroke="#6B9FD4", pt=8.5, adj=0.35)
-
-    # Source Image
-    lbl_c(1.06, 10.12, 1.8, 0.35, "Source x", pt=9.5)
-    box_bl(0.18, 8.34, 1.94, 9.76, "", fill="#FFFFFF", stroke="#94A3B8", rounded=False)
-    slide.shapes.add_picture(io.BytesIO(thumbs["src"][1]), X(0.20), YT(YB(9.74)), width=X(1.72), height=X(1.38))
-    lbl_c(1.06, 8.04, 1.8, 0.3, "3 × H × W", pt=8.0, tcol="#475569")
-
-    # Encoder Card
-    box_bl(2.22, 7.42, 10.02, 10.96, "SwinJSCC Encoder E_φ  (4-Stage Hierarchical, γ_nom, k ∈ {32,64,96})",
-           fill="#F7FAFC", stroke="#CBD5E1", pt=9.2, adj=0.05, v_top=True)
-    for sx, sh, cnt, slbl in [(2.42, 1.32, 3, "S1"), (4.24, 1.06, 3, "S2"), (6.05, 0.84, 4, "S3"), (9.02, 0.66, 5, "S4 (I_k)")]:
-        lbl_c(sx + 0.25, 10.04, 0.9, 0.35, slbl, pt=7.5, tcol="#475569")
-        aqua_stack_bl(sx, 8.80, 0.22, sh, cnt)
-    for px, ptxt, pfc, pec in [
-        (3.09, "Patch\nMerge", "#ECE5FA", "#8E75CC"), (3.60, "Swin\nBlock", "#DFEEFC", "#6B9FD4"),
-        (4.89, "Patch\nMerge", "#ECE5FA", "#8E75CC"), (5.40, "Swin\nBlock", "#DFEEFC", "#6B9FD4"),
-        (6.79, "Patch\nMerge", "#ECE5FA", "#8E75CC"), (7.28, "Swin\nBlock", "#DFEEFC", "#6B9FD4"),
-        (7.79, "Chan.\nMod", "#DEF3EA", "#5DAE8B"), (8.30, "Rate\nMod", "#FDF0D5", "#D4963B"),
+def key(d):
+    d.group = "Pipeline title"
+    d.label(6, 18, 468, "(a)   End-to-end Swin-OMA-Flow pipeline", 23,
+            tex=r"(a)\quad End-to-end Swin-OMA-Flow pipeline", bold=True, align="left")
+    d.group = "Operator and parameter key"
+    for x, fill, stroke, text, tex in [
+        (490, "59B9CC", "328FA9", "k active", "$k$ active"),
+        (591, "CFDCEB", "8297B0", "320−k masked", r"$320{-}k$ masked"),
     ]:
-        box_bl(px, 8.46, px + 0.46, 9.24, ptxt, fill=pfc, stroke=pec, pt=6.5, adj=0.2)
-    arrow_bl([(1.94, 9.05), (2.36, 9.05)])
-
-    # 16x256 Frame Card
-    box_bl(10.22, 7.42, 14.62, 10.96, "16 × 256 Multi-Ring Frame X_f", fill="#FFFFFF", stroke="#CBD5E1", pt=9.2, adj=0.05, v_top=True)
-    for ri in range(8):
-        for ci in range(7):
-            fc = "#D8CBF8" if ci < 2 else ("#C9EFE2" if ci < 6 else "#FDF0D5")
-            box_bl(10.38 + ci * 0.155, 8.26 + (7 - ri) * 0.19, 10.38 + ci * 0.155 + 0.13, 8.26 + (7 - ri) * 0.19 + 0.165, "", fill=fc, stroke="#94A3B8", lw_pt=0.35, rounded=False)
-    for idx_r, nr in enumerate([rv / max(radii[-1], 1e-6) for rv in radii]):
-        rc = ["#D65F8E", "#E09132", "#2E9C95", "#3875C8"][idx_r]
-        circ_bl(12.64, 9.02, 0.72 * nr, fill=None, stroke=rc, lw_pt=0.8, dashed=True)
-    lbl_c(12.64, 7.75, 1.9, 0.3, r_str, pt=6.5, tcol="#475569")
-    box_bl(13.66, 8.03, 14.50, 10.09, "10-bit\nlog₂\n[32,10,12]\nBCH\nAGC", fill="#FDF0D5", stroke="#D4963B", pt=7.2, bold=True, adj=0.18)
-    arrow_bl([(9.74, 8.95), (10.22, 8.95)])
-
-    # RF Impairments Card
-    box_bl(11.34, 3.86, 14.62, 7.06, "Baseband RF Impairments\n\nC2: PA Saturation   |   C3: Impulsive\n\nC4: Widely-Linear I/Q   |   C5: Fading+CQI",
-           fill="#FCF4F3", stroke="#D9928E", pt=7.8, adj=0.06, v_top=True)
-    arrow_bl([(14.08, 7.42), (14.08, 7.06)])
-
-    # Receiver Row
-    box_bl(12.57, 1.16, 14.19, 3.28, "Stage-1A\nGated WL-DA\nOperator\nFrontend\n[see (b)]", fill="#DEF3EA", stroke="#5DAE8B", pt=8.2, adj=0.10)
-    arrow_bl([(14.08, 3.86), (14.08, 2.22), (14.19, 2.22)])
-    box_bl(10.53, 1.16, 12.15, 3.28, "Stage-1B\nα-Control\n320-ch Latent\nRefiner\n[see (c)]", fill="#ECE5FA", stroke="#8E75CC", pt=8.2, adj=0.10)
-    arrow_bl([(12.57, 2.22), (12.15, 2.22)])
-
-    box_bl(3.86, 0.72, 10.12, 3.72, "SwinJSCC Decoder D_ψ + Rank-24 α-LoRA  (4-Stage, γ̂_est)", fill="#F7FAFC", stroke="#CBD5E1", pt=9.0, adj=0.05, v_top=True)
-    for sx, sh, cnt, slbl in [(9.18, 0.64, 4, "S4"), (7.62, 0.84, 4, "S3"), (6.04, 1.06, 3, "S2"), (4.26, 1.30, 3, "S1")]:
-        lbl_c(sx + 0.22, 2.92, 0.8, 0.3, slbl, pt=7.5, tcol="#475569")
-        aqua_stack_bl(sx, 1.88, 0.21, sh, cnt)
-    for px, ptxt in [(8.30, "Mod+\nα-LoRA"), (6.72, "Swin+\nα-LoRA"), (5.12, "Swin+\nα-LoRA")]:
-        box_bl(px, 1.54, px + 0.54, 2.28, ptxt, fill="#FDF0D5", stroke="#D4963B", pt=6.5, adj=0.2)
-    arrow_bl([(10.53, 2.22), (10.12, 2.22)])
-
-    # Reconstructed Photos & Slider
-    lbl_c(0.94, 3.12, 1.5, 0.3, "x̂ (α = 0)", pt=8.8)
-    box_bl(0.16, 1.55, 1.72, 2.81, "", fill="#FFFFFF", stroke="#6B9FD4", rounded=False)
-    slide.shapes.add_picture(io.BytesIO(thumbs["det"][1]), X(0.18), YT(YB(2.79)), width=X(1.52), height=X(1.22))
-    lbl_c(2.70, 3.12, 1.5, 0.3, "x̂ (α = 1)", pt=8.8)
-    box_bl(1.92, 1.55, 3.48, 2.81, "", fill="#FFFFFF", stroke="#8E75CC", rounded=False)
-    slide.shapes.add_picture(io.BytesIO(thumbs["perc"][1]), X(1.94), YT(YB(2.79)), width=X(1.52), height=X(1.22))
-    arrow_bl([(3.86, 2.18), (3.48, 2.18)])
-    box_bl(1.16, 0.74, 2.48, 0.90, "", fill="#BFDDF8", stroke="#94A3B8", adj=0.4)
-    circ_bl(1.82, 0.82, 0.11, "")
-    lbl_c(0.58, 0.82, 1.1, 0.4, "Distortion\n(α=0)", pt=7.2, tcol="#475569")
-    lbl_c(3.08, 0.82, 1.1, 0.4, "Perception\n(α=1)", pt=7.2, tcol="#475569")
-
-    # (b) Top-Right Micro-Circuit
-    lbl_c(20.1, 11.56, 10.0, 0.45, "(b) Dual-Anchor WL-DA & Zero-Residual Gated Frontend", pt=11.5, italic=True, align=PP_ALIGN.LEFT)
-    lbl_c(15.62, 9.48, 1.1, 0.6, "(Y^(p), Y^(d))\n16×R, 16×N_d", pt=8.0)
-    box_bl(16.96, 10.31, 20.70, 11.05, "Unclipped Subband-LMMSE\nŜ_LMMSE, ν_b, γ̂_lin (Step-0: ΔS_θ ≡ 0)", fill="#DFEEFC", stroke="#6B9FD4", pt=7.8)
-    box_bl(16.96, 9.09, 20.70, 9.87, "2×2 WL-Gram & Circularity Gate\nO(N_d) Pool c_{2,b} → g_WL, η̄_DA, ΔŜ_WL", fill="#DEF3EA", stroke="#5DAE8B", pt=7.8)
-    box_bl(21.46, 9.14, 23.70, 9.82, "Closed-Form WL-DA\nŜ_LMMSE + d_WL (27.70 dB)", fill="#EFFAF5", stroke="#5DAE8B", dashed=True, pt=7.2)
-    box_bl(16.96, 7.77, 20.10, 8.55, "Wideband Operator Tr.\n16R Probes → C_op, γ̂_est, g_f", fill="#ECE5FA", stroke="#8E75CC", pt=7.8)
-    box_bl(20.96, 7.77, 22.68, 8.55, "21-d MLP f_θ\nZero-Init", fill="#ECE5FA", stroke="#8E75CC", pt=7.8)
-    circ_bl(23.46, 8.16, 0.22, "×")
-    circ_bl(24.36, 10.68, 0.22, "+")
-    lbl_c(25.06, 10.68, 0.5, 0.4, "Ŝ", pt=10.0, bold=True)
-    box_bl(20.70, 6.85, 21.82, 7.31, "sg[·]", fill="#FDF0D5", stroke="#D4963B", dashed=True, pt=7.8)
-    lbl_c(23.7, 7.08, 2.9, 0.4, "Uncertainty (σ̂_ch, σ̂_sym)", pt=7.8, tcol="#475569", align=PP_ALIGN.LEFT)
-
-    arrow_bl([(16.18, 9.48), (16.54, 9.48), (16.54, 10.68), (16.96, 10.68)])
-    arrow_bl([(16.18, 9.48), (16.96, 9.48)])
-    arrow_bl([(16.18, 9.48), (16.54, 9.48), (16.54, 8.16), (16.96, 8.16)])
-    arrow_bl([(20.70, 10.68), (24.14, 10.68)])
-    arrow_bl([(20.70, 9.48), (21.46, 9.48)], dashed=True)
-    arrow_bl([(18.53, 9.09), (18.53, 8.55)])
-    arrow_bl([(20.10, 8.16), (20.96, 8.16)])
-    arrow_bl([(22.68, 8.16), (23.24, 8.16)])
-    arrow_bl([(23.68, 8.16), (24.36, 8.16), (24.36, 10.46)])
-    arrow_bl([(24.58, 10.68), (24.92, 10.68)])
-
-    # (c) Middle-Right ControlNet-Style Locked Base + LoRA
-    lbl_c(20.1, 6.24, 10.0, 0.45, "(c) ControlNet-Style Locked Base + α-LoRA Refiner", pt=11.5, italic=True, align=PP_ALIGN.LEFT)
-    lbl_c(15.66, 4.46, 1.15, 0.6, "(z₀, Σ, M_k)\n320×H_s×W_s", pt=7.8)
-    box_bl(16.67, 3.07, 19.01, 4.25, "1-Pass DirectRefiner\n4× Swin-Latent (or Flow)\n+ Adapter g_ω(c_cond)", fill="#FDF0D5", stroke="#D4963B", pt=7.6)
-    box_bl(19.32, 4.02, 21.00, 4.90, "z_dec(α)\n(1−α)z₀+αz_perc", fill="#DEF3EA", stroke="#5DAE8B", pt=7.4)
-    box_bl(21.50, 5.00, 24.30, 5.82, "🔒 Frozen Base W₀\n(Locked Swin Decoder)", fill="#E9EEF4", stroke="#8595A8", pt=8.0)
-    box_bl(21.50, 2.60, 24.30, 4.54, "Zero-Init Rank-24 LoRA", fill="#FDF4DF", stroke="#D4963B", pt=7.5, v_top=True)
-    poly_bl([(21.66, 3.12), (22.34, 3.30), (22.34, 3.82), (21.66, 4.00)], fill="#ECE5FA", stroke="#8E75CC", text="A\nd×24", pt=7.0)
-    circ_bl(22.90, 3.56, 0.21, "×α")
-    poly_bl([(23.46, 3.30), (24.14, 3.12), (24.14, 4.00), (23.46, 3.82)], fill="#ECE5FA", stroke="#8E75CC", text="B\n24×d", pt=7.0)
-    circ_bl(24.66, 4.46, 0.22, "+")
-    lbl_c(25.14, 4.46, 0.45, 0.4, "x̂", pt=9.5, bold=True)
-
-    arrow_bl([(16.20, 4.46), (16.42, 4.46), (16.42, 5.42), (20.16, 5.42), (20.16, 4.90)])
-    arrow_bl([(16.20, 4.46), (16.42, 4.46), (16.42, 3.66), (16.67, 3.66)])
-    arrow_bl([(19.01, 3.66), (19.16, 3.66), (19.16, 4.46), (19.32, 4.46)])
-    arrow_bl([(21.00, 4.46), (21.22, 4.46), (21.22, 5.41), (21.50, 5.41)])
-    arrow_bl([(21.00, 4.46), (21.22, 4.46), (21.22, 3.56), (21.50, 3.56)])
-    arrow_bl([(24.30, 5.41), (24.66, 5.41), (24.66, 4.68)])
-    arrow_bl([(24.30, 3.56), (24.66, 3.56), (24.66, 4.24)])
-    arrow_bl([(24.88, 4.46), (25.04, 4.46)])
-
-    # Legend Card
-    box_bl(15.14, 0.42, 25.14, 2.12, "", fill="#FAFBFD", stroke="#CBD5E1", adj=0.08)
-    lbl_c(15.9, 1.84, 1.4, 0.3, "Legend:", pt=8.5, bold=True, align=PP_ALIGN.LEFT)
-    circ_bl(15.62, 1.34, 0.17, "+")
-    lbl_c(17.6, 1.34, 3.4, 0.3, ": Element-wise addition", pt=7.8, tcol="#475569", align=PP_ALIGN.LEFT)
-    circ_bl(15.62, 0.78, 0.17, "×")
-    lbl_c(17.6, 0.78, 3.4, 0.3, ": Gated / scalar multiplication", pt=7.8, tcol="#475569", align=PP_ALIGN.LEFT)
-    box_bl(20.12, 1.16, 20.76, 1.52, "", fill="#E9EEF4", stroke="#8595A8", adj=0.2)
-    lbl_c(22.8, 1.34, 3.9, 0.3, ": Locked / Frozen Stage-1A", pt=7.8, tcol="#475569", align=PP_ALIGN.LEFT)
-    box_bl(20.12, 0.60, 20.76, 0.96, "", fill="#FDF0D5", stroke="#D4963B", adj=0.2)
-    lbl_c(22.8, 0.78, 3.9, 0.3, ": Trainable Stage-1B / LoRA", pt=7.8, tcol="#475569", align=PP_ALIGN.LEFT)
-
-    prs.save(str(out_pptx))
-    return True
+        d.solid(x, 11, 14, 14, fill, r=1.4, stroke=stroke, lw=1)
+        d.label(x+21, 18, 80 if x == 490 else 138, text, 16, tex=tex, align="left")
+    d.path((750, 7), (750, 29), color=RULE, lw=1)
+    for x, sign, name in [(786, "+", "Addition"), (905, "×", "Gating")]:
+        d.op(x, 18, sign, 10)
+        d.label(x+17, 18, 81, name, 16, align="left")
+    d.box(998, 7, 31, 22, SLATE, r=4)
+    d.lock(1013.5, 17.5, 0.78)
+    d.label(1037, 18, 139, "Locked / frozen", 16, align="left")
+    d.box(1184, 7, 31, 22, HONEY, r=4)
+    d.label(1223, 18, 92, "Trainable", 16, align="left")
 
 
-# ==============================================================================
-# 3. Native Editable Draw.io (`.drawio` / `<mxfile>`) — Exact Same 24.4 x 12.0 Layout
-# ==============================================================================
-
-def build_drawio(res: dict[str, Any] | None, thumbs: dict[str, tuple[Path, bytes, str]]) -> str:
-    radii = _get_radii(res)
-    r_str = f"r=[{radii[0]:.2f}, {radii[1]:.2f}, {radii[2]:.2f}, {radii[3]:.2f}]"
-    PX = 68.0  # 1 cm = 68 px -> 1659 x 816 crisp Draw.io canvas
-    PW = int(round(W_CM * PX))
-    PH = int(round(H_CM * PX))
-
-    cells: list[str] = ['<mxCell id="0"/>', '<mxCell id="1" parent="0"/>']
-    cid = 10
-
-    def nid() -> str:
-        nonlocal cid
-        cid += 1
-        return f"n{cid}"
-
-    def v_bl(x0: float, y0: float, x1: float, y1: float, label: str, style: str) -> str:
-        vid = nid()
-        x_px = x0 * PX
-        y_px = (H_CM - y1) * PX
-        w_px = (x1 - x0) * PX
-        h_px = (y1 - y0) * PX
-        cells.append(
-            f'<mxCell id="{vid}" value="{xml_escape(label)}" style="html=1;{style}" vertex="1" parent="1">'
-            f'<mxGeometry x="{x_px:.1f}" y="{y_px:.1f}" width="{w_px:.1f}" height="{h_px:.1f}" as="geometry"/></mxCell>'
-        )
-        return vid
-
-    def e_bl(pts_bl: list[tuple[float, float]], style: str, label: str = "") -> str:
-        eid = nid()
-        pts = [(px * PX, (H_CM - py) * PX) for px, py in pts_bl]
-        mid = ""
-        if len(pts) > 2:
-            mid = "<Array as=\"points\">" + "".join(f'<mxPoint x="{px:.1f}" y="{py:.1f}"/>' for px, py in pts[1:-1]) + "</Array>"
-        cells.append(
-            f'<mxCell id="{eid}" value="{xml_escape(label)}" style="html=1;rounded=1;{style}" edge="1" parent="1">'
-            f'<mxGeometry relative="1" as="geometry">'
-            f'<mxPoint x="{pts[0][0]:.1f}" y="{pts[0][1]:.1f}" as="sourcePoint"/>'
-            f'<mxPoint x="{pts[-1][0]:.1f}" y="{pts[-1][1]:.1f}" as="targetPoint"/>{mid}</mxGeometry></mxCell>'
-        )
-        return eid
-
-    # Dividers & Headers
-    e_bl([(14.82, 0.22), (14.82, 11.78)], "strokeColor=#94A3B8;dashed=1;endArrow=none;")
-    e_bl([(0.18, 5.76), (10.72, 5.76)], "strokeColor=#94A3B8;dashed=1;endArrow=none;")
-    e_bl([(15.08, 6.60), (25.22, 6.60)], "strokeColor=#94A3B8;dashed=1;endArrow=none;")
-
-    v_bl(0.16, 11.32, 11.0, 11.80, "<b>(a)</b> Symmetric <code>Swin-OMA-Flow</code> Transmission Pipeline", "text;align=left;verticalAlign=middle;fontSize=15;fontColor=#1E293B;")
-    v_bl(0.21, 6.05, 1.83, 6.47, "Transmitter", "rounded=1;arcSize=35;fillColor=#DFEEFC;strokeColor=#6B9FD4;fontSize=11;")
-    v_bl(0.21, 5.05, 1.83, 5.47, "Receiver", "rounded=1;arcSize=35;fillColor=#DFEEFC;strokeColor=#6B9FD4;fontSize=11;")
-
-    v_bl(0.20, 8.36, 1.92, 9.74, "", f"shape=image;imageAspect=0;aspect=fixed;image=data:image/png,{thumbs['src'][2]};strokeColor=#94A3B8;")
-    v_bl(0.20, 9.80, 1.92, 10.25, "Source <i>x</i>", "text;align=center;fontSize=12;")
-    v_bl(2.22, 7.42, 10.02, 10.96, "<b>SwinJSCC Encoder <i>E</i><sub>φ</sub></b> (4-Stage Hierarchical, γ<sub>nom</sub>, k∈{32,64,96})",
-         "rounded=1;arcSize=5;fillColor=#F7FAFC;strokeColor=#CBD5E1;verticalAlign=top;spacingTop=6;fontSize=12;")
-    for sx, slbl in [(2.40, "S1<br>(C₁, H/2)"), (4.22, "S2<br>(C₂, H/4)"), (6.05, "S3<br>(C₃, H/8)"), (8.98, "S4 (I_k)<br>(320, H/16)")]:
-        v_bl(sx, 8.05, sx + 0.62, 9.65, slbl, "shape=cube;size=10;fillColor=#9FE3E9;strokeColor=#24828D;fontSize=10;")
-    for px, ptxt, pfc, pec in [
-        (3.12, "Patch", "#ECE5FA", "#8E75CC"), (3.60, "Swin", "#DFEEFC", "#6B9FD4"),
-        (4.94, "Patch", "#ECE5FA", "#8E75CC"), (5.42, "Swin", "#DFEEFC", "#6B9FD4"),
-        (6.82, "Patch", "#ECE5FA", "#8E75CC"), (7.30, "Swin", "#DFEEFC", "#6B9FD4"),
-        (7.78, "Chan", "#DEF3EA", "#5DAE8B"), (8.26, "Rate", "#FDF0D5", "#D4963B"),
+def photos(d):
+    d.group = "RGB input"
+    d.label(112, 60, 195, "RGB source  x", 19, tex=r"RGB source $\mathbf{x}$", bold=True)
+    d.photo(25, 78, 174, "kodim08_src.png", "95ADC3")
+    d.group = "Endpoint reconstructions"
+    for x, alpha, file, color, name in [
+        (8, 0, "kodim08_det_a0.png", BLUE, "Distortion"),
+        (119, 1, "kodim08_perc_a1.png", PURPLE, "Perception"),
     ]:
-        v_bl(px, 8.42, px + 0.44, 9.28, ptxt, f"rounded=1;fillColor={pfc};strokeColor={pec};fontSize=9;")
-
-    v_bl(10.22, 7.42, 14.62, 10.96, f"<b>16×256 Multi-Ring Frame <i>X<sub>f</sub></i></b><br><br>16×256 Grid + 4-Ring Probes<br>{r_str}",
-         "rounded=1;arcSize=5;fillColor=#FFFFFF;strokeColor=#CBD5E1;verticalAlign=top;spacingTop=6;fontSize=11;")
-    v_bl(13.66, 8.03, 14.50, 10.09, "10-bit<br><b>[32,10,12]<br>BCH<br>AGC</b>", "rounded=1;fillColor=#FDF0D5;strokeColor=#D4963B;fontSize=10;")
-    v_bl(11.34, 3.86, 14.62, 7.06, "<b>Baseband RF Impairments</b><hr>C2: PA Saturation | C3: Impulsive<br>C4: Widely-Linear I/Q | C5: Fading+CQI",
-         "rounded=1;arcSize=6;fillColor=#FCF1F0;strokeColor=#D9928E;fontSize=11;")
-
-    v_bl(12.57, 1.16, 14.19, 3.28, "Stage-1A<br><b>Gated WL-DA<br>Frontend</b>", "rounded=1;fillColor=#DEF3EA;strokeColor=#5DAE8B;fontSize=11;")
-    v_bl(10.53, 1.16, 12.15, 3.28, "Stage-1B<br><b>α-Controllable<br>Refiner</b>", "rounded=1;fillColor=#ECE5FA;strokeColor=#8E75CC;fontSize=11;")
-    v_bl(3.86, 0.72, 10.12, 3.72, "<b>SwinJSCC Decoder <i>D</i><sub>ψ</sub> + Rank-24 α-LoRA</b> (4-Stage, γ̂<sub>est</sub>)",
-         "rounded=1;arcSize=5;fillColor=#F7FAFC;strokeColor=#CBD5E1;verticalAlign=top;spacingTop=6;fontSize=12;")
-    for sx, slbl in [(9.12, "S4"), (7.58, "S3"), (6.00, "S2"), (4.22, "S1")]:
-        v_bl(sx, 1.25, sx + 0.62, 2.75, slbl, "shape=cube;size=10;fillColor=#9FE3E9;strokeColor=#24828D;fontSize=10;")
-    v_bl(0.18, 1.57, 1.70, 2.79, "", f"shape=image;imageAspect=0;aspect=fixed;image=data:image/png,{thumbs['det'][2]};strokeColor=#6B9FD4;")
-    v_bl(1.94, 1.57, 3.46, 2.79, "", f"shape=image;imageAspect=0;aspect=fixed;image=data:image/png,{thumbs['perc'][2]};strokeColor=#8E75CC;")
-    v_bl(0.20, 0.60, 3.46, 1.05, "Distortion (α=0) ───⚪─── Perception (α=1)", "text;align=center;fontSize=10;fontColor=#475569;")
-
-    e_bl([(1.92, 9.05), (2.22, 9.05)], "strokeColor=#1E293B;endArrow=block;")
-    e_bl([(10.02, 9.05), (10.22, 9.05)], "strokeColor=#1E293B;endArrow=block;")
-    e_bl([(14.08, 7.42), (14.08, 7.06)], "strokeColor=#1E293B;endArrow=block;")
-    e_bl([(14.08, 3.86), (14.08, 2.22), (14.19, 2.22)], "strokeColor=#1E293B;endArrow=block;")
-    e_bl([(12.57, 2.22), (12.15, 2.22)], "strokeColor=#1E293B;endArrow=block;")
-    e_bl([(10.53, 2.22), (10.12, 2.22)], "strokeColor=#1E293B;endArrow=block;")
-    e_bl([(3.86, 2.18), (3.46, 2.18)], "strokeColor=#1E293B;endArrow=block;")
-
-    # (b) & (c) & Legend
-    v_bl(15.08, 11.32, 25.10, 11.80, "<b>(b)</b> <i>Dual-Anchor WL-DA &amp; Zero-Residual Gated Frontend</i>", "text;align=left;fontSize=14;")
-    v_bl(16.96, 10.31, 20.70, 11.05, "<b>Unclipped Subband-LMMSE</b><br>Ŝ<sub>LMMSE</sub>, ν<sub>b</sub>, γ̂<sub>lin</sub> (Step-0: ΔS<sub>θ</sub>≡0)", "rounded=1;fillColor=#DFEEFC;strokeColor=#6B9FD4;fontSize=10;")
-    v_bl(16.96, 9.09, 20.70, 9.87, "<b>2×2 WL-Gram &amp; Circularity Gate</b><br>O(N<sub>d</sub>) Pool c<sub>2,b</sub> → g<sub>WL</sub>, η̄<sub>DA</sub>, ΔŜ<sub>WL</sub>", "rounded=1;fillColor=#DEF3EA;strokeColor=#5DAE8B;fontSize=10;")
-    v_bl(21.46, 9.14, 23.70, 9.82, "Closed-Form WL-DA<br>27.70 dB (C4)", "rounded=1;dashed=1;fillColor=#EFFAF5;strokeColor=#5DAE8B;fontSize=9;")
-    v_bl(16.96, 7.77, 20.10, 8.55, "<b>Wideband Operator Tr.</b><br>16R Probes → C<sub>op</sub>, γ̂<sub>est</sub>, g<sub>f</sub>", "rounded=1;fillColor=#ECE5FA;strokeColor=#8E75CC;fontSize=10;")
-    v_bl(20.96, 7.77, 22.68, 8.55, "<b>21-d MLP f<sub>θ</sub></b><br>Zero-Init", "rounded=1;fillColor=#ECE5FA;strokeColor=#8E75CC;fontSize=10;")
-    v_bl(23.24, 7.94, 23.68, 8.38, "<b>×</b>", "ellipse;fillColor=#FFFFFF;strokeColor=#1E293B;")
-    v_bl(24.14, 10.46, 24.58, 10.90, "<b>+</b>", "ellipse;fillColor=#FFFFFF;strokeColor=#1E293B;")
-    v_bl(20.70, 6.85, 21.82, 7.31, "sg[·]", "rounded=1;dashed=1;fillColor=#FDF0D5;strokeColor=#D4963B;fontSize=10;")
-    v_bl(22.24, 6.85, 25.10, 7.31, "Uncertainty (σ̂<sub>ch</sub>, σ̂<sub>sym</sub>)", "text;align=left;fontSize=10;fontColor=#475569;")
-
-    v_bl(15.08, 6.00, 25.10, 6.48, "<b>(c)</b> <i>ControlNet-Style Locked Base + α-LoRA Refiner</i>", "text;align=left;fontSize=14;")
-    v_bl(16.67, 3.07, 19.01, 4.25, "<b>1-Pass DirectRefiner</b><br>4× Swin-Latent + g<sub>ω</sub>", "rounded=1;fillColor=#FDF0D5;strokeColor=#D4963B;fontSize=10;")
-    v_bl(19.32, 4.02, 21.00, 4.90, "<b>z<sub>dec</sub>(α)</b><br>(1−α)z₀+αz<sub>perc</sub>", "rounded=1;fillColor=#DEF3EA;strokeColor=#5DAE8B;fontSize=10;")
-    v_bl(21.50, 5.00, 24.30, 5.82, "🔒 <b>Frozen Base W₀</b><br>(Locked Swin Decoder)", "rounded=1;fillColor=#E9EEF4;strokeColor=#8595A8;fontSize=10;")
-    v_bl(21.50, 2.60, 24.30, 4.54, "<b>Zero-Init Rank-24 LoRA</b><br>A (d×24) → ×α → B (24×d)", "rounded=1;fillColor=#FDF4DF;strokeColor=#D4963B;fontSize=10;")
-    v_bl(24.44, 4.24, 24.88, 4.68, "<b>+</b>", "ellipse;fillColor=#FFFFFF;strokeColor=#1E293B;")
-    v_bl(15.14, 0.42, 25.14, 2.12, "<b>Legend:</b>   (+) Element-wise add   |   (×) Gated multiply   |   [Locked Gray] Frozen Stage-1A   |   [Warm Amber] Trainable Stage-1B / LoRA",
-         "rounded=1;fillColor=#FAFBFD;strokeColor=#CBD5E1;fontSize=10;fontColor=#475569;")
-
-    cells_xml = "\n        ".join(cells)
-    return f"""<?xml version="1.0" encoding="UTF-8"?>
-<mxfile host="app.diagrams.net" modified="2026-12-23T13:45:00.000Z" agent="Swin-OMA-Flow CVPR-Style Builder" version="24.7.8" type="device">
-  <diagram id="swin-oma-flow-cvpr-v2" name="FigA0 Swin-OMA-Flow Architecture">
-    <mxGraphModel dx="{PW}" dy="{PH}" grid="1" gridSize="8" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="{PW}" pageHeight="{PH}" math="0" shadow="0">
-      <root>
-        {cells_xml}
-      </root>
-    </mxGraphModel>
-  </diagram>
-</mxfile>
-"""
+        d.label(x+49, 274, 100, f"x̂(α = {alpha})", 18,
+                tex=rf"$\hat{{\mathbf{{x}}}}(\alpha={alpha})$")
+        d.photo(x, 294, 98, file, color)
+        d.label(x+49, 391, 108, name, 16, color=color, bold=True)
+    d.box(15, 409, 194, 7, ("509BE3", "9765C6", "6980BB"), r=3.5, lw=0.6, horizontal=True)
+    d.circle(112, 412.5, 8.5, stroke=WIRE, lw=2)
+    d.label(112, 435, 162, "α ∈ [0, 1]", 16.5, tex=r"$\alpha\in[0,1]$")
 
 
-# ==============================================================================
-# 4. Compile TikZ -> PDF -> Editable SVG (`text_as_path=False`) & 600-DPI PNG
-# ==============================================================================
-
-def _compile_tikz_and_export(tex_path: Path, pdf_path: Path, svg_path: Path, png_path: Path) -> bool:
-    tectonic_bin = shutil.which("tectonic") or str(Path.home() / ".local/bin/tectonic")
-    if not Path(tectonic_bin).exists():
-        return False
-
-    env = os.environ.copy()
-    env.setdefault("http_proxy", "http://127.0.0.1:21946")
-    env.setdefault("https_proxy", "http://127.0.0.1:21946")
-
-    with tempfile.TemporaryDirectory() as tdir:
-        td = Path(tdir)
-        shutil.copy2(tex_path, td / tex_path.name)
-        if ASSET_DIR.exists():
-            shutil.copytree(ASSET_DIR, td / "assets")
-        r = subprocess.run([tectonic_bin, tex_path.name], cwd=str(td), env=env, capture_output=True, text=True)
-        if r.returncode != 0:
-            print("[EditableFigA0] Tectonic compile stderr:\n", r.stderr, file=sys.stderr)
-            return False
-        shutil.copy2(td / f"{tex_path.stem}.pdf", pdf_path)
-
-    # Convert PDF -> Editable-text SVG + 600-DPI PNG via PyMuPDF (either in current env or cached uv)
-    py_code = (
-        "import pymupdf, sys; "
-        "doc = pymupdf.open(sys.argv[1]); "
-        "open(sys.argv[2], 'w', encoding='utf-8').write(doc[0].get_svg_image(text_as_path=False)); "
-        "doc[0].get_pixmap(dpi=600).save(sys.argv[3])"
-    )
-    try:
-        import pymupdf  # type: ignore
-        doc = pymupdf.open(str(pdf_path))
-        svg_path.write_text(doc[0].get_svg_image(text_as_path=False), encoding="utf-8")
-        doc[0].get_pixmap(dpi=600).save(str(png_path))
-        return True
-    except ImportError:
-        uv_bin = shutil.which("uv") or str(Path.home() / ".local/bin/uv")
-        if Path(uv_bin).exists():
-            r2 = subprocess.run(
-                [uv_bin, "run", "--offline", "--with", "pymupdf", "python3", "-c", py_code, str(pdf_path), str(svg_path), str(png_path)],
-                capture_output=True, text=True,
-            )
-            if r2.returncode == 0:
-                return True
-    return False
+def glass(d, x, y, w, h, masked=False):
+    """Draw staggered volumes with three individually editable faces."""
+    count = 4 if masked else 3
+    depth, step = w * 0.144, w * (0.16 if masked else 0.19)
+    face = w - (count-1)*step - depth
+    dy, rise = 0.19*h, 0.15*h
+    z = h - dy - rise
+    for i in reversed(range(count)):
+        left = x-w/2 + i*step
+        top = y-h/2 + dy + rise
+        a, b = (left, top), (left+face, top-dy)
+        c, e = (left+face, top-dy+z), (left, top+z)
+        f, g, j = ((u+depth, v-rise) for u, v in (a, b, c))
+        if masked and i > 0:
+            front, side, edge, cap, light = "CED9E5", "9EAFC6", "8297B0", "E3EBF2", "F5F8FC"
+        else:
+            front, side, edge, cap, light = "73DDE4", "279FB1", "408FA3", "A3E9EE", "E0FAFF"
+        d.add("poly", points=[a, b, g, f], fill=WHITE, end=cap, stroke=edge, lw=0.82)
+        d.add("poly", points=[b, g, j, c], fill=cap, end=side, stroke=edge, lw=0.82)
+        d.add("poly", points=[a, b, c, e], fill=light, end=front, stroke=edge, lw=0.82, opacity=0.83)
+        d.path((b[0]+1.25, b[1]-0.2), (c[0]+1.25, c[1]-2.6), color="E1FBFF", lw=0.85)
+        if i == 0:
+            # A faint grid on the foremost plane conveys spatial resolution.
+            for t in (0.25, 0.5, 0.75):
+                px, py = left+t*face, top-t*dy
+                d.path((px, py+1), (px, py+z-1), lw=0.55, color="E6FFFF")
+            for j in range(1, 7):
+                py = top+j*z/7
+                d.path((left+1, py-0.55), (left+face-1, py-dy+0.55), lw=0.55, color="E6FFFF")
 
 
-def build_all_figA0(
-    res: dict[str, Any] | None = None,
-    extra_png_paths: list[Path] | None = None,
-) -> dict[str, Path]:
-    if res is None and RES_PATH.exists():
-        res = json.loads(RES_PATH.read_text())
-    FIG_DIR.mkdir(parents=True, exist_ok=True)
-    thumbs = _load_thumbs()
+STAGES = [(288, 64, 104), (409, 55, 93), (522, 48, 75), (695, 56, 58)]
 
-    tex_path = FIG_DIR / "figA0_system_architecture.tex"
-    pdf_path = FIG_DIR / "figA0_system_architecture.pdf"
-    svg_path = FIG_DIR / "figA0_system_architecture.svg"
-    png_path = FIG_DIR / "figA0_system_architecture.png"
-    pptx_path = FIG_DIR / "figA0_system_architecture.pptx"
-    drawio_path = FIG_DIR / "figA0_system_architecture.drawio"
 
-    tex_path.write_text(build_tikz_source(res, asset_rel_prefix="assets"), encoding="utf-8")
-    drawio_path.write_text(build_drawio(res, thumbs), encoding="utf-8")
+def backbone(d, encoder):
+    name = "Encoder" if encoder else "Decoder"
+    top = 45 if encoder else 255
+    cy = top + 98
+    d.group = name
+    d.box(244, top, 493, 184, ICE, r=11, shadow=True)
+    d.path((245, top+36), (736, top+36), color="B8D3E5", lw=1)
+    d.solid(256, top+7, 36, 22, BLUE, r=4)
+    d.label(274, top+18, 34, "TX" if encoder else "RX", 15, color=WHITE, bold=True)
+    d.label(303, top+18, 243, "SwinJSCC encoder  E_{ϕ}" if encoder else "SwinJSCC decoder  D_{ψ}",
+            18.5, tex=r"SwinJSCC encoder $E_\phi$" if encoder else r"SwinJSCC decoder $D_\psi$",
+            align="left", bold=True)
+    if encoder:
+        d.label(723, top+18, 172, "k ∈ {32, 64, 96}", 17, tex=r"$k\in\{32,64,96\}$",
+                color=BLUE, align="right")
+    else:
+        d.label(723, top+18, 170, "Rank-24 α-LoRA", 17, tex=r"Rank-24 $\alpha$-LoRA",
+                align="right", color=GOLD, bold=True)
+    for i, (x, w, h) in enumerate(STAGES):
+        d.group = f"{name} S{i+1}"
+        glass(d, x, cy, w, h, masked=encoder and i == 3)
+        d.label(x, top+168, 49, f"S{i+1}", 16.5, color=BLUE, bold=True)
+    if encoder:
+        stages = [("Patch merge", IRIS), ("Swin block", SKY)]
+        for i, (x, mods) in enumerate([(351, stages), (467, stages),
+                                       (606, stages+[("Channel mod.", MINT), ("Rate mod.", ("FFFAEE", "F8DBBD", "C88961"))])]):
+            d.group = f"Encoding operators {i+1}"
+            n = len(mods)
+            for j, (label, palette) in enumerate(mods):
+                mid = x + (j - (n-1)/2) * 25.5
+                d.box(mid-11.25, cy-52, 22.5, 104, palette, r=5, lw=1.15, horizontal=True)
+                d.label(mid, cy, 100, label, 14.4, angle=-90)
+        d.group = "Encoder stage order"
+        for (x1, _, _), (x2, _, _) in zip(STAGES, STAGES[1:]):
+            d.arrow((x1+23, 213), (x2-23, 213), color="6A93B1", lw=1.35)
+    else:
+        for i, (a, b) in enumerate(zip(STAGES, STAGES[1:])):
+            d.group = f"Decoder expansion {i+1}"
+            left, right = a[0]+a[1]/2+6, b[0]-b[1]/2-6
+            mid = (left+right)/2
+            d.arrow((right, cy), (left, cy))
+            d.label(mid, cy-17, 59, "2×", 16, tex=r"$2\times$", color=SUB)
+        d.label(606, 378, 111, "Patch expand", 15, color=SUB)
 
-    ok_tikz = _compile_tikz_and_export(tex_path, pdf_path, svg_path, png_path)
-    if not ok_tikz and not pdf_path.exists():
-        raise RuntimeError("TikZ compilation failed and no pre-built figA0 PDF exists.")
 
-    for ep in (extra_png_paths or []):
-        if png_path.exists() and ep.resolve() != png_path.resolve():
-            shutil.copy2(png_path, ep)
+def frame(d, bank):
+    d.group = "Frame"
+    d.box(761, 45, 303, 184, PAPER, r=11, shadow=True)
+    d.label(912.5, 63, 289, "16 × 256 multi-ring frame  X_{f}", 18,
+            tex=r"$16\times256$ multi-ring frame $\mathbf{X}_f$", bold=True)
+    d.path((762, 81), (1063, 81), color=RULE, lw=1)
+    d.group = "16 subbands and selected slots"
+    # Four pilots per row. The ellipsis suppresses the interior data slots.
+    pilot, data = "8A78D3", "66CABC"
+    for row in range(16):
+        for col in (*range(10), 12, 13):
+            fill = pilot if col < 4 else data
+            d.solid(774+6.3*col, 93+5*row, 5.6, 4.35, fill, r=0.45)
+    for j in range(3):
+        d.circle(838.5+3.75*j, 132.5, 1.2, SUB)
+    d.solid(773, 182, 12, 12, pilot)
+    d.label(790, 188, 106, "Pilots (1.56%)", 14, align="left")
+    d.solid(893, 182, 12, 12, data)
+    d.label(910, 188, 70, "Payload", 14, align="left")
+    d.group = "Learned four-ring pilot constellation"
+    cx, cy, scale = 920, 132, 29.4
+    rings = ["CA4474", "E18B22", "119583", "2C66BE"]
+    d.path((cx-48, cy), (cx+48, cy), color=RULE, lw=1)
+    d.path((cx, cy-47), (cx, cy+47), color=RULE, lw=1)
+    means = bank["radii_per_ring_mean"]
+    for radius, color in zip(means, rings):
+        d.circle(cx, cy, radius*scale, None, stroke=color, lw=0.78)
+    for i, (real, imag) in enumerate(bank["probes_iq_64"]):
+        d.circle(cx+scale*real, cy-scale*imag, 2.12, rings[i % 4], stroke=WHITE, lw=0.52)
+    radii = ", ".join(f"{r:.2f}" for r in means)
+    d.label(912.5, 212, 295, f"Probe radii  [{radii}]", 15, color=SUB)
+    d.group = "Optional in-band AGC"
+    d.box(977, 92, 77, 104, ("FFF8FB", "F6DFEB", "C17698"), r=7)
+    for j, line in enumerate(("10-bit", "AGC", "BCH", "[32,10,12]", "optional")):
+        d.label(1015.5, 105 + 19*j, 75, line, 14 if j >= 3 else 16, bold=j==1,
+                color="90375C" if j in (1, 4) else INK)
 
-    pptx_ok = build_pptx(pptx_path, res, thumbs)
-    if not pptx_ok:
-        uv_bin = shutil.which("uv") or str(Path.home() / ".local/bin/uv")
-        if Path(uv_bin).exists():
-            subprocess.run(
-                [uv_bin, "run", "--offline", "--with", "python-pptx", "--with", "pillow", "python3", str(Path(__file__).resolve()), "--pptx-only"],
-                check=False,
-            )
 
-    print(
-        f"[EditableFigA0-CVPR] Exported TikZ ({tex_path.stat().st_size // 1024} KB), "
-        f"PDF ({pdf_path.stat().st_size // 1024} KB), "
-        f"SVG ({svg_path.stat().st_size // 1024} KB, editable text), "
-        f"Draw.io ({drawio_path.stat().st_size // 1024} KB), "
-        f"PPTX ({pptx_path.stat().st_size // 1024 if pptx_path.exists() else 0} KB), "
-        f"PNG ({png_path.stat().st_size // 1024} KB, 600 DPI)",
-        flush=True,
-    )
-    return {
-        "tex": tex_path,
-        "pdf": pdf_path,
-        "svg": svg_path,
-        "drawio": drawio_path,
-        "pptx": pptx_path,
-        "png": png_path,
-    }
+def channel(d):
+    """The RF traces are schematics of four separate symbol-level models."""
+    d.group = "Baseband impairments"
+    d.box(1088, 45, 225, 394, ("FFFEFE", "FCF9FA", "CCACAD"), r=11, shadow=True)
+    d.label(1200.5, 63, 221, "Baseband RF impairments", 16.1, bold=True)
+    for y in (81, 132, 280):
+        d.path((1089, y), (1312, y), color="DDCED2", lw=1)
+    d.path((1200.5, 132), (1200.5, 438), color="DDCED2", lw=1)
+    d.group = "C1 AWGN"
+    d.label(1139, 106, 94, "C1  AWGN", 16, bold=True)
+    rng = random.Random(106)
+    d.path(*[(1193+i, 106+5.8*rng.gauss(0, 1)) for i in range(106)], color="5874A0", lw=1.45)
+    axis, blue, coral = "8A9DB2", "2263BD", "D84A56"
+    for n, cx, cy, title, subtitle in [
+        (2, 1144, 185, "PA", "saturation"),
+        (3, 1257, 185, "Impulses", "Middleton-A"),
+        (4, 1144, 338, "I/Q", "imbalance"),
+        (5, 1257, 338, "Multipath", "stale CQI"),
+    ]:
+        d.group = f"C{n} {title}"
+        d.label(cx, cy+53, 112, f"C{n}  {title}", 15.4, bold=True)
+        d.label(cx, cy+75, 112, subtitle, 15, color=SUB)
+        x, y = cx-40, cy+31
+        if n == 4:
+            d.path((cx-45, cy), (cx+45, cy), color=axis, lw=1.1)
+            d.path((cx, cy-39), (cx, cy+39), color=axis, lw=1.1)
+            d.circle(cx, cy, 30, None, stroke=axis, lw=1, dash=True)
+            points = [(cx+37*math.cos(t), cy-23*math.cos(t)-15*math.sin(t))
+                      for t in [j*math.pi/48 for j in range(97)]]
+            d.path(*points, color=blue, lw=2.25)
+            for px, py in points[::8]:
+                d.circle(px, py, 2.45, blue)
+            continue
+        base = cy+6 if n == 3 else y
+        d.path((x, cy-34), (x, base), (x+85, base), color=axis, lw=1.2)
+        if n == 2:
+            d.path((x, y), (x+42, y-63), color=axis, lw=1.2, dash=True)
+            d.path((x, y-54), (x+84, y-54), color=axis, lw=1, dash=True)
+            d.path(*[(x+i, y-54*(i/36)/(1+(i/36)**4)**0.25) for i in range(83)],
+                   color=blue, lw=2.7)
+        elif n == 3:
+            values = [rng.gauss(0, 2.7) for _ in range(82)]
+            for i, height in ((14, -18), (32, 29), (52, -41), (69, -13)):
+                values[i] = height
+            d.path(*[(x+i, base+v) for i, v in enumerate(values)], color=coral, lw=1.75)
+        else:
+            for i, power in enumerate((0.52, 0.26, 0.14, 0.08)):
+                px, py = x+12+19*i, y-118*power
+                d.path((px, y), (px, py), color=blue, lw=2.45)
+                d.circle(px, py, 3.85, blue)
+
+
+def receiver(d):
+    for x, mark, name, line1, line2, palette, color in [
+        (761, "(c)", "Stage 1B", "α-controlled", "latent refiner", HONEY, GOLD),
+        (934, "(b)", "Stage 1A", "Gated WL-DA", "frontend", MINT, TEAL),
+    ]:
+        d.group = name
+        mid = x + 65
+        d.box(x, 286, 130, 125, palette, r=10, shadow=True)
+        d.label(mid, 310, 130, mark+"  "+name, 17.5, bold=True, color=color)
+        d.path((x+10, 329), (x+120, 329), color=palette[2], lw=1)
+        d.label(mid, 353, 130, line1, 17, tex=r"$\alpha$-controlled" if mark == "(c)" else None)
+        d.label(mid, 377, 130, line2, 17)
+    d.group = ""
+    d.label(912.5, 333, 40, "z_{0}", 18, tex=r"$\mathbf{z}_0$")
+    for x1, x2, y in [(202, 244, 143), (737, 761, 143), (1064, 1088, 143),
+                      (1088, 1064, 353), (934, 891, 353), (761, 737, 353), (244, 220, 353)]:
+        d.arrow((x1, y), (x2, y), lw=2.25)
+
+
+def frontend(d):
+    """The WL path supplies features. Only the neural residual joins the sum."""
+    d.group = "Stage 1A title"
+    d.label(6, 484, 642, "(b)   Stage 1A    Dual-anchor WL-DA and zero-residual gating",
+            21, tex=r"(b)\quad Stage 1A\quad Dual-anchor WL-DA and zero-residual gating",
+            color=TEAL, bold=True, align="left")
+    d.group = ""
+    d.label(54, 620, 99, "(Y⁽ᵖ⁾, Y⁽ᵈ⁾)", 16,
+            tex=r"$(\mathbf{Y}^{(p)},\mathbf{Y}^{(d)})$")
+    d.arrow((101, 620), (137, 620))
+    for y in (540, 705):
+        d.arrow((112, 620), (112, y), (137, y), radius=5)
+    d.circle(112, 620, 3.6, WIRE)
+    d.group = "Linear anchor"
+    d.box(137, 515, 211, 50, SKY, shadow=True)
+    d.label(242.5, 530, 215, "Unclipped", 16)
+    d.label(242.5, 551, 215, "Subband LMMSE", 17.5, bold=True)
+    d.label(439, 523, 190, "Ŝ_{LMMSE}", 17, tex=r"$\hat{\mathbf S}_{\mathrm{LMMSE}}$", color=BLUE)
+    d.arrow((348, 540), (566, 540))
+    d.op(578, 540)
+    d.arrow((590, 540), (616, 540))
+    d.label(633, 540, 32, "Ŝ", 21, tex=r"$\hat{\mathbf S}$")
+    d.group = "Analytical features and independent WL-DA tap"
+    d.box(137, 595, 211, 50, MINT, shadow=True)
+    d.label(242.5, 610, 207, "2 × 2 WL-Gram", 17,
+            tex=r"$2\times2$ WL-Gram", bold=True)
+    d.label(242.5, 631, 210, "Circularity gate  g_{WL}", 16,
+            tex=r"Circularity gate $g_{\mathrm{WL}}$")
+    d.arrow((348, 620), (369, 620), color=TEAL, dash=True)
+    d.box(369, 595, 147, 50, ("FCFFFD", "EAF8F4", "459D8B"), dash=True)
+    d.label(442.5, 610, 141, "Closed-form", 16, color=TEAL)
+    d.label(442.5, 631, 141, "WL-DA", 17, bold=True, color=TEAL)
+    d.arrow((226, 645), (226, 675), color=TEAL)
+    d.label(254, 659, 48, "η̄_{DA}", 15, tex=r"$\bar\eta_{\mathrm{DA}}$", color=TEAL)
+    d.arrow((325, 645), (325, 659), (403, 659), (403, 675), color=TEAL, radius=3)
+    d.label(445, 659, 71, "ΔŜ_{WL}", 15, tex=r"$\Delta\hat S_{\mathrm{WL}}$", color=TEAL)
+    d.group = "Wideband operator and zero-initialized output"
+    d.box(137, 675, 211, 60, IRIS, shadow=True)
+    d.label(242.5, 693, 219, "Wideband operator", 17, bold=True)
+    d.label(242.5, 717, 219, "Transformer (64 probes)", 16)
+    d.arrow((348, 705), (369, 705))
+    d.box(369, 675, 147, 60, IRIS, shadow=True)
+    d.label(442.5, 693, 147, "21-d MLP", 17.5, bold=True)
+    d.label(442.5, 717, 147, "Zero-init output", 16)
+    d.arrow((516, 705), (566, 705))
+    d.label(541, 685, 53, "ΔS_{θ}", 16, tex=r"$\Delta S_\theta$")
+    d.op(578, 705, "×")
+    d.arrow((578, 693), (578, 552))
+    d.arrow((578, 733), (578, 717))
+    d.label(578, 747, 135, "g_{frame} g_{sym}", 16, tex=r"$g_{\mathrm{frame}}\,g_{\mathrm{sym}}$")
+    d.group = "Detached uncertainty heads"
+    d.path((176, 735), (176, 759), (234, 759), lw=1.5, color=SUB, dash=True, radius=4)
+    d.path((443, 735), (443, 745), (234, 745), (234, 759), lw=1.5, color=SUB, dash=True, radius=3)
+    d.circle(234, 759, 2.6, SUB)
+    d.arrow((234, 759), (265, 759), lw=1.5, color=SUB, dash=True)
+    d.label(290, 759, 49, "sg[·]", 17, tex=r"$\mathrm{sg}[\cdot]$")
+    d.arrow((315, 759), (345, 759), lw=1.5, color=SUB, dash=True)
+    d.label(434, 759, 192, "Uncertainty  σ̂_{ch}, σ̂_{sym}", 15.5,
+            tex=r"Uncertainty $\hat\sigma_{\mathrm{ch}},\hat\sigma_{\mathrm{sym}}$", color=SUB)
+
+
+def refiner(d):
+    d.group = "Stage 1B title"
+    d.label(680, 484, 634, "(c)   Stage 1B    Controllable refinement and rank-24 α-LoRA",
+            21, tex=r"(c)\quad Stage 1B\quad Controllable refinement and rank-24 $\alpha$-LoRA",
+            color=GOLD, bold=True, align="left")
+    d.group = "Exact distortion bypass"
+    d.label(696, 610, 38, "z_{0}", 20, tex=r"$\mathbf z_0$")
+    d.path((713, 610), (728, 610))
+    d.arrow((728, 610), (728, 544), (938, 544), (938, 598), radius=6)
+    d.label(833, 525, 205, "Exact bypass at α = 0", 16.4,
+            tex=r"Exact bypass at $\alpha=0$", bold=True)
+    d.label(833, 562, 181, "(1−α)z_{0}", 17, tex=r"$(1-\alpha)\mathbf z_0$", color=SUB)
+    d.arrow((728, 610), (728, 676), (750, 676), radius=6)
+    d.circle(728, 610, 3.6, WIRE)
+    d.group = "Perceptual endpoint"
+    d.box(750, 632, 168, 88, HONEY, shadow=True)
+    d.label(834, 650, 166, "DirectRefiner", 17.5, bold=True)
+    d.label(834, 670, 166, "1 pass", 16, color=GOLD)
+    d.path((763, 684), (905, 684), color=HONEY[2], lw=1)
+    d.label(834, 702, 168, "or 2-step Flow", 16.5)
+    d.arrow((834, 743), (834, 720), color=GOLD)
+    d.label(834, 759, 296, "Flow inputs   C_{op}, γ̂_{est}, σ̂_{ch}, k", 16.5,
+            tex=r"Flow inputs \ $\mathbf C_{\mathrm{op}},\,\hat\gamma_{\mathrm{est}},\,\hat\sigma_{\mathrm{ch}},\,k$",
+            color=SUB)
+    d.arrow((918, 676), (938, 676), (938, 622), radius=5)
+    d.label(922, 609, 110, "α z_{perc}", 17, tex=r"$\alpha\mathbf z_{\mathrm{perc}}$",
+            align="right", color=GOLD)
+    d.op(938, 610)
+    d.group = "Decoder projection"
+    d.path((950, 610), (1018, 610))
+    d.label(982, 591, 69, "z_{dec}(α)", 16.5, tex=r"$\mathbf z_{\mathrm{dec}}(\alpha)$")
+    d.arrow((1018, 610), (1018, 548), (1042, 548), radius=6)
+    d.arrow((1018, 610), (1018, 684), (1042, 684), radius=6)
+    d.circle(1018, 610, 3.6, WIRE)
+    d.arrow((1239, 548), (1262, 548), (1262, 598), radius=6)
+    d.arrow((1239, 684), (1262, 684), (1262, 622), radius=6)
+    d.op(1262, 610)
+    d.arrow((1274, 610), (1304, 610))
+    d.label(1292, 587, 53, "x̂(α)", 17.6, tex=r"$\hat{\mathbf x}(\alpha)$")
+    d.group = "Frozen Swin projection"
+    d.box(1042, 516, 197, 64, SLATE, shadow=True)
+    d.lock(1065, 548, 1.25)
+    d.label(1156, 538, 156, "Frozen base W_{0}", 17, tex=r"Frozen base $\mathbf W_0$", bold=True)
+    d.label(1156, 559, 154, "Swin decoder", 16, color=SUB)
+    d.group = "Trainable low-rank update"
+    d.box(1042, 616, 197, 136, HONEY, shadow=True)
+    d.label(1140.5, 637, 196, "Rank-24 LoRA", 17.5, bold=True, color=GOLD)
+    for x, sign, letter, dim in [(1054, 1, "A", "d × 24"), (1227, -1, "B", "24 × d")]:
+        pts = [(x, 651), (x+sign*49, 668), (x+sign*49, 700), (x, 717)]
+        d.add("poly", points=pts, fill=IRIS[0], end=IRIS[1], stroke=IRIS[2], lw=1.35)
+        d.label(x+sign*23, 684, 41, letter, 19, tex=rf"$\mathbf{{{letter}}}$", color=PURPLE)
+        d.label(x+sign*26, 733, 68, dim, 15, tex="$"+dim.replace("×", r"\times")+"$")
+    d.arrow((1103, 684), (1122.5, 684))
+    d.circle(1140.5, 684, 18, stroke=WIRE, lw=1.65)
+    d.label(1140.5, 684, 36, "×α", 16, tex=r"$\times\alpha$")
+    d.arrow((1158.5, 684), (1178, 684))
+    d.label(1140.5, 733, 68, "B_{0} = 0", 15, tex=r"$\mathbf B_0{=}0$", color=GOLD)
+
+
+def make_scene(res):
+    d = Drawing()
+    key(d)
+    photos(d)
+    backbone(d, True)
+    backbone(d, False)
+    frame(d, res["learned_probe_geometry"])
+    channel(d)
+    receiver(d)
+    d.path((5, 460), (1315, 460), color=RULE, lw=1.5)
+    d.path((662, 471), (662, 772), color=RULE, lw=1.25)
+    frontend(d)
+    refiner(d)
+    return dict(width=WIDTH, height=HEIGHT, assets=str(FIG / "assets"), items=d.items)
+
+
+def num(x):
+    return f"{x:.3f}".rstrip("0").rstrip(".")
+
+
+def point(x, y):
+    return f"({num(x)},{num(y)})"
+
+
+def tikz_item(item):
+    kind = item["kind"]
+    if "x" in item:
+        x, y, w, h = (item[a] for a in ("x", "y", "w", "h"))
+    if kind == "image":
+        return (rf"\node[anchor=north west] at {point(x,y)} "
+                rf"{{\includegraphics[width={num(w/2)}bp]{{assets/{item['file']}}}}};")
+    if kind == "text":
+        text = item["tex"] or item["text"].replace("%", r"\%")
+        size = num(item["size"]/2)
+        align = item["align"]
+        anchor = {"center": "center", "left": "west", "right": "east"}[align]
+        cx = x + w * {"center": .5, "left": 0, "right": 1}[align]
+        weight = r"\bfseries " if item["bold"] else ""
+        return (rf"\node[anchor={anchor},rotate={-item['angle']},text=c{item['color']},"
+                rf"font={{\fontsize{{{size}bp}}{{{size}bp}}\selectfont{weight}}}] "
+                rf"at {point(cx,y+h/2)} {{{text}}};")
+
+    opts = []
+    if item.get("shadow"):
+        opts.append("lift")
+    fill, end = item.get("fill"), item.get("end")
+    if end and end != fill:
+        a, b = ("left", "right") if item.get("horizontal") else ("top", "bottom")
+        opts += [f"{a} color=c{fill}", f"{b} color=c{end}"]
+    elif fill:
+        opts.append(f"fill=c{fill}")
+    if "opacity" in item:
+        opts.append(f"opacity={item['opacity']}")
+    if item.get("stroke"):
+        opts += ["draw=c"+item["stroke"], f"line width={num(item['lw']/2)}bp"]
+    if item.get("radius"):
+        opts.append(f"rounded corners={num(item['radius']/2)}bp")
+    if item.get("dash"):
+        opts.append("dash pattern=on 2.4bp off 1.85bp")
+    if item.get("arrow"):
+        opts.append("-{Latex[length=4.5bp,width=3.6bp]}")
+    if kind == "rect":
+        geometry = point(x, y) + " rectangle " + point(x+w, y+h)
+    elif kind == "ellipse":
+        geometry = point(x+w/2, y+h/2) + f" circle[radius={num(w/4)}bp]"
+    else:
+        geometry = " -- ".join(point(*p) for p in item["points"])
+        if kind == "poly":
+            geometry += " -- cycle"
+    return rf"\path[{','.join(opts)}] {geometry};"
+
+
+def tikz_source(scene):
+    colors = {i[key] for i in scene["items"] for key in ("fill", "end", "stroke", "color") if i.get(key)}
+    lines = [r"""% Auto-generated by scripts/build_editable_figA0_architecture.py.
+% Compile from figures/ with the three original images in assets/.
+\documentclass[tikz,border=0pt]{standalone}
+\usepackage[T1]{fontenc}
+\usepackage{tgheros}
+\usepackage{newtxmath}
+\usepackage{graphicx}
+\renewcommand{\familydefault}{\sfdefault}
+\usetikzlibrary{arrows.meta,shadings}
+\tikzset{lift/.style={
+  preaction={draw=black!4,fill=black!4,line width=2.45bp,transform canvas={yshift=-.88bp}},
+  preaction={draw=black!8,fill=black!8,line width=1.35bp,transform canvas={yshift=-.74bp}}}}
+"""]
+    lines.extend(rf"\definecolor{{c{color}}}{{HTML}}{{{color}}}" for color in sorted(colors))
+    lines.append(r"""
+\DeclareSymbolFont{operators}{OT1}{cmr}{m}{n}
+\begin{document}
+\begin{tikzpicture}[x=.5bp,y=-.5bp,line join=round,line cap=round,
+  every node/.style={inner sep=0pt,outer sep=0pt}]
+\path[use as bounding box] (0,0) rectangle """ + point(WIDTH, HEIGHT) + ";")
+    previous = ""
+    for item in scene["items"]:
+        if item["group"] != previous:
+            previous = item["group"]
+            lines.append("\n% " + (previous or "Connections"))
+        lines.append(tikz_item(item))
+    return "\n".join(lines) + "\n\\end{tikzpicture}\n\\end{document}\n"
+
+
+def editable_svg(page, scene):
+    """Preserve PyMuPDF's glyph positions and replace rasterized PDF shadings.
+
+    Each TikZ axial shading produces an image inside the original vector clip.
+    Reuse that clip with a native SVG gradient. The only remaining images are
+    the three photographs, which use image IDs rather than absolute positions.
+    """
+    import pymupdf
+    import unicodedata
+    import xml.etree.ElementTree as ET
+
+    svg_ns = "http://www.w3.org/2000/svg"
+    ET.register_namespace("", svg_ns)
+    ET.register_namespace("xlink", "http://www.w3.org/1999/xlink")
+    root = ET.fromstring(page.get_svg_image(text_as_path=False))
+    defs = root.find("{*}defs")
+    patches = [node for node in root.iter(f"{{{svg_ns}}}image") if "x" in node.attrib]
+    gradients = [i for i in scene["items"] if i.get("end") and i["end"] != i["fill"]]
+    if len(patches) != len(gradients):
+        raise RuntimeError("Unexpected SVG shading count. Check the installed PyMuPDF exporter.")
+    for n, (node, item) in enumerate(zip(patches, gradients)):
+        gid = f"shade{n}"
+        x2, y2 = ("1", "0") if item.get("horizontal") else ("0", "1")
+        grad = ET.SubElement(defs, "linearGradient", id=gid, x2=x2, y2=y2)
+        for offset, key in enumerate(("fill", "end")):
+            ET.SubElement(grad, "stop", offset=str(offset), attrib={"stop-color": "#"+item[key]})
+        node.tag = "rect"
+        del node.attrib["{http://www.w3.org/1999/xlink}href"]
+        node.set("fill", f"url(#{gid})")
+
+    # PDF stores spacing as glyph offsets. Insert real word spaces so that
+    # copying an editable label from the SVG also produces readable text.
+    # On hosts without Helvetica, avoid forcing wider fallback glyphs into
+    # individual PDF character positions. Allow editing as entire words.
+    fonts = {}
+    for name, suffix in (("helv", ""), ("hebo", "-Bold")):
+        file = Path(f"/usr/share/fonts/truetype/dejavu/DejaVuSans{suffix}.ttf")
+        if file.is_file():
+            fonts[name] = pymupdf.Font(fontfile=str(file))
+    for text in root.findall(".//{*}text"):
+        family = text.get("font-family")
+        if family == "TeXGyreHeros":
+            text.set("font-family", "TeX Gyre Heros,Helvetica,Arial,Liberation Sans,DejaVu Sans,sans-serif")
+            font = "hebo" if text.get("font-weight") == "bold" else "helv"
+            size = float(text.get("font-size"))
+            for span in text:
+                coords = [float(p) for p in span.get("x").split()]
+                if len(coords) != len(span.text):
+                    continue
+                chars = []
+                for j, (pos, ch) in enumerate(zip(coords, span.text)):
+                    glyph = unicodedata.normalize("NFKC", ch)
+                    chars.append(glyph)
+                    end = pos + pymupdf.get_text_length(glyph, fontname=font, fontsize=size)
+                    if j+1 < len(coords) and coords[j+1]-end > 0.16*size and ch != " ":
+                        chars.append(" ")
+                span.text = "".join(chars)
+                # textLength fits browsers, the scale also works in viewers
+                # with no SVG textLength support, such as CairoSVG.
+                width = end - coords[0]
+                length = fonts[font].text_length(span.text, fontsize=size) if font in fonts else width
+                text.set("transform", text.get("transform", "") +
+                         f" translate({coords[0]} 0) scale({num(width/length)} 1)")
+                span.set("x", "0")
+                span.set("textLength", num(length))
+                span.set("lengthAdjust", "spacingAndGlyphs")
+        else:
+            text.set("font-family", "DejaVu Serif,Cambria Math,Times New Roman,serif")
+            if family == "LMRomanDemi10":
+                text.set("font-weight", "bold")
+            if family in ("LMRomanDemi10", "Computer Modern"):
+                text.set("font-size", num(0.88*float(text.get("font-size"))))
+            if family == "NewTXMath":
+                for span in text:
+                    span.text = unicodedata.normalize("NFKC", span.text)
+    return ET.tostring(root, encoding="unicode")
+
+
+def export_pdf(pdf, scene):
+    """Use PyMuPDF's editable text mode, preserving TeX positions and weights."""
+    import pymupdf
+    with pymupdf.open(pdf) as doc:
+        assert len(doc) == 1
+        svg = editable_svg(doc[0], scene)
+        if "<text " not in svg:
+            raise RuntimeError("SVG lost editable labels")
+        pdf.with_suffix(".svg").write_text(svg, encoding="utf-8")
+        doc[0].get_pixmap(dpi=600).save(str(pdf.with_suffix(".png")))
+
+
+def build_all_figA0(res: dict[str, Any] | None = None, extra_png_paths: list[Path] | None = None):
+    """Publish only once every exporter has succeeded, avoiding stale siblings."""
+    scene = make_scene(res if res is not None else json.loads(RESULTS.read_text()))
+    paths = {ext: FIG / f"{STEM}.{ext}" for ext in ("tex", "pdf", "png", "svg", "pptx", "drawio")}
+    with tempfile.TemporaryDirectory(dir=FIG) as work:
+        td = Path(work)
+        (td / "assets").symlink_to(FIG / "assets", target_is_directory=True)
+        (td / paths["tex"].name).write_text(tikz_source(scene), encoding="utf-8")
+        env = dict(os.environ, CUDA_VISIBLE_DEVICES="")
+        subprocess.run(["tectonic", "--only-cached", paths["tex"].name], cwd=td, check=True, env=env)
+        desc = td / "scene.json"
+        desc.write_text(json.dumps(scene), encoding="utf-8")
+        uv = ["uv", "run", "--offline", "--with"]
+        subprocess.run([*uv, "pymupdf", "python", str(Path(__file__).resolve()),
+                        "--export-pdf", str(td / paths["pdf"].name), str(desc)], check=True, env=env)
+        subprocess.run([*uv, "python-pptx", "--with", "pillow", "python",
+                        str(Path(__file__).with_name("figA0_native.py")), str(desc),
+                        str(td / paths["pptx"].name), str(td / paths["drawio"].name)],
+                       check=True, env=env)
+        for output in paths.values():
+            (td / output.name).replace(output)
+    for extra in extra_png_paths or []:
+        if extra.resolve() != paths["png"].resolve():
+            shutil.copy2(paths["png"], extra)
+    print("Built", ", ".join(path.name for path in paths.values()))
+    return paths
 
 
 if __name__ == "__main__":
-    if "--pptx-only" in sys.argv:
-        res_d = json.loads(RES_PATH.read_text()) if RES_PATH.exists() else None
-        ok = build_pptx(FIG_DIR / "figA0_system_architecture.pptx", res_d, _load_thumbs())
-        sys.exit(0 if ok else 1)
-    build_all_figA0()
+    import sys
+    if sys.argv[1:2] == ["--export-pdf"]:
+        export_pdf(Path(sys.argv[2]), json.loads(Path(sys.argv[3]).read_text()))
+    else:
+        build_all_figA0()

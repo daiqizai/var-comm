@@ -812,8 +812,8 @@ def build_manuscript(res: dict[str, Any]) -> str:
         f"separately retrained ICL relative to ZC pilots"
     )
 
-    tex = r"""\documentclass[10pt,journal,letterpaper]{IEEEtran}
-\usepackage[T1]{fontenc}
+    tex = r"""\RequirePackage[T1]{fontenc}
+\documentclass[10pt,journal,letterpaper]{IEEEtran}
 \usepackage{amsmath,amssymb,amsfonts}
 \usepackage{graphicx}
 \usepackage{booktabs}
@@ -855,8 +855,8 @@ Despite these advances, two structural tensions limit practical wireless deploym
 
 \begin{figure*}[!t]
     \centering
-    \includegraphics[width=0.96\textwidth]{../figures/figA0_system_architecture.pdf}
-    \caption{Overall \texttt{Swin-OMA-Flow} system architecture and $16\times 256$ multi-ring frame protocol. \textbf{(a)} Symmetric folded discrete-time symbol-level pipeline from source RGB image $\mathbf{x}$ (\texttt{kodim08} shown) through four-stage hierarchical multi-CBR nested \texttt{SwinJSCC} encoding, bijective $16\times 256$ framing with four-ring pilot probes ($1.56\%$ overhead) and $10$-bit $\log_2$ AGC (or in-band $[32,10,12]$ BCH-subcode header), baseband RF impairments (C2--C5 illustrated alongside C1 AWGN), Stage-1A operator frontend, Stage-1B controllable refiner, and Rank-24 $\alpha$-LoRA decoding to $\hat{\mathbf{x}}(\alpha)$ ($\alpha=0$ distortion vs. $\alpha=1$ perception reconstructions shown). \textbf{(b)} Stage-1A dual-anchor unclipped Subband-LMMSE and $O(N_d)$ widely-linear circularity (WL-DA) frontend with zero-residual symbol gating and detached stop-gradient ($\mathrm{sg}[\cdot]$) uncertainty readouts. \textbf{(c)} Stage-1B ControlNet-style locked Stage-1A decoder base paired with a single-model $\alpha$-controllable $320$-channel latent refiner (\texttt{DirectRefiner} primary / \texttt{Flow} alternative) and zero-initialized Rank-24 $\alpha$-LoRA.}
+    \includegraphics[width=\textwidth]{../figures/figA0_system_architecture.pdf}
+    \caption{\textbf{(a)} \texttt{Swin-OMA-Flow} transmits $k$ latent channels. The constellation shows the 64 learned pilots on four rings ($1.56\%$ of the frame). An optional in-band BCH header carries the AGC index in place of protected signaling. \textbf{(b)} The Stage-1A frontend uses WL-DA features to predict a gated correction to the linear estimate. Dashed paths indicate the standalone WL-DA estimate and stop-gradient uncertainty readouts. \textbf{(c)} Stage-1B uses a ControlNet-style frozen base. The same $\alpha$ controls latent interpolation and the rank-24 decoder update. The \texttt{kodim08} examples show the exact bypass at $\alpha=0$ and the perceptual endpoint at $\alpha=1$.}
     \label{fig:arch}
 \end{figure*}
 
