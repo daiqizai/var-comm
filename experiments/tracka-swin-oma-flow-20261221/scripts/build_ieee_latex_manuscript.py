@@ -13,21 +13,21 @@ TEMPLATE = ROOT / "scripts/ieee_v31.tex.in"
 SUPP_TEMPLATE = ROOT / "scripts/ieee_tccn_supp.tex.in"
 
 LABEL = {
-    W: "Ours-Det",
-    "N6_Chu4_JS_WLDA": "Ours-Det (JS-Smooth)",
+    W: "Ours",
+    "N6_Chu4_JS_WLDA": "WL-DA (EB-Shrink)",
     H: "Chu-ICL",
     R: "Hua-ICL (ZC)",
     G: "Hua-ICL (Gauss)",
-    Z: "Ours-ZC",
+    Z: "WL-DA (ZC)",
     L: "Subband-LMMSE",
     "Official_LMMSE": "Official + LMMSE",
     "Official_genie": "Known-Gain Linear (Official)",
     "Tuned_genie": "Known-Gain Linear (Tuned)",
     "N7_Anchor_Only_Trained": "Trained Anchor-Only",
-    P: "Ours-Perc",
-    NC: "No context",
-    HD: "Chu-ICL + head",
-    GD: "Gauss-ICL + head",
+    P: "WL-DA + LoRA",
+    NC: "No-Context LoRA",
+    HD: "Chu-ICL + LoRA",
+    GD: "Gauss-ICL + LoRA",
     B: "EVM-CQI",
     "BPG_pilot": "Pilot-CQI",
     "BPG_oracle_MCS": "Oracle MCS",
@@ -55,10 +55,11 @@ def fmt_p(p):
 def table(label, caption, columns, rows, wide=False, compact=False):
     env = "table*" if wide else "table"
     fsize = r"\scriptsize" if compact else r"\footnotesize"
-    stretch = "0.96" if compact else "1.03"
+    stretch = "0.94" if compact else "1.03"
+    colsep = "2pt" if wide or not compact else "1.2pt"
     out = [rf"\begin{{{env}}}[!t]", rf"\centering{fsize}",
            rf"\caption{{{caption}}}\label{{tab:{label}}}",
-           rf"\setlength{{\tabcolsep}}{{2pt}}\renewcommand{{\arraystretch}}{{{stretch}}}",
+           rf"\setlength{{\tabcolsep}}{{{colsep}}}\renewcommand{{\arraystretch}}{{{stretch}}}",
            r"\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}l" + "c" * (len(columns) - 1) + r"@{}}\toprule",
            " & ".join(columns) + r"\\ \midrule"]
     for r in rows:
@@ -73,10 +74,10 @@ def table(label, caption, columns, rows, wide=False, compact=False):
 def main_tables():
     data = {}
 
-    # Table I: Primary Kodak24 benchmark (with renamed Known-Gain Linear references & Trained Anchor-Only & JS-Smooth)
+    # Table I: Primary Kodak24 benchmark (single protagonist `Ours` at the bottom!)
     rows = []
     for t in ["Official_genie", "Official_LMMSE", "Tuned_genie", L, None,
-              G, R, H, "N7_Anchor_Only_Trained", Z, W, "N6_Chu4_JS_WLDA", None, P]:
+              G, R, H, "N7_Anchor_Only_Trained", Z, W]:
         rows.append(None if t is None else [LABEL[t]] + [pm(row(c, t), 3) for c in C])
     data["dist"] = table(
         "dist",
@@ -209,7 +210,7 @@ def main_tables():
         "pa_laws",
         r"Analytical Bussgang gain bias/MSE (Proposition~1, $\mathrm{IBO}=1$~dB) versus empirical Kodak24 multi-ring PSNR advantage across six PA laws. Sharp AM/PM saturation knees produce large single-ring bias and up to $+2.02$~dB four-ring gain, whereas smooth low-knee Saleh has minimal single-ring bias.",
         ["PA Family ($\\mathrm{IBO}=1$~dB)", "ZC Bias$^2$", "4R Bias$^2$", "ZC MSE", "4R MSE",
-         "Ours-Det", "Ours-ZC", r"$\Delta_{\rm WLDA}^{12\rm dB}$", r"$\Delta_{\rm ICL}^{12\rm dB}$",
+         "Ours", "WL-DA (ZC)", r"$\Delta_{\rm WLDA}^{12\rm dB}$", r"$\Delta_{\rm ICL}^{12\rm dB}$",
          r"$\Delta_{\rm WLDA}^{18\rm dB}$", "NL-Genie"],
         rows, wide=True, compact=True
     )
@@ -292,10 +293,10 @@ def supp_tables():
         ("ICL_Chu4_Raw", "ICL (Chu-4R, No Scram)"),
         ("ICL_Chu4_Scram", "Chu-ICL (Chu-4R, QPSK)"),
         ("WLDA_ZC_Raw", "WL-DA (ZC, No Scram)"),
-        ("WLDA_ZC_Scram", "Ours-ZC (ZC, QPSK)"),
+        ("WLDA_ZC_Scram", "WL-DA (ZC, QPSK)"),
         ("WLDA_Chu4_Raw", "WL-DA (Chu-4R, No Scram)"),
-        ("WLDA_Chu4_Scram", "Ours-Det (Chu-4R, QPSK)"),
-        ("N6_Chu4_JS_WLDA", "Ours-Det (JS-Smooth)"),
+        ("WLDA_Chu4_Scram", "Ours (Chu-4R, QPSK)"),
+        ("N6_Chu4_JS_WLDA", "WL-DA (EB-Shrink)"),
         ("N7_Anchor_Only_Trained", "Trained Anchor-Only"),
     ]
     for ds_key, ds_lbl in [(K, "Kodak24"), (E, "ImgNet200"), (CO, "COCO200")]:
@@ -304,7 +305,7 @@ def supp_tables():
         rows.append(None)
     data["s_factorial"] = table(
         "s_factorial",
-        r"Complete three-dataset PSNR (dB) across C1--C5 for the $2\times 2\times 2$ pilot--scrambling--receiver factorial, zero-parameter JS-Smooth variant, and independently trained Anchor-Only reference (mean $\pm$ sample SD across three training seeds).",
+        r"Complete three-dataset PSNR (dB) across C1--C5 for the $2\times 2\times 2$ pilot--scrambling--receiver factorial, zero-parameter empirical-Bayes shrinkage variant (WL-DA (EB-Shrink)), and independently trained Anchor-Only reference (mean $\pm$ sample SD across three training seeds).",
         ["Dataset", "Arm", *C], rows[:-1], wide=True, compact=True
     )
 
@@ -457,8 +458,9 @@ def build_manuscript(res=None):
     assert len(re.search(r"\\begin\{abstract\}(.*?)\\end\{abstract\}", tex, re.S)[1].split()) < 200
     assert tex.count(r"\begin{table") == 7 and tex.count(r"\includegraphics") == 7
     assert "`" not in tex and "**" not in tex and "\t" not in tex
-    for banned in ("V3.1", "V3.2", "legacy=False", "FastWLDABussgang", "run_step2", "wlda_bussgang", "BCH_soft", "BCH_hard"):
-        assert banned not in tex, f"Engineering jargon leaked into manuscript: {banned}"
+    for banned in ("V3.1", "V3.2", "legacy=False", "FastWLDABussgang", "run_step2", "wlda_bussgang",
+                   "BCH_soft", "BCH_hard", "Ours-Det", "Ours-Perc", "Ours-ZC", "JS-Smooth"):
+        assert banned not in tex, f"Disallowed label leaked into manuscript: {banned}"
     return tex
 
 
@@ -466,8 +468,8 @@ def build_supplement():
     data = {**supp_tables(), **values()}
     stex = re.sub(r"@(\w+)@", lambda m: data[m[1]], SUPP_TEMPLATE.read_text())
     assert "`" not in stex and "**" not in stex and "\t" not in stex
-    for banned in ("BCH_soft", "BCH_hard"):
-        assert banned not in stex, f"Engineering jargon leaked into supplement: {banned}"
+    for banned in ("BCH_soft", "BCH_hard", "Ours-Det", "Ours-Perc", "Ours-ZC", "JS-Smooth"):
+        assert banned not in stex, f"Disallowed label leaked into supplement: {banned}"
     return stex
 
 

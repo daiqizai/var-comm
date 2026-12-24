@@ -26,15 +26,15 @@ STEMS = ["system_architecture", "main_comparison", "ci_and_probe_ablation",
 INK = "#162D45"
 BLUE, TEAL, RED, GOLD, VIOLET, GRAY, ORANGE = "#095EA7", "#007761", "#B03E52", "#BC6708", "#7652A6", "#576776", "#C75A11"
 STYLE = {
-    W: ("Ours-Det", BLUE, "o", "-"),
-    "JS": ("Ours-Det (JS-Smooth)", "#053B75", "o", "-"),
-    Z: ("Ours-ZC", "#388C9E", "v", "--"),
+    W: ("Ours", BLUE, "o", "-"),
+    "JS": ("WL-DA (EB-Shrink)", "#053B75", "o", "-"),
+    Z: ("WL-DA (ZC)", "#388C9E", "v", "--"),
     H: ("Chu-ICL", TEAL, "^", "--"),
     R: ("Hua-ICL (ZC)", VIOLET, "D", "-."),
     G: ("Hua-ICL (Gauss)", GOLD, "s", "--"),
     L: ("Subband-LMMSE", GRAY, "x", ":"),
     B: ("BPG+NR (EVM-CQI)", RED, "P", "-"),
-    P: ("Ours-Perc", ORANGE, "d", "-"),
+    P: ("WL-DA + LoRA", ORANGE, "d", "-"),
     O: ("Official SwinJSCC (0% pilot)", INK, "*", "None"),
     KN: ("Known-PA Bussgang + ZC", GRAY, "x", ":"),
     "NLG": ("Bayes NL-Genie", INK, "+", ":"),
@@ -119,7 +119,7 @@ def main_plot():
             vals = [row(c, t, m, ds) for c in C]
             err = [r[1] for r in vals] if len(vals[0]) == 9 else None
             label, color, *_ = STYLE[t]
-            label += {W: r" ($\alpha=0$)", P: r" ($\alpha=1$)"}.get(t, "")
+            label += {P: r" ($\alpha=1$)"}.get(t, "")
             fmt = dict(facecolor=color, edgecolor=INK, linewidth=.30, hatch=["////", "", "....", "xx", "", "\\\\"][j])
             a.bar(np.arange(len(C)) + .142 * (j - 2.5), [r[0] for r in vals], .132, yerr=err,
                   error_kw=dict(capsize=1.2, elinewidth=.65, capthick=.6), **fmt)
@@ -232,7 +232,7 @@ def fisher():
         vals = [D32["n6_irr_sweep"][f"IRR{v}"][key_map[t]] for v in irr_vals]
         opts = style(t)
         if t == W:
-            opts.update(color="#5B9BD5", ls="--", mfc="white", label="Ours-Det (fixed smooth)")
+            opts.update(color="#5B9BD5", ls="--", mfc="white", label="Ours (fixed smooth)")
         a.errorbar(irr_vals, [r[0] for r in vals],
                    yerr=[r[1] for r in vals] if len(vals[0]) == 9 else None,
                    **opts, capsize=1.4, elinewidth=.65)
@@ -289,7 +289,7 @@ def plate():
     assert data["device"] == "cpu" and data["base_seed"] == D["training"]["seeds"][0]
     f = canvas(4.05)
     headings = ["Original", "BPG + 5G NR\nEVM-CQI, clipped LLR", "Hua-ICL\n(Gauss)", "Chu-ICL\n(matched pilot)",
-                "Ours-Det\n" + r"$\alpha=0$", "Ours-Perc\n" + r"$\alpha=1$"]
+                "Ours\n" + r"($\alpha=0$)", "WL-DA + LoRA\n" + r"($\alpha=1$)"]
     for j, (stem, c, x, y) in enumerate([("kodim08", "C2", 548, 220), ("kodim23", "C3", 115, 166)]):
         top = .885 - .439 * j
         for i, (key, title) in enumerate(zip(["src", "bpg", "icl", "chu_icl", "det_a0", "perc_a1"], headings)):
