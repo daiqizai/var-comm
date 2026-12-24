@@ -48,8 +48,9 @@ def sync_to_vault(vault: Path) -> None:
     (vault / "cache").mkdir(parents=True, exist_ok=True)
     (vault / "assets/kodak24").mkdir(parents=True, exist_ok=True)
 
-    for pt in sorted((fc.FORMAL_ROOT / "trackB_tccn_rev/ckpts").glob("*.pt")):
-        _copy_if_missing_or_newer(pt, vault / "trackB_tccn_rev/ckpts" / pt.name)
+    for pt in sorted((fc.FORMAL_ROOT / "trackB_tccn_rev/ckpts").glob("*")):
+        if pt.is_file():
+            _copy_if_missing_or_newer(pt, vault / "trackB_tccn_rev/ckpts" / pt.name)
     for pt in sorted((fc.FORMAL_ROOT / "trackB_clean_v3/ckpts").glob("*.pt")):
         _copy_if_missing_or_newer(pt, vault / "trackB_clean_v3/ckpts" / pt.name)
     for pt in sorted((fc.FORMAL_ROOT / "trackB_formal/ckpts").glob("*.pt")):
@@ -123,12 +124,13 @@ def main() -> None:
         print(f"[Bootstrap] Restored/updated {n_restored} runtime asset(s) into {fc.FORMAL_ROOT}", flush=True)
 
     # 3. Print clear readiness report
+    tccn_ckpts = sorted((fc.FORMAL_ROOT / "trackB_tccn_rev/ckpts").glob("*.pt"))
     clean_ckpts = sorted((fc.FORMAL_ROOT / "trackB_clean_v3/ckpts").glob("*.pt"))
     kodak_ok = len(list(((fc.ASSET_LOCAL / "kodak24") if (fc.ASSET_LOCAL / "kodak24").exists() else (fc.AUDIT_DIR / "inputs")).glob("kodim*.png"))) == 24
     swin_ok = (fc.ASSET_LOCAL / "SwinJSCC_w_SAandRA_AWGN_HRimage_cbr_psnr_snr.model").exists() or fc.SWIN_CKPT.exists()
     im300_ok = (fc.ASSET_LOCAL / "imagenet_clean300.npz").exists() or (fc.SEMTRACK_ROOT / "review_v32_20261208/inputs/original_u8.npy").exists()
     print(
-        f"[Bootstrap Status] clean_ckpts={len(clean_ckpts)} | swin_pretrained={swin_ok} | kodak24={kodak_ok} | imagenet_clean300={im300_ok}",
+        f"[Bootstrap Status] tccn_rev_ckpts={len(tccn_ckpts)} | clean_ckpts={len(clean_ckpts)} | swin_pretrained={swin_ok} | kodak24={kodak_ok} | imagenet_clean300={im300_ok}",
         flush=True,
     )
 
