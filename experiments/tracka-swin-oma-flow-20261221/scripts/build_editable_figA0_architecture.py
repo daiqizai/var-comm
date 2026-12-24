@@ -168,9 +168,9 @@ def overview(d):
     # This bracket identifies alternatives, not sequential impairments.
     d.path((523, 182), (523, 203), (315, 203), (315, 211), lw=1.25, color=RULE, radius=3)
     d.path((523, 203), (730, 203), (730, 211), lw=1.25, color=RULE, radius=3)
-    for x, y, w, text in [(315, 211, 123, "C1  AWGN"), (445, 211, 129, "C2  PA"),
-                           (581, 211, 149, "C3  Impulses"), (315, 246, 150, "C4  I/Q skew"),
-                           (472, 246, 258, "C5  Multipath + stale CQI")]:
+    for x, y, w, text in [(315, 211, 123, "AWGN (10 dB)"), (445, 211, 129, "Rapp PA"),
+                           (581, 211, 149, "Impulsive noise"), (315, 246, 150, "I/Q imbalance"),
+                           (472, 246, 258, "Multipath + stale CQI")]:
         d.solid(x, y, w, 29, "F8F4F5", r=5, stroke="DAC6CE", lw=1)
         d.label(x+w/2, y+14.5, w-3, text, 16, color="64384B")
     d.group = "Locked decoder and shared control"
@@ -347,7 +347,7 @@ def make_scene():
     d.origin(0,0)
     d.group="Validation gate and equalizer complexity"
     fp,tp=gate_rates()
-    d.label(351,889,697,f"Validation-calibrated gate   ·   {fp:.2%} proper saturation   ·   {tp:.0%} C4 activation",18.0,color=TEAL,bold=True)
+    d.label(351,889,697,f"Validation-calibrated gate   ·   {fp:.2%} proper saturation   ·   {tp:.0%} I/Q-skew activation",18.0,color=TEAL,bold=True)
     d.label(1020,889,653,"Pilot-only equalizer   ·   linear payload scaling   ·   zero channel feedback",18.0,bold=True)
     # Separate the shared link label from the signal path.
     for item in d.items:

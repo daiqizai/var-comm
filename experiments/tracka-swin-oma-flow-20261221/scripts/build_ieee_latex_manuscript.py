@@ -12,22 +12,36 @@ SUPP_TEX = PAPER / "swin_oma_flow_ieee_tccn_supp.tex"
 TEMPLATE = ROOT / "scripts/ieee_v31.tex.in"
 SUPP_TEMPLATE = ROOT / "scripts/ieee_tccn_supp.tex.in"
 
+CHAN_WIDE = {
+    "C1": "AWGN (10 dB)",
+    "C2": "Rapp PA (12 dB)",
+    "C3": "Impulsive (8 dB)",
+    "C4": "I/Q Skew (10 dB)",
+    "C5": "Stale Fading (4 dB)",
+}
+CHAN_SHORT = {
+    "C1": "AWGN",
+    "C2": "Rapp PA",
+    "C3": "Impulsive",
+    "C4": "I/Q Skew",
+    "C5": "Fading",
+}
 LABEL = {
     W: "Ours",
     "N6_Chu4_JS_WLDA": "WL-DA (EB-Shrink)",
-    H: "Chu-ICL",
-    R: "Hua-ICL (ZC)",
-    G: "Hua-ICL (Gauss)",
-    Z: "WL-DA (ZC)",
-    L: "Subband-LMMSE",
-    "Official_LMMSE": "Official + LMMSE",
+    H: "ICL + Our Pilot",
+    R: "SwinJSCC + ICL (ZC)",
+    G: "SwinJSCC + ICL (Gauss)",
+    Z: "WL-DA (1-Ring ZC)",
+    L: "SwinJSCC + LMMSE",
+    "Official_LMMSE": "SwinJSCC (Official + LMMSE)",
     "Official_genie": "Known-Gain Linear (Official)",
     "Tuned_genie": "Known-Gain Linear (Tuned)",
     "N7_Anchor_Only_Trained": "Trained Anchor-Only",
-    P: "WL-DA + LoRA",
+    P: "+ Perc. LoRA",
     NC: "No-Context LoRA",
-    HD: "Chu-ICL + LoRA",
-    GD: "Gauss-ICL + LoRA",
+    HD: "ICL (Our Pilot) + LoRA",
+    GD: "ICL (Gauss) + LoRA",
     B: "EVM-CQI",
     "BPG_pilot": "Pilot-CQI",
     "BPG_oracle_MCS": "Oracle MCS",
@@ -81,34 +95,34 @@ def main_tables():
         rows.append(None if t is None else [LABEL[t]] + [pm(row(c, t), 3) for c in C])
     data["dist"] = table(
         "dist",
-        r"Kodak24 PSNR (dB) at fixed frame length ($256$ symbols/subband, $k=32$, $R=4$). Analog rows assume protected 10-bit frame-gain signaling (in-band Soft BCH is in Supplemental Table~S4); Known-Gain Linear rows supply true scalar subband gains under identical framing. Trained rows show mean $\pm$ sample SD over three seeds.",
-        ["Receiver", *C], rows, wide=True, compact=True
+        r"Kodak24 PSNR (dB) at fixed frame length ($256$ symbols/subband, $k=32$, $R=4$). Analog rows share the SwinJSCC backbone and assume protected 10-bit frame-gain signaling (in-band Soft BCH is in Supplemental Table~S4); Known-Gain Linear rows supply true scalar subband gains under identical framing. Trained rows show mean $\pm$ sample SD over three seeds.",
+        ["Receiver", *[CHAN_WIDE[c] for c in C]], rows, wide=True, compact=True
     )
 
-    # Table II: Separated Digital Baseline + Exact 5-Step C1 AWGN Framing Cost Decomposition (N3 + N5)
+    # Table II: Separated Digital Baseline + Exact 5-Step AWGN Framing Cost Decomposition (N3 + N5)
     rows = []
     for c in C:
         for t in ["BPG_pilot", B, "BPG_oracle_MCS"]:
-            rows.append([c, LABEL[t], f"{row(c, t)[0]:.2f}", f"{row(c, t, 3)[0]:.3f}",
+            rows.append([CHAN_SHORT[c], LABEL[t], f"{row(c, t)[0]:.2f}", f"{row(c, t, 3)[0]:.3f}",
                          f"{D['digital_outage_pct'][K][c][t]:.1f}"])
         rows.append(None)
     c1d = D32["n5_c1_decomposition"][K]
     step_labels = [
-        ("0_Official_WholeImg_Direct", "C1 Step 0: Whole-img, unpiloted"),
-        ("1_Interleave_Bijection", "C1 Step 1: Subband interleaving"),
-        ("2_TileNorm_ExactGain", "C1 Step 2: Per-tile RMS norm"),
-        ("3_TileNorm_AGC10bit", "C1 Step 3: + 10-bit AGC quant."),
-        ("4_TileNorm_AGC10bit_Punc4_ZF", "C1 Step 4: + 1.56\\% puncturing (ZF)"),
-        ("5_TileNorm_AGC10bit_Punc4_MMSE", "C1 Step 5: + Un-tuned LMMSE scale"),
+        ("0_Official_WholeImg_Direct", "Step 0: Whole-img, unpiloted"),
+        ("1_Interleave_Bijection", "Step 1: Subband interleaving"),
+        ("2_TileNorm_ExactGain", "Step 2: Per-tile RMS norm"),
+        ("3_TileNorm_AGC10bit", "Step 3: + 10-bit AGC quant."),
+        ("4_TileNorm_AGC10bit_Punc4_ZF", "Step 4: + 1.56\\% puncturing (ZF)"),
+        ("5_TileNorm_AGC10bit_Punc4_MMSE", "Step 5: + Un-tuned LMMSE scale"),
     ]
     for skey, slbl in step_labels:
         sv = c1d[skey]
         d_str = "ref." if skey.startswith("0_") else f"${sv['delta_from_prev_dB']:+.3f}$"
-        rows.append(["C1", slbl, f"{sv['psnr'][0]:.2f}", "--", d_str])
+        rows.append(["AWGN", slbl, f"{sv['psnr'][0]:.2f}", "--", d_str])
     data["digital"] = table(
         "digital",
-        r"Top: Kodak24 BPG + 5G NR (outages enter means; Oracle MCS is non-causal). Bottom: Five-step telescoping C1 AWGN framing decomposition on frozen Official SwinJSCC (last column shows incremental $\Delta$ dB).",
-        ["Link", "Policy / Framing Stage", "PSNR", "VGG", r"Out\% / $\Delta$"], rows, compact=True
+        r"Top: Kodak24 BPG + 5G NR LDPC (outages enter means; Oracle MCS is non-causal). Bottom: Five-step telescoping 10~dB AWGN framing decomposition on frozen Official SwinJSCC (last column shows incremental $\Delta$ dB).",
+        ["Channel", "Policy / Framing Stage", "PSNR", "VGG", r"Out\% / $\Delta$"], rows, compact=True
     )
 
     # Table III: N1 Complete 2x2x2 Factorial Matrix & Holm-Adjusted Effects (Kodak24 + ImageNet-Ext200)
@@ -145,18 +159,18 @@ def main_tables():
     rows.append(None)
     # Key factorial contrasts row block (raw strings prevent \t tab corruption!)
     eff_rows = [
-        (r"Pilot $|$ Raw ICL ($4\text{R}-\text{ZC}$)", "ICL_pilot_given_raw", "C2"),
-        (r"Pilot $|$ Scram ICL ($4\text{R}-\text{ZC}$)", "ICL_pilot_given_scram", "C2"),
-        (r"Scram $|$ Chu4 ICL ($\text{QPSK}-\text{No}$)", "ICL_scram_given_chu4", "C4"),
-        (r"Pilot $|$ Scram WL-DA ($4\text{R}-\text{ZC}$)", "WLDA_pilot_given_scram", "C2"),
-        (r"Receiver $|$ Matched ($\text{WL-DA}-\text{ICL}$)", "Matched_WLDA_minus_ChuICL", "C4"),
+        (r"Pilot $|$ Raw ICL ($4\text{R}-\text{ZC}$)", "ICL_pilot_given_raw", "PA"),
+        (r"Pilot $|$ Scram ICL ($4\text{R}-\text{ZC}$)", "ICL_pilot_given_scram", "PA"),
+        (r"Scram $|$ Chu4 ICL ($\text{QPSK}-\text{No}$)", "ICL_scram_given_chu4", "I/Q"),
+        (r"Pilot $|$ Scram WL-DA ($4\text{R}-\text{ZC}$)", "WLDA_pilot_given_scram", "PA"),
+        (r"Receiver $|$ Matched ($\text{Ours}-\text{ICL}$)", "Matched_WLDA_minus_ChuICL", "I/Q"),
     ]
     for elbl, ekey, p_ch in eff_rows:
         ek_c2 = D32["n1_factorial_effects"][K]["C2"][ekey]
         ek_c4 = D32["n1_factorial_effects"][K]["C4"][ekey]
         ee_c2 = D32["n1_factorial_effects"][E]["C2"][ekey]
         ee_c4 = D32["n1_factorial_effects"][E]["C4"][ekey]
-        p_val = max(ee_c2[6], 1e-99) if p_ch == "C2" else ee_c4[6]
+        p_val = max(ee_c2[6], 1e-99) if p_ch == "PA" else ee_c4[6]
         rows.append([
             r"\multicolumn{3}{@{}l}{" + elbl + "}",
             f"${ek_c2[0]:+.3f}$", f"${ek_c4[0]:+.3f}$",
@@ -165,10 +179,10 @@ def main_tables():
         ])
     # Custom build for Table III because bottom block uses \multicolumn{3}
     t3 = [r"\begin{table*}[!t]", r"\centering\scriptsize",
-          r"\caption{Full $2\times 2\times 2$ factorial decomposition ($\{\text{1-Ring ZC}, \text{2D Chu-4Ring}\}\times\{\text{Unscrambled}, \text{QPSK Scrambled}\}\times\{\text{ICL}, \text{WL-DA}\}$, three seeds per cell). Last column gives clean C1 WL-gate false-activation rate (top) or ImageNet-Ext200 Holm-adjusted $p$ for the channel labeled in each row (bottom; complete three-dataset C1--C5 cell means are in Supplemental Table~S1).}\label{tab:factorial}",
+          r"\caption{Full $2\times 2\times 2$ factorial decomposition ($\{\text{1-Ring ZC}, \text{2D Chu-4Ring}\}\times\{\text{Unscrambled}, \text{QPSK Scrambled}\}\times\{\text{ICL}, \text{WL-DA}\}$, three seeds per cell). Last column gives clean AWGN WL-gate false-activation rate (top) or ImageNet-Ext200 Holm-adjusted $p$ for the channel labeled in each row (bottom; complete three-dataset five-channel cell means are in Supplemental Table~S1).}\label{tab:factorial}",
           r"\setlength{\tabcolsep}{2.5pt}\renewcommand{\arraystretch}{0.97}",
           r"\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lllccccc@{}}\toprule",
-          r"Receiver & Pilot Bank & Scram. & Kodak C2 & Kodak C4 & ImageNet C2 & ImageNet C4 & C1 Gate / Holm $p$\\ \midrule"]
+          r"Receiver & Pilot Bank & Scram. & Kodak PA & Kodak I/Q & ImageNet PA & ImageNet I/Q & AWGN Gate / Holm $p$\\ \midrule"]
     for r in rows:
         if r is None:
             t3.append(r"\midrule")
@@ -183,7 +197,7 @@ def main_tables():
     pa_order = [
         ("Saleh", "Normalized Saleh TWT"),
         ("Rapp_p1", "Rapp SSPA ($p=1$, soft) + AM/PM"),
-        ("Rapp", "Rapp SSPA ($p=2$, C2) + AM/PM"),
+        ("Rapp", "Rapp SSPA ($p=2$, baseline) + AM/PM"),
         ("Rapp_p4", "Rapp SSPA ($p=4$, sharp) + AM/PM"),
         ("SoftLimiter", "Soft Envelope Limiter + AM/PM"),
         ("HardClipAM", "Pure AM/AM Clipper (0 AM/PM)"),
@@ -210,7 +224,7 @@ def main_tables():
         "pa_laws",
         r"Analytical Bussgang gain bias/MSE (Proposition~1, $\mathrm{IBO}=1$~dB) versus empirical Kodak24 multi-ring PSNR advantage across six PA laws. Sharp AM/PM saturation knees produce large single-ring bias and up to $+2.02$~dB four-ring gain, whereas smooth low-knee Saleh has minimal single-ring bias.",
         ["PA Family ($\\mathrm{IBO}=1$~dB)", "ZC Bias$^2$", "4R Bias$^2$", "ZC MSE", "4R MSE",
-         "Ours", "WL-DA (ZC)", r"$\Delta_{\rm WLDA}^{12\rm dB}$", r"$\Delta_{\rm ICL}^{12\rm dB}$",
+         "Ours", "WL-DA (1R-ZC)", r"$\Delta_{\rm WLDA}^{12\rm dB}$", r"$\Delta_{\rm ICL}^{12\rm dB}$",
          r"$\Delta_{\rm WLDA}^{18\rm dB}$", "NL-Genie"],
         rows, wide=True, compact=True
     )
@@ -247,23 +261,25 @@ def main_tables():
         ])
     data["ofdm"] = table(
         "ofdm",
-        r"Independently trained, pilot-matched Kodak24 single-carrier (C2) and multicarrier OFDM benchmark. Every row trains three independent seeds with its own pilot bank under either the standard domain-randomized prior (top) or 50\% time-domain OFDM PA training (bottom).",
-        ["Independently Trained Pilot Arm", "Col PAPR", r"$\kappa(G)$", "C2 (SC)", "OFDM Rapp (1 dB)",
+        r"Independently trained, pilot-matched Kodak24 single-carrier Rapp PA and multicarrier OFDM benchmark. Every row trains three independent seeds with its own pilot bank under either the standard domain-randomized prior (top) or 50\% time-domain OFDM PA training (bottom).",
+        ["Independently Trained Pilot Arm", "Col PAPR", r"$\kappa(G)$", "SC Rapp PA", "OFDM Rapp (1 dB)",
          "OFDM Rapp (0 dB)", "OFDM SoftLim", "OFDM I/Q"],
         rows, wide=True, compact=True
     )
 
-    # Table VI: Compact External Dataset Summary on C2, C4, C5 (full C1-C5 35-row table moved to Supplement Table S2)
+    # Table VI: Compact External Dataset Summary on PA, I/Q, and Stale Multipath
+    compact_ch = {"C2": "PA", "C4": "I/Q", "C5": "Fade"}
+    compact_rx = {B: "EVM-CQI", H: "ICL+Chu4", W: "Ours", P: "+Perc.LoRA"}
     rows = []
     for c in ("C2", "C4", "C5"):
         for t in (B, H, W, P):
-            rows.append([c, LABEL[t], pm(row(c, t, 0, E), 2), pm(row(c, t, 5, E), 1),
+            rows.append([compact_ch[c], compact_rx[t], pm(row(c, t, 0, E), 2), pm(row(c, t, 5, E), 1),
                          pm(row(c, t, 0, CO), 2), pm(row(c, t, 5, CO), 4)])
         rows.append(None)
     data["tasks"] = table(
         "tasks",
-        r"External generalization summary on representative impaired links ($k=32$, $R=4$; complete C1--C5 external and perceptual-head tables are in Supplemental Tables~S2--S3). EVM-CQI has 100\% outage on C5.",
-        ["Link", "Receiver", "ImgNet", r"Top-1\%", "COCO", "CLIP-T"],
+        r"External generalization summary on representative impaired channels ($k=32$, $R=4$: Rapp PA, I/Q imbalance, and stale-CQI multipath fading; complete five-channel external and perceptual-head tables are in Supplemental Tables~S2--S3). EVM-CQI has 100\% outage on stale-CQI fading.",
+        ["Chan.", "Receiver", "ImgNet", r"Top-1\%", "COCO", "CLIP-T"],
         rows[:-1], compact=True
     )
 
@@ -285,15 +301,15 @@ def main_tables():
 
 def supp_tables():
     data = {}
-    # Table S1: Complete 3-dataset 2x2x2 factorial means across C1-C5
+    # Table S1: Complete 3-dataset 2x2x2 factorial means across all five channels
     rows = []
     arm_names = [
-        ("ICL_ZC_Raw", "ICL (ZC, No Scram)"),
-        ("ICL_ZC_Scram", "ICL (ZC, QPSK Scram)"),
+        ("ICL_ZC_Raw", "SwinJSCC + ICL (ZC, No Scram)"),
+        ("ICL_ZC_Scram", "SwinJSCC + ICL (ZC, QPSK)"),
         ("ICL_Chu4_Raw", "ICL (Chu-4R, No Scram)"),
-        ("ICL_Chu4_Scram", "Chu-ICL (Chu-4R, QPSK)"),
+        ("ICL_Chu4_Scram", "ICL + Our Pilot (Chu-4R, QPSK)"),
         ("WLDA_ZC_Raw", "WL-DA (ZC, No Scram)"),
-        ("WLDA_ZC_Scram", "WL-DA (ZC, QPSK)"),
+        ("WLDA_ZC_Scram", "WL-DA (1-Ring ZC, QPSK)"),
         ("WLDA_Chu4_Raw", "WL-DA (Chu-4R, No Scram)"),
         ("WLDA_Chu4_Scram", "Ours (Chu-4R, QPSK)"),
         ("N6_Chu4_JS_WLDA", "WL-DA (EB-Shrink)"),
@@ -305,34 +321,34 @@ def supp_tables():
         rows.append(None)
     data["s_factorial"] = table(
         "s_factorial",
-        r"Complete three-dataset PSNR (dB) across C1--C5 for the $2\times 2\times 2$ pilot--scrambling--receiver factorial, zero-parameter empirical-Bayes shrinkage variant (WL-DA (EB-Shrink)), and independently trained Anchor-Only reference (mean $\pm$ sample SD across three training seeds).",
-        ["Dataset", "Arm", *C], rows[:-1], wide=True, compact=True
+        r"Complete three-dataset PSNR (dB) across all five channels for the $2\times 2\times 2$ pilot--scrambling--receiver factorial, zero-parameter empirical-Bayes shrinkage variant (WL-DA (EB-Shrink)), and independently trained Anchor-Only reference (mean $\pm$ sample SD across three training seeds).",
+        ["Dataset", "Arm", *[CHAN_WIDE[c] for c in C]], rows[:-1], wide=True, compact=True
     )
 
-    # Table S2: Full 35-row External Generalization across C1-C5
+    # Table S2: Full 35-row External Generalization across all five channels
     rows = []
     for c in C:
         for t in [B, G, H, W, HD, NC, P]:
-            rows.append([c, LABEL[t], pm(row(c, t, 0, E), 3), pm(row(c, t, 5, E), 2),
+            rows.append([CHAN_SHORT[c], LABEL[t], pm(row(c, t, 0, E), 3), pm(row(c, t, 5, E), 2),
                          pm(row(c, t, 0, CO), 3), pm(row(c, t, 5, CO), 5)])
         rows.append(None)
     data["s_tasks"] = table(
         "s_tasks",
-        r"Complete external generalization across C1--C5 on ImageNet-Ext200 (200 images, 3 draws) and COCO-Val200 (200 images, 3 draws).",
-        ["Link", "Receiver", "ImageNet (dB)", r"Top-1 (\%)", "COCO (dB)", "CLIP-T"],
+        r"Complete external generalization across all five channels on ImageNet-Ext200 (200 images, 3 draws) and COCO-Val200 (200 images, 3 draws).",
+        ["Channel", "Receiver", "ImageNet (dB)", r"Top-1 (\%)", "COCO (dB)", "CLIP-T"],
         rows[:-1], wide=True, compact=True
     )
 
-    # Table S3: Perceptual Endpoint Controls (Kodak24 C1-C5) + In-Band [32,10,12] BCH AGC
+    # Table S3: Perceptual Endpoint Controls (Kodak24) + In-Band [32,10,12] BCH AGC
     rows = []
     for c in C:
         for t in (W, GD, HD, NC, P):
-            rows.append([c, LABEL[t], pm(row(c, t), 2), pm(row(c, t, 3), 4)])
+            rows.append([CHAN_SHORT[c], LABEL[t], pm(row(c, t), 2), pm(row(c, t, 3), 4)])
         rows.append(None)
     data["s_heads"] = table(
         "s_heads",
-        r"Kodak24 single-pass perceptual head controls across C1--C5 (held-out LPIPS-VGG, mean $\pm$ seed SD).",
-        ["Link", "Receiver", "PSNR (dB)", "LPIPS-VGG"], rows[:-1], compact=True
+        r"Kodak24 single-pass perceptual LoRA head controls across all five channels (held-out LPIPS-VGG, mean $\pm$ seed SD).",
+        ["Channel", "Receiver", "PSNR (dB)", "LPIPS-VGG"], rows[:-1], compact=True
     )
 
     bch_label = {"BCH_soft": "Soft BCH", "BCH_hard": "Hard BCH"}
@@ -340,13 +356,13 @@ def supp_tables():
     for c, variants in D["agc"][K].items():
         for tag, v in variants.items():
             counts = [str(frame["errors"]) for frame in v["frames"]]
-            rows.append([c, bch_label.get(tag, tag.replace("_", r"\_")), pm(v["psnr"], 3), *counts])
+            rows.append([CHAN_SHORT[c], bch_label.get(tag, tag.replace("_", r"\_")), pm(v["psnr"], 3), *counts])
         rows.append(None)
     n = D["agc"][K]["C1"]["BCH_soft"]["frames"][0]["trials"]
     data["s_agc"] = table(
         "s_agc",
         rf"Kodak24 in-band $[32,10,12]$ BCH-coded 10-bit frame AGC ($5/256=1.953\%$ total non-payload slots). Last three columns count header errors per {n} frames across seeds 1--3 (assuming independent frames within each fixed seed, a zero-error count has rule-of-three 95\% upper bound $3/{n}={300/n:.3f}\%$).",
-        ["Link", "Decoder", "PSNR (dB)", "S1", "S2", "S3"], rows[:-1], compact=True
+        ["Channel", "Decoder", "PSNR (dB)", "S1", "S2", "S3"], rows[:-1], compact=True
     )
     return data
 
@@ -447,6 +463,9 @@ def values():
     return {k: str(v) for k, v in a.items()}
 
 
+C_CODE_RE = re.compile(r"\bC[1-5]\b")
+
+
 def build_manuscript(res=None):
     if res is not None and res != D:
         raise ValueError("The publication requires the pinned release.")
@@ -458,8 +477,10 @@ def build_manuscript(res=None):
     assert len(re.search(r"\\begin\{abstract\}(.*?)\\end\{abstract\}", tex, re.S)[1].split()) < 200
     assert tex.count(r"\begin{table") == 7 and tex.count(r"\includegraphics") == 7
     assert "`" not in tex and "**" not in tex and "\t" not in tex
+    leaked = C_CODE_RE.findall(tex)
+    assert not leaked, f"Bare C1..C5 code name leaked into manuscript: {leaked}"
     for banned in ("V3.1", "V3.2", "legacy=False", "FastWLDABussgang", "run_step2", "wlda_bussgang",
-                   "BCH_soft", "BCH_hard", "Ours-Det", "Ours-Perc", "Ours-ZC", "JS-Smooth"):
+                   "BCH_soft", "BCH_hard", "Ours-Det", "Ours-Perc", "Ours-ZC", "JS-Smooth", "Hua-ICL", "Chu-ICL", "Subband-LMMSE"):
         assert banned not in tex, f"Disallowed label leaked into manuscript: {banned}"
     return tex
 
@@ -468,7 +489,9 @@ def build_supplement():
     data = {**supp_tables(), **values()}
     stex = re.sub(r"@(\w+)@", lambda m: data[m[1]], SUPP_TEMPLATE.read_text())
     assert "`" not in stex and "**" not in stex and "\t" not in stex
-    for banned in ("BCH_soft", "BCH_hard", "Ours-Det", "Ours-Perc", "Ours-ZC", "JS-Smooth"):
+    leaked_s = C_CODE_RE.findall(stex)
+    assert not leaked_s, f"Bare C1..C5 code name leaked into supplement: {leaked_s}"
+    for banned in ("BCH_soft", "BCH_hard", "Ours-Det", "Ours-Perc", "Ours-ZC", "JS-Smooth", "Hua-ICL", "Chu-ICL", "Subband-LMMSE"):
         assert banned not in stex, f"Disallowed label leaked into supplement: {banned}"
     return stex
 

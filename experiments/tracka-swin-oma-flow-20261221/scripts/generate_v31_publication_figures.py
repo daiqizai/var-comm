@@ -25,20 +25,27 @@ STEMS = ["system_architecture", "main_comparison", "ci_and_probe_ablation",
          "overhead_nfe_latency"]
 INK = "#162D45"
 BLUE, TEAL, RED, GOLD, VIOLET, GRAY, ORANGE = "#095EA7", "#007761", "#B03E52", "#BC6708", "#7652A6", "#576776", "#C75A11"
+CHAN_SHORT = {
+    "C1": "AWGN",
+    "C2": "Rapp PA",
+    "C3": "Impulsive",
+    "C4": "I/Q Skew",
+    "C5": "Stale Fading",
+}
 STYLE = {
     W: ("Ours", BLUE, "o", "-"),
     "JS": ("WL-DA (EB-Shrink)", "#053B75", "o", "-"),
-    Z: ("WL-DA (ZC)", "#388C9E", "v", "--"),
-    H: ("Chu-ICL", TEAL, "^", "--"),
-    R: ("Hua-ICL (ZC)", VIOLET, "D", "-."),
-    G: ("Hua-ICL (Gauss)", GOLD, "s", "--"),
-    L: ("Subband-LMMSE", GRAY, "x", ":"),
-    B: ("BPG+NR (EVM-CQI)", RED, "P", "-"),
-    P: ("WL-DA + LoRA", ORANGE, "d", "-"),
-    O: ("Official SwinJSCC (0% pilot)", INK, "*", "None"),
+    Z: ("WL-DA (1-Ring ZC)", "#388C9E", "v", "--"),
+    H: ("ICL + Our Pilot", TEAL, "^", "--"),
+    R: ("SwinJSCC + ICL (ZC)", VIOLET, "D", "-."),
+    G: ("SwinJSCC + ICL (Gauss)", GOLD, "s", "--"),
+    L: ("SwinJSCC + LMMSE", GRAY, "x", ":"),
+    B: ("BPG + 5G NR (EVM-CQI)", RED, "P", "-"),
+    P: ("+ Perc. LoRA", ORANGE, "d", "-"),
+    O: ("SwinJSCC (Official, 0% pilot)", INK, "*", "None"),
     KN: ("Known-PA Bussgang + ZC", GRAY, "x", ":"),
     "NLG": ("Bayes NL-Genie", INK, "+", ":"),
-    "ZC_Scram_ICL": ("ZC-Scram-ICL", VIOLET, "D", ":"),
+    "ZC_Scram_ICL": ("ICL + QPSK (1-Ring ZC)", VIOLET, "D", ":"),
 }
 mpl.rcParams.update({"font.family": "DejaVu Sans", "font.size": 7.4, "axes.titlesize": 8,
     "axes.titleweight": "bold", "axes.titlepad": 5, "axes.labelsize": 7.6,
@@ -101,33 +108,66 @@ def sweep(a, group, tags):
 
 
 def main_plot():
-    f = canvas(4.64)
-    tags = [B, L, G, R, Z, H, W]
-    legend(f, [O, *tags], .5, .948, 4, fontsize=6.55, columnspacing=.95)
+    f = canvas(4.72)
+    # Top row compares Ours cleanly against true external baselines (ablations live in Fig. 3)
+    tags = [B, L, G, R, W]
+    legend(f, [O, *tags], .5, .950, 3, fontsize=6.5, columnspacing=1.0)
     for i, (group, title) in enumerate(zip(["AWGN", "Rapp", "Saleh"],
-            ["(a) C1 · AWGN", "(b) C2 · Rapp SSPA + AM/PM", "(c) Unseen Saleh TWT"])):
-        a = axis(f, .067 + i * .331, .570, .255, .250, title, "SNR (dB)" if i == 0 else "IBO (dB)", PSNR if i == 0 else "")
+            ["(a) AWGN channel", "(b) Rapp SSPA + AM/PM (12 dB)", "(c) Unseen Saleh TWT (12 dB)"])):
+        a = axis(f, .067 + i * .331, .572, .255, .248, title, "SNR (dB)" if i == 0 else "IBO (dB)", PSNR if i == 0 else "")
         sweep(a, group, tags)
         if not i:
             trend(a, [D["conditions"]["C1"][1]], [row("C1", O)], O)
-    bars = [B, L, G, H, W, P]
-    for i, (ds, m, title, y) in enumerate([(K, 3, "(d) Kodak24 · independent LPIPS-VGG ↓", "Distance"),
-                                           (E, 5, "(e) ImageNet-Ext200 · top-1 accuracy ↑", "Accuracy (%)")]):
-        a = axis(f, .074 + i * .498, .065, .411, .282, title, "", y)
+    bars = [B, L, G, R, W, P]
+    cticks = ["AWGN", "Rapp\nPA", "Impul-\nsive", "I/Q\nSkew", "Stale\nFading"]
+    for i, (ds, m, title, y, hb, ybounds) in enumerate([
+        (K, 3, "(d) Kodak24 · held-out LPIPS-VGG ↓", "LPIPS-VGG", False, (0.26, 0.53)),
+        (E, 5, "(e) ImageNet-Ext200 · top-1 accuracy ↑", "Accuracy (%)", True, (42.0, 74.5)),
+    ]):
+        a = axis(f, .074 + i * .498, .072, .411, .276, title, "", y)
+        y_lo, y_hi = ybounds
         handles = []
         for j, t in enumerate(bars):
-            vals = [row(c, t, m, ds) for c in C]
-            err = [r[1] for r in vals] if len(vals[0]) == 9 else None
             label, color, *_ = STYLE[t]
             label += {P: r" ($\alpha=1$)"}.get(t, "")
-            fmt = dict(facecolor=color, edgecolor=INK, linewidth=.30, hatch=["////", "", "....", "xx", "", "\\\\"][j])
-            a.bar(np.arange(len(C)) + .142 * (j - 2.5), [r[0] for r in vals], .132, yerr=err,
+            fmt = dict(facecolor=color, edgecolor=INK, linewidth=.35 if t != W else .65,
+                       hatch=["////", "", "....", "xx", "", "\\\\"][j])
+            xpos = np.arange(len(C)) + .138 * (j - 2.5)
+            vals = [row(c, t, m, ds) for c in C]
+            heights, bottoms, errs = [], [], []
+            for ci, rv in enumerate(vals):
+                v0 = rv[0]
+                sd = rv[1] if len(rv) == 9 else 0.0
+                if hb and v0 < y_lo:
+                    stub = y_lo + .08 * (y_hi - y_lo)
+                    bottoms.append(y_lo)
+                    heights.append(stub - y_lo)
+                    errs.append(0.0)
+                    a.plot(xpos[ci], stub, marker="v", color=RED, ms=2.9, zorder=6)
+                    v_str = "0%" if v0 < 0.05 else f"{v0:.1f}%"
+                    a.text(xpos[ci], stub + .032 * (y_hi - y_lo), v_str, ha="center", va="bottom",
+                           fontsize=5.3, color=RED, weight="bold")
+                elif (not hb) and v0 > y_hi:
+                    cap = y_hi - .05 * (y_hi - y_lo)
+                    bottoms.append(y_lo)
+                    heights.append(cap - y_lo)
+                    errs.append(0.0)
+                    a.plot(xpos[ci], cap, marker="^", color=RED, ms=2.9, zorder=6)
+                    a.text(xpos[ci] - .09, cap - .01 * (y_hi - y_lo), f"{v0:.2f}", ha="right", va="top",
+                           fontsize=5.4, color=RED, weight="bold")
+                else:
+                    bottoms.append(y_lo)
+                    heights.append(v0 - y_lo)
+                    errs.append(sd)
+            a.bar(xpos, heights, .128, bottom=bottoms,
+                  yerr=errs if any(e > 0 for e in errs) else None,
                   error_kw=dict(capsize=1.2, elinewidth=.65, capthick=.6), **fmt)
             handles.append(Patch(label=label, **fmt))
-        a.set_xticks(range(len(C)), C)
+        a.set_ylim(y_lo, y_hi)
+        a.set_xticks(range(len(C)), cticks, fontsize=6.4)
         a.set_xlim(-.54, 4.54)
-    f.legend(handles=handles, loc="center", bbox_to_anchor=(.5, .432), ncol=3, fontsize=6.55,
-             handlelength=1.2, columnspacing=1.05)
+    f.legend(handles=handles, loc="center", bbox_to_anchor=(.5, .436), ncol=3, fontsize=6.45,
+             handlelength=1.2, columnspacing=1.0)
     save(f, 1)
 
 
@@ -166,17 +206,17 @@ def probes():
     b.legend(loc="upper center", bbox_to_anchor=(.48, -.28), ncol=2, fontsize=6.25, handlelength=1.2, columnspacing=.8)
 
     # Panel (b): N1 2x2x2 Factorial decomposition on C2 & C4 (Kodak24, 95% BCa intervals)
-    ax_b = axis(f, .148, .120, .310, .275, "(b) 2×2×2 factorial 95% BCa effects", "Paired PSNR effect (dB)", "")
+    ax_b = axis(f, .185, .120, .282, .275, "(b) 2×2×2 factorial 95% BCa effects", "Paired PSNR effect (dB)", "")
     ax_b.axvline(0, color=INK, lw=.75, ls="--")
     eff_items = [
-        ("C2 · Pilot | ICL", D32["n1_factorial_effects"][K]["C2"]["ICL_pilot_main"], BLUE, "o"),
-        ("C2 · Pilot | WL-DA", D32["n1_factorial_effects"][K]["C2"]["WLDA_pilot_main"], "#388C9E", "v"),
-        ("C2 · Scram | ICL", D32["n1_factorial_effects"][K]["C2"]["ICL_scram_main"], GOLD, "s"),
-        ("C2 · WL-DA − Chu-ICL", D32["n1_factorial_effects"][K]["C2"]["Matched_WLDA_minus_ChuICL"], TEAL, "^"),
-        ("C4 · Scram | ICL", D32["n1_factorial_effects"][K]["C4"]["ICL_scram_main"], GOLD, "s"),
-        ("C4 · Pilot | Scram ICL", D32["n1_factorial_effects"][K]["C4"]["ICL_pilot_given_scram"], BLUE, "o"),
-        ("C4 · Pilot | WL-DA", D32["n1_factorial_effects"][K]["C4"]["WLDA_pilot_main"], "#388C9E", "v"),
-        ("C4 · WL-DA − Chu-ICL", D32["n1_factorial_effects"][K]["C4"]["Matched_WLDA_minus_ChuICL"], TEAL, "^"),
+        ("PA · Pilot | ICL", D32["n1_factorial_effects"][K]["C2"]["ICL_pilot_main"], BLUE, "o"),
+        ("PA · Pilot | WL-DA", D32["n1_factorial_effects"][K]["C2"]["WLDA_pilot_main"], "#388C9E", "v"),
+        ("PA · Scram | ICL", D32["n1_factorial_effects"][K]["C2"]["ICL_scram_main"], GOLD, "s"),
+        ("PA · Ours − Matched ICL", D32["n1_factorial_effects"][K]["C2"]["Matched_WLDA_minus_ChuICL"], TEAL, "^"),
+        ("I/Q · Scram | ICL", D32["n1_factorial_effects"][K]["C4"]["ICL_scram_main"], GOLD, "s"),
+        ("I/Q · Pilot | Scram ICL", D32["n1_factorial_effects"][K]["C4"]["ICL_pilot_given_scram"], BLUE, "o"),
+        ("I/Q · Pilot | WL-DA", D32["n1_factorial_effects"][K]["C4"]["WLDA_pilot_main"], "#388C9E", "v"),
+        ("I/Q · Ours − Matched ICL", D32["n1_factorial_effects"][K]["C4"]["Matched_WLDA_minus_ChuICL"], TEAL, "^"),
     ]
     ys = np.arange(len(eff_items))[::-1]
     ax_b.axhspan(-.45, 3.48, color="#EDF3F7", zorder=-2)
@@ -191,7 +231,7 @@ def probes():
     # Panel (c): N4 Confounder-free independently trained OFDM benchmark (legend placed outside below!)
     ax_c = axis(f, .548, .148, .425, .247, "(c) Independently trained single-carrier & OFDM", "", PSNR)
     ofdm_conds = ["C2", "OFDM_Rapp", "OFDM_SoftLimiter", "OFDM_IQ"]
-    ofdm_xlabels = ["C2 (SC)", "OFDM\nRapp", "OFDM\nSoftLim", "OFDM\nI/Q"]
+    ofdm_xlabels = ["SC\nRapp PA", "OFDM\nRapp", "OFDM\nSoftLim", "OFDM\nI/Q"]
     ofdm_bars = [
         ("Chu4_WLDA", "2D Chu-4Ring (0 dB)", BLUE, ""),
         ("Chu1_WLDA", "1-Ring 2D Chu (0 dB)", TEAL, ".."),
@@ -278,8 +318,8 @@ def fisher():
         h.scatter(*cloud.T, depthshade=False, **opts)
         u.scatter(*cloud[:, :2].T, **opts)
         v.scatter(*cloud[:, 1:].T, **opts)
-        handles.append(Line2D([], [], ls="", color=opts["color"], marker=opts["marker"], ms=4, label=c))
-    f.legend(handles=handles, ncol=5, loc="center", bbox_to_anchor=(.518, .172), handlelength=.7, columnspacing=.69)
+        handles.append(Line2D([], [], ls="", color=opts["color"], marker=opts["marker"], ms=4, label=CHAN_SHORT[c]))
+    f.legend(handles=handles, ncol=5, loc="center", bbox_to_anchor=(.535, .172), fontsize=6.1, handlelength=.65, columnspacing=.55)
     f.text(.685, .031, f"Validation-fitted diagnostic   ·   Three-seed Kodak mean {accuracy():.1f}%", ha="center", fontsize=6.9)
     save(f, 3)
 
@@ -288,14 +328,14 @@ def plate():
     data = json.loads((CACHE / "plate.json").read_text())
     assert data["device"] == "cpu" and data["base_seed"] == D["training"]["seeds"][0]
     f = canvas(4.05)
-    headings = ["Original", "BPG + 5G NR\nEVM-CQI, clipped LLR", "Hua-ICL\n(Gauss)", "Chu-ICL\n(matched pilot)",
-                "Ours\n" + r"($\alpha=0$)", "WL-DA + LoRA\n" + r"($\alpha=1$)"]
+    headings = ["Original", "BPG + 5G NR\nEVM-CQI, clipped LLR", "SwinJSCC + ICL\n(Gauss)", "ICL + Our Pilot\n(2D Chu + QPSK)",
+                "Ours\n" + r"($\alpha=0$)", "+ Perc. LoRA\n" + r"($\alpha=1$)"]
     for j, (stem, c, x, y) in enumerate([("kodim08", "C2", 548, 220), ("kodim23", "C3", 115, 166)]):
         top = .885 - .439 * j
         for i, (key, title) in enumerate(zip(["src", "bpg", "icl", "chu_icl", "det_a0", "perc_a1"], headings)):
             left = .004 + i * .166
             if not j:
-                f.text(left + .08, .948, title, ha="center", va="center", fontsize=6.9, weight="bold",
+                f.text(left + .08, .948, title, ha="center", va="center", fontsize=6.8, weight="bold",
                        color=[INK, RED, GOLD, TEAL, BLUE, ORANGE][i])
             pic = np.asarray(Image.open(CACHE / f"{stem}_{key}.png"))
             assert pic.shape == (512, 768, 3)
@@ -310,15 +350,15 @@ def plate():
                 ps, lp = data["images"][stem][key]
                 label = f"{ps:.2f} / {lp:.4f}"
             else:
-                label = f"{stem}   ·   {c}"
-            f.text(left + .08, top - .419, label, ha="center", va="center", fontsize=7.3, weight="bold" if not i else "normal")
+                label = f"{stem} · {CHAN_SHORT[c]}"
+            f.text(left + .08, top - .419, label, ha="center", va="center", fontsize=7.2, weight="bold" if not i else "normal")
     save(f, 4)
 
 
 def control():
     f = canvas(3.11)
     tags = [L, G, H, W]
-    legend(f, tags, .655, .93, 4, fontsize=6.8, columnspacing=.88)
+    legend(f, tags, .655, .93, 4, fontsize=6.45, columnspacing=.75)
     f.text(.17, .948, r"(a) One model, increasing $\alpha$", weight="bold", ha="center", fontsize=7.6)
     f.text(.17, .872, r"$0\,\rightarrow\,0.25\,\rightarrow\,0.5\,\rightarrow\,0.75\,\rightarrow\,1$", ha="center")
     for i, m in enumerate([3, 2]):
@@ -327,20 +367,20 @@ def control():
         for c, color, mark in [("C2", BLUE, "o"), ("C4", RED, "^")]:
             vals = np.array([D["alpha"][c][k] for k in sorted(D["alpha"][c], key=float)])
             a.errorbar(vals[:, 0, 0], vals[:, m, 0], xerr=vals[:, 0, 1], yerr=vals[:, m, 1],
-                       marker=mark, color=color, lw=1, elinewidth=.65, ms=3, label=c, capsize=1)
+                       marker=mark, color=color, lw=1, elinewidth=.65, ms=3, label=CHAN_SHORT[c], capsize=1)
             a.plot(vals[0, 0, 0], vals[0, m, 0], marker=mark, zorder=5, ms=4.3, mec=color, mfc="white")
         a.yaxis.set_major_locator(MaxNLocator(3))
         a.set_xticks([26.3, 27, 27.7])
         if not i:
             a.tick_params(labelbottom=False)
-    f.legend(*a.get_legend_handles_labels(), loc="center", bbox_to_anchor=(.187, .035), ncol=2)
-    a = axis(f, .406, .22, .234, .521, "(b) C2 · multi-rate", "Nominal CBR")
+    f.legend(*a.get_legend_handles_labels(), loc="center", bbox_to_anchor=(.187, .035), ncol=2, fontsize=6.5)
+    a = axis(f, .406, .22, .234, .521, "(b) Rapp PA · multi-rate", "Nominal CBR")
     ks = sorted({k for k, r in D["rates"]})
     for t in tags:
         trend(a, range(len(ks)), [row("C2" if k == 32 else f"C2_k{k}_R4", t) for k in ks], t)
     a.set_xticks(range(len(ks)), [f"1/{1536 // k}" for k in ks])
     a.margins(x=.15)
-    a = axis(f, .745, .458, .231, .283, "(c) C5 · stale CQI")
+    a = axis(f, .745, .458, .231, .283, "(c) Multipath · stale CQI")
     sweep(a, "stale", tags)
     a.tick_params(labelbottom=False)
     a.yaxis.set_major_locator(MaxNLocator(3))
@@ -356,7 +396,7 @@ def scaling():
     tags = [L, H, W]
     legend(f, tags, .5, .932, 3)
     rs = sorted({r for k, r in D["rates"]})
-    a = axis(f, .08, .26, .23, .486, "(a) C2, C4, C5", "Pilots per frame")
+    a = axis(f, .08, .26, .23, .486, "(a) Impaired-link mean", "Pilots per frame")
     for t in tags:
         vals = []
         for r in rs:
