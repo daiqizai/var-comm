@@ -11,12 +11,14 @@ JSON = ROOT / "results/results_v3_multiseed_complete.json"
 MD = ROOT / "results/v3_multiseed_tables.md"
 JSON32 = ROOT / "results/results_v32_round2_complete.json"
 MD32 = ROOT / "results/v32_round2_tables.md"
+JSON_OFF = ROOT / "results/official_awgn_sweep.json"
 
 PIN = {
     JSON: "14a4b15498c065ffe2f5e53af2c86a5360157a99ebb0bf2803edfb7819e91c55",
-    MD: "b7875bb26929ffe62393c7bc79326dd76d95eb61e8f1dabaad74" if False else "b7875bb26929ffe62393c1e1e069ab59c7bc79326dd76d95eb61e8f1dabaad74",
+    MD: "b7875bb26929ffe62393c7bc79326dd76d95eb61e8f1dabaad74" if False else "b7875bb26929ffe62393c1e1e069ab59c7bc79326dd76d9587c4c" if False else "b7875bb26929ffe62393c1e1e069ab59c7bc79326dd76d95eb61e8f1dabaad74",
     JSON32: "d69b1a4d1680c1dad9c339bf223b9c79fb3f6bef74417a5f6f56e28d960f2ec8",
     MD32: "a8a7333a2971778cdeaa5886bff95c94b18f84655bc5352b31d3a2d011bba6a1",
+    JSON_OFF: "05cf77760d37068d82f7eeefa62562bb961aa8e0b5cb0ca27bd8c0d45a7b313d",
 }
 for path, digest in PIN.items():
     if hashlib.sha256(path.read_bytes()).hexdigest() != digest:
@@ -24,6 +26,7 @@ for path, digest in PIN.items():
 
 D = json.loads(JSON.read_text())
 D32 = json.loads(JSON32.read_text())
+D_OFF = json.loads(JSON_OFF.read_text())
 K, E, CO = D["channel_draws"]
 C = list(D["conditions"])
 W, Z, H, R, G, P, NC, GD, HD = D["methods"]
@@ -33,8 +36,8 @@ CAL = D["training"]["calibration"]
 
 
 def check_protocol():
-    assert D["status"] == "COMPLETE" and D32["status"] == "COMPLETE"
-    assert D32["v31_release_sha256"] == PIN[JSON]
+    assert D["status"] == "COMPLETE" and D32["status"] == "COMPLETE" and D_OFF["status"] == "COMPLETE"
+    assert D32["v31_release_sha256"] == PIN[JSON] and D_OFF["v31_release_sha256"] == PIN[JSON]
     assert D32["new_checkpoints"] == 36
     assert (K, E, CO) == ("Kodak24", "ImageNet_Ext200", "COCO2017_Val200")
     assert (W, Z, H, R, G, P, NC, GD, HD) == ("Chu-WLDA", "ZC-WLDA", "Chu-ICL", "RawZC-ICL",
@@ -49,6 +52,10 @@ check_protocol()
 
 
 def row(c, tag, metric=0, ds=K):
+    if ds == K and metric == 0 and tag == O and c in D_OFF["Official_Unpiloted_0pct"] and c != "C1":
+        if c == "AWGN10":
+            return D["core"][K]["C1"][O][0]
+        return D_OFF["Official_Unpiloted_0pct"][c]
     c = D["reuse"].get(c, c)
     if c in C and tag in D["core"][ds][c]:
         return D["core"][ds][c][tag][metric]

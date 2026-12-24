@@ -42,7 +42,7 @@ STYLE = {
     L: ("SwinJSCC + LMMSE", GRAY, "x", ":"),
     B: ("BPG + 5G NR (EVM-CQI)", RED, "P", "-"),
     P: ("+ Perc. LoRA", ORANGE, "d", "-"),
-    O: ("SwinJSCC (Official, 0% pilot)", INK, "*", "None"),
+    O: ("SwinJSCC (Official, 0% pilot)", INK, "*", "--"),
     KN: ("Known-PA Bussgang + ZC", GRAY, "x", ":"),
     "NLG": ("Bayes NL-Genie", INK, "+", ":"),
     "ZC_Scram_ICL": ("ICL + QPSK (1-Ring ZC)", VIOLET, "D", ":"),
@@ -84,9 +84,9 @@ def save(f, n):
 
 def style(t):
     label, color, marker, ls = STYLE[t]
-    return dict(color=color, marker=marker, ls=ls, ms=5.8 if t == O else 3.2,
+    return dict(color=color, marker=marker, ls=ls, ms=4.3 if t == O else 3.2,
                 mfc=color if t in (W, "JS", O) else "white", mew=.8,
-                lw=1.35 if t in (W, "JS") else 1.0, label=label)
+                lw=1.35 if t in (W, "JS") else (.95 if t == O else 1.0), label=label)
 
 
 def legend(f, tags, x, y, n, **kw):
@@ -117,7 +117,7 @@ def main_plot():
         a = axis(f, .067 + i * .331, .572, .255, .248, title, "SNR (dB)" if i == 0 else "IBO (dB)", PSNR if i == 0 else "")
         sweep(a, group, tags)
         if not i:
-            trend(a, [D["conditions"]["C1"][1]], [row("C1", O)], O)
+            trend(a, AX["AWGN"], [row(f"AWGN{v}", O) for v in AX["AWGN"]], O)
     bars = [B, L, G, R, W, P]
     cticks = ["AWGN", "Rapp\nPA", "Impul-\nsive", "I/Q\nSkew", "Stale\nFading"]
     for i, (ds, m, title, y, hb, ybounds) in enumerate([
