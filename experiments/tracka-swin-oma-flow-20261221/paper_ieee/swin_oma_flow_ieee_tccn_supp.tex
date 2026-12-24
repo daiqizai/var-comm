@@ -9,7 +9,7 @@
 \maketitle
 
 \section*{Overview}
-This supplemental document provides the complete three-dataset $2\times 2\times 2$ factorial PSNR tables across all five core wireless channels (Table~\ref{tab:s_factorial}), the complete five-channel external generalization tables on ImageNet-Ext200 and COCO-Val200 (Table~\ref{tab:s_tasks}), and the full Kodak24 perceptual LoRA head endpoint controls alongside in-band $[32,10,12]$ BCH-coded 10-bit automatic gain control (AGC) decoding error counts (Tables~\ref{tab:s_heads}--\ref{tab:s_agc}).
+This supplemental document provides the complete three-dataset $2\times 2\times 2$ factorial PSNR tables across all five core wireless channels (Table~\ref{tab:s_factorial}), the complete five-channel external generalization tables on ImageNet-Ext200 and COCO-Val200 (Table~\ref{tab:s_tasks}), the full Kodak24 perceptual LoRA head endpoint controls and in-band $[32,10,12]$ BCH-coded 10-bit automatic gain control (AGC) decoding error counts (Tables~\ref{tab:s_heads}--\ref{tab:s_agc}), and the full unseen normalized Saleh TWT input back-off (IBO) sweep (Table~\ref{tab:s_saleh}).
 
 \begin{table*}[!t]
 \centering\scriptsize
@@ -165,5 +165,22 @@ Fading & Hard BCH & $24.657\pm0.163$ & 65 & 73 & 68\\
 Fading & Rep3 & $25.012\pm0.089$ & 78 & 70 & 77\\
 \bottomrule\end{tabular*}
 \end{table}
+
+\begin{table*}[!t]
+\centering\scriptsize
+\caption{Unseen normalized Saleh TWT Kodak24 PSNR (dB) across IBO at 12~dB SNR ($k=32$, $R=4$; mean $\pm$ seed SD over three seeds for learned equalizers).}\label{tab:s_saleh}
+\setlength{\tabcolsep}{2pt}\renewcommand{\arraystretch}{0.94}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lcccc@{}}\toprule
+Receiver / Policy & IBO 0 dB & IBO 1 dB & IBO 3 dB & IBO 6 dB\\ \midrule
+BPG + 5G NR (Pilot-CQI) & $15.06$ & $14.04$ & $19.73$ & $24.45$\\
+BPG + 5G NR (EVM-CQI) & $26.10$ & $26.33$ & $27.04$ & $27.57$\\
+SwinJSCC + LMMSE & $24.51$ & $24.99$ & $25.83$ & $26.80$\\
+SwinJSCC + ICL (Gauss) & $24.44\pm0.09$ & $24.93\pm0.08$ & $25.82\pm0.06$ & $26.85\pm0.04$\\
+SwinJSCC + ICL (ZC) & $24.62\pm0.02$ & $25.10\pm0.02$ & $25.98\pm0.02$ & $27.00\pm0.02$\\
+ICL + Our Pilot & $24.55\pm0.03$ & $25.03\pm0.03$ & $25.92\pm0.03$ & $27.00\pm0.02$\\
+WL-DA (1-Ring ZC) & $24.69\pm0.03$ & $25.10\pm0.03$ & $25.86\pm0.03$ & $26.91\pm0.01$\\
+Ours & $24.68\pm0.05$ & $25.09\pm0.05$ & $25.85\pm0.03$ & $26.91\pm0.02$\\
+\bottomrule\end{tabular*}
+\end{table*}
 
 \end{document}

@@ -112,9 +112,9 @@ def main_plot():
     # Top row compares Ours cleanly against true external baselines (ablations live in Fig. 3)
     tags = [B, L, G, R, W]
     legend(f, [O, *tags], .5, .950, 3, fontsize=6.5, columnspacing=1.0)
-    for i, (group, title) in enumerate(zip(["AWGN", "Rapp", "Saleh"],
-            ["(a) AWGN channel", "(b) Rapp SSPA + AM/PM (12 dB)", "(c) Unseen Saleh TWT (12 dB)"])):
-        a = axis(f, .067 + i * .331, .572, .255, .248, title, "SNR (dB)" if i == 0 else "IBO (dB)", PSNR if i == 0 else "")
+    for i, (group, title) in enumerate(zip(["AWGN", "Rapp", "Middleton"],
+            ["(a) AWGN channel", "(b) Rapp SSPA + AM/PM (12 dB)", "(c) Middleton-A impulsive noise"])):
+        a = axis(f, .067 + i * .331, .572, .255, .248, title, "SNR (dB)" if i in (0, 2) else "IBO (dB)", PSNR if i == 0 else "")
         sweep(a, group, tags)
         if not i:
             trend(a, AX["AWGN"], [row(f"AWGN{v}", O) for v in AX["AWGN"]], O)

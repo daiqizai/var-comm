@@ -364,6 +364,27 @@ def supp_tables():
         rf"Kodak24 in-band $[32,10,12]$ BCH-coded 10-bit frame AGC ($5/256=1.953\%$ total non-payload slots). Last three columns count header errors per {n} frames across seeds 1--3 (assuming independent frames within each fixed seed, a zero-error count has rule-of-three 95\% upper bound $3/{n}={300/n:.3f}\%$).",
         ["Channel", "Decoder", "PSNR (dB)", "S1", "S2", "S3"], rows[:-1], compact=True
     )
+
+    saleh_ibos = D["sweep_axes"]["Saleh"]
+    saleh_rows = []
+    for tag, lbl in [
+        ("BPG_pilot", "BPG + 5G NR (Pilot-CQI)"),
+        (B, "BPG + 5G NR (EVM-CQI)"),
+        (L, LABEL[L]),
+        (G, LABEL[G]),
+        (R, LABEL[R]),
+        (H, LABEL[H]),
+        (Z, LABEL[Z]),
+        (W, LABEL[W]),
+    ]:
+        vals = [row(f"Saleh{x}", tag) for x in saleh_ibos]
+        fmt_cells = [pm(v, 2) if len(v) == 9 else f"${v[0]:.2f}$" for v in vals]
+        saleh_rows.append([lbl, *fmt_cells])
+    data["s_saleh"] = table(
+        "s_saleh",
+        r"Unseen normalized Saleh TWT Kodak24 PSNR (dB) across IBO at 12~dB SNR ($k=32$, $R=4$; mean $\pm$ seed SD over three seeds for learned equalizers).",
+        ["Receiver / Policy", *[f"IBO {x} dB" for x in saleh_ibos]], saleh_rows, wide=True, compact=True
+    )
     return data
 
 
