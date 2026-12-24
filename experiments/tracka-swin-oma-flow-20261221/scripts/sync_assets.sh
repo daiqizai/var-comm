@@ -13,7 +13,7 @@ mkdir -p "$EXP_DIR/checkpoints" "$EXP_DIR/weights" "$EXP_DIR/cache" "$EXP_DIR/da
 if [[ "$MODE" == "--status" ]]; then
   echo "[TrackA] Local experiment root : $EXP_DIR"
   echo "[TrackA] PFS archive root      : $PFS_ARCHIVE (exists=$([[ -d "$PFS_ARCHIVE" ]] && echo yes || echo no))"
-  echo "[TrackA] Local checkpoints     : $(find "$EXP_DIR/checkpoints" -maxdepth 1 -name '*.pt' | wc -l) .pt files (incl. 27 v31_* multi-seed ckpts)"
+  echo "[TrackA] Local checkpoints     : $(find "$EXP_DIR/checkpoints" -maxdepth 1 -name '*.pt' | wc -l) .pt files (incl. 27 v31_* + 36 v32_* multi-seed ckpts)"
   echo "[TrackA] Local Swin backbone   : $([[ -f "$EXP_DIR/weights/SwinJSCC_w_SAandRA_AWGN_HRimage_cbr_psnr_snr.model" ]] && echo present || echo fallback/missing)"
   echo "[TrackA] Local cache items     : $(find "$EXP_DIR/cache" -maxdepth 1 -type f -o -type l | wc -l) files"
   exit 0

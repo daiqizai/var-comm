@@ -1,6 +1,6 @@
 # Track A: Swin-OMA-Flow
 
-**[Dual-Domain Multi-Ring Pilot Probing and Widely-Linear Equalization for Impairment-Adaptive Image JSCC](paper_ieee/swin_oma_flow_ieee_twc.pdf)**
+**[Interpretable Dual-Domain Multi-Ring Pilot Probing, Unitary Scrambling, and Widely-Linear Equalization for Impairment-Adaptive Image JSCC](paper_ieee/swin_oma_flow_ieee_twc.pdf)** · **[Supplemental Material](paper_ieee/swin_oma_flow_ieee_tccn_supp.pdf)**
 *(Targeted at IEEE Transactions on Cognitive Communications and Networking — Discrete-Time Symbol-Level Multi-Subchannel Baseband JSCC)*
 
 ## 1. Clone & Continue Immediately
@@ -52,6 +52,7 @@ bash scripts/sync_assets.sh --push-to-pfs
 - `src/`:
   - `formal_common.py`: Portable benchmark engine, 8-metric evaluator, 320-ch Windowed Endpoint Flow, and 5G NR LDPC + BPG codec.
   - `oma_v2_models.py`: 4-ring pilot bank, $O(N)$ data-aided $2\times 2$ widely-linear circularity estimator, zero-residual gated LMMSE operator Transformer, distance-optimal `[32,10,12]` BCH-subcode in-band 10-bit AGC, detached error-magnitude heads, and Rank-24 $\alpha$-LoRA decoder.
+  - `wlda_bussgang_v3.py` & `wlda_v32_ext.py`: Canonical multi-seed V3.1/V3.2 dual-domain 4-ring Chu-CO frontend, zero-parameter second-difference null-variance JS-Smooth anchor, flexible pilot/scrambling $2\times 2\times 2$ factorial arms, PA saturation-sharpness laws (Saleh, Rapp $p\in\{1,2,4\}$, SoftLimiter, HardClipAM, Bayes NL-Genie), and C1 framing telescoping audit.
   - `swinjscc_backbone/`: Bundled pure-Python SwinJSCC (`w/ SA&RA`) encoder/decoder architecture (`0` external vendor paths).
   - `csrc/nr_decode.cpp`: Bundled 39-line C++ layered min-sum 5G NR LDPC decoder (auto-compiled on first use).
 - `configs/`:
@@ -62,7 +63,8 @@ bash scripts/sync_assets.sh --push-to-pfs
 - `scripts/`:
   - `run_phase12_train_and_eval.py`: `--stage smoke | train_baselines | train_ours | train_a11_frozen4ring | train_a11_2ring_conjorth | train_a11_hua4ring | train_all | eval_all | update_diag_a9 | update_exp_a11`.
   - `build_editable_figA0_architecture.py` & `generate_v31_publication_figures.py`: Unified CVPR/IEEE-grade editable multi-format architecture builder (standalone TikZ `.tex`, `.drawio`, `.pptx`, editable-text `.svg`, Helvetica/Times vector `.pdf`, `600-DPI .png`) and programmatic IEEE double-column (`7.16 in`) `figures4papers` figure suite (`figA0`–`figA6`).
-  - `build_ieee_latex_manuscript.py`: Programmatic `IEEEtran` LaTeX manuscript generator from `results/results_v3_multiseed_complete.json` and `scripts/ieee_v31.tex.in`.
+  - `build_ieee_latex_manuscript.py`: Programmatic `IEEEtran` LaTeX main manuscript & supplement generator from `results/results_v3_multiseed_complete.json`, `results/results_v32_round2_complete.json`, `scripts/ieee_v31.tex.in`, and `scripts/ieee_tccn_supp.tex.in`.
+  - `run_v32_round2_suite.py`: Additive multi-seed V3.2 Round-2 extension suite (36 checkpoints across N1 $2\times 2\times 2$ factorial, N4 trained & OFDM-PA-trained pilot geometries, N6 JS-Smooth broad-IRR arm, N7 Trained Anchor-Only, plus N2 PA sharpness & Bayes NL-Genie stress tests and N5 C1 framing breakdown -> `results/results_v32_round2_complete.json` & `results/v32_round2_tables.md`).
   - `build_verified_guide_tables.py`, `build_chinese_report.py` & `verify_guide_numbers.py`: Verbatim 134-row Markdown table & Chinese report generators and parity auditor.
   - `sync_assets.sh`: One-command checkpoint/cache sync utility (`--pull | --link | --status | --push-to-pfs`).
   - `run_tracka_pipeline.sh`: End-to-end verification, figure build, LaTeX compile, and pytest runner.
@@ -101,7 +103,7 @@ python scripts/run_step2_multiseed_suite.py --stage report
 python scripts/verify_step2_results.py
 ```
 
-Checkpoints are local to `checkpoints/v31_*.pt`. Per-image scores, digital choices, reference reconstructions and Fisher coordinates remain in `cache/v31/`. The report requires the full evaluation grid and matching source fingerprints. See [tables](results/v3_multiseed_tables.md) and [compact data with schema](results/results_v3_multiseed_complete.json).
+Checkpoints are local to `checkpoints/v31_*.pt` (27 runs) and `checkpoints/v32_*.pt` (36 Round-2 extension runs via `scripts/run_v32_round2_suite.py`). Per-image scores, digital choices, reference reconstructions and Fisher coordinates remain in `cache/v31/` and `cache/v32/`. The reports require the full evaluation grids and matching source fingerprints. See [V3.1 tables](results/v3_multiseed_tables.md), [V3.1 JSON](results/results_v3_multiseed_complete.json), [V3.2 Round-2 tables](results/v32_round2_tables.md), and [V3.2 Round-2 JSON](results/results_v32_round2_complete.json).
 
 ## 4. Step 3 publication build on CPU
 

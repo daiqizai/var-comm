@@ -37,13 +37,13 @@ fi
 "$PY_BIN" scripts/build_ieee_latex_manuscript.py
 
 if [[ -n "${TECTONIC_BIN:-}" && -x "$TECTONIC_BIN" ]]; then
-  (cd paper_ieee && "$TECTONIC_BIN" --only-cached --keep-logs swin_oma_flow_ieee_twc.tex)
+  (cd paper_ieee && "$TECTONIC_BIN" --only-cached --keep-logs swin_oma_flow_ieee_twc.tex && "$TECTONIC_BIN" --only-cached --keep-logs swin_oma_flow_ieee_tccn_supp.tex)
 elif [[ -x "${HOME}/.local/bin/tectonic" ]]; then
-  (cd paper_ieee && "${HOME}/.local/bin/tectonic" --only-cached --keep-logs swin_oma_flow_ieee_twc.tex)
+  (cd paper_ieee && "${HOME}/.local/bin/tectonic" --only-cached --keep-logs swin_oma_flow_ieee_twc.tex && "${HOME}/.local/bin/tectonic" --only-cached --keep-logs swin_oma_flow_ieee_tccn_supp.tex)
 elif command -v tectonic >/dev/null 2>&1; then
-  (cd paper_ieee && tectonic --only-cached --keep-logs swin_oma_flow_ieee_twc.tex)
+  (cd paper_ieee && tectonic --only-cached --keep-logs swin_oma_flow_ieee_twc.tex && tectonic --only-cached --keep-logs swin_oma_flow_ieee_tccn_supp.tex)
 elif command -v pdflatex >/dev/null 2>&1 && command -v bibtex >/dev/null 2>&1; then
-  (cd paper_ieee && pdflatex -interaction=nonstopmode swin_oma_flow_ieee_twc.tex && bibtex swin_oma_flow_ieee_twc && pdflatex -interaction=nonstopmode swin_oma_flow_ieee_twc.tex && pdflatex -interaction=nonstopmode swin_oma_flow_ieee_twc.tex)
+  (cd paper_ieee && pdflatex -interaction=nonstopmode swin_oma_flow_ieee_twc.tex && bibtex swin_oma_flow_ieee_twc && pdflatex -interaction=nonstopmode swin_oma_flow_ieee_twc.tex && pdflatex -interaction=nonstopmode swin_oma_flow_ieee_twc.tex && pdflatex -interaction=nonstopmode swin_oma_flow_ieee_tccn_supp.tex && pdflatex -interaction=nonstopmode swin_oma_flow_ieee_tccn_supp.tex)
 else
   echo "[WARN] Neither tectonic nor pdflatex+bibtex found on PATH; skipping PDF TeX compile."
 fi

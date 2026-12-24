@@ -14,8 +14,8 @@ import numpy as np
 from PIL import Image
 import pymupdf
 
-from build_ieee_latex_manuscript import PAPER, TEX, build_manuscript, values
-from v31_publication_data import ROOT, CACHE, D, FIG, PIN, K, W, Z, row, accuracy
+from build_ieee_latex_manuscript import PAPER, TEX, SUPP_TEX, build_manuscript, build_supplement, values
+from v31_publication_data import ROOT, CACHE, D, D32, FIG, PIN, K, W, Z, row, accuracy
 
 
 def sha(p):
@@ -61,6 +61,8 @@ def audit_inputs():
 def audit_paper():
     source = TEX.read_text()
     assert source == build_manuscript()
+    supp_source = SUPP_TEX.read_text()
+    assert supp_source == build_supplement()
     log = TEX.with_suffix(".log").read_text()
     blg = TEX.with_suffix(".blg").read_text()
     assert not re.search(r"^!|undefined|LaTeX Error|multiply defined|Rerun to get", log, re.I | re.M)
@@ -71,15 +73,20 @@ def audit_paper():
     keys = re.findall(r"^@\w+\{([^,]+),", (PAPER/"references.bib").read_text(), re.M)
     assert len(items) == len(keys) == 48 and sorted(items) == sorted(keys)
     abstract = re.search(r"\\begin\{abstract\}(.*?)\\end\{abstract\}", source, re.S)[1]
+    with pymupdf.open(SUPP_TEX.with_suffix(".pdf")) as sdoc:
+        stext = "\n".join(page.get_text() for page in sdoc)
+        assert len(sdoc) >= 2 and "??" not in stext and "TABLE S1" in stext
+        supp_pages = len(sdoc)
     with pymupdf.open(TEX.with_suffix(".pdf")) as doc:
         text = "\n".join(page.get_text() for page in doc)
-        assert len(doc) <= 14 and "??" not in text and "Lu Liu" in text
+        assert len(doc) <= 13 and "??" not in text and "Lu Liu" in text
         assert re.findall(r"^Fig\. (\d+)\.", text, re.M) == list("1234567")
         assert re.findall(r"^TABLE ([IV]+)$", text, re.M) == "I II III IV V VI VII".split()
-        for key in ("diff", "c2gain", "c4gain", "fmean", "fmid", "short", "speed"):
-            assert values()[key] in text
-        return dict(pages=len(doc), abstract_words=len(abstract.split()), bibliography=len(items),
-                    bibtex=blg.splitlines()[0], engine="pdfLaTeX" if "This is pdfTeX" in log else "Tectonic",
+        for key in ("ofdm_tr_ramp_gain", "icl_p_c2", "sel_gain12", "fmean", "short", "speed"):
+            assert values()[key] in text, key
+        return dict(pages=len(doc), supplement_pages=supp_pages, abstract_words=len(abstract.split()),
+                    bibliography=len(items), bibtex=blg.splitlines()[0],
+                    engine="pdfLaTeX" if "This is pdfTeX" in log else "Tectonic",
                     undefined_references=0, overfull_hbox_pt=over, figures=7, tables=7)
 
 
@@ -114,7 +121,8 @@ def audit_figures():
             assert all(font[2] != "Type3" for font in page.get_fonts())
             text = page.get_text()
             if n == 2:
-                assert all(f"{row('OFDM_Rapp', t)[0]:.2f}" in text for t in (W, "Ramp", Z))
+                assert f"{D32['n4_ofdm_table']['OFDM_Rapp']['Chu4_WLDA'][0]:.1f}" in text
+                assert f"{D32['n4_ofdm_table']['OFDM_Rapp']['Ramp4_WLDA'][0]:.1f}" in text
             if n == 3:
                 assert f"{accuracy():.1f}%" in text
             if n == 4:
@@ -132,7 +140,8 @@ def audit_figures():
 
 def main():
     report = {"inputs": audit_inputs(), "manuscript": audit_paper(), "figures": audit_figures()}
-    artifacts = [TEX, TEX.with_suffix(".pdf"), PAPER/"references.bib", *PIN,
+    artifacts = [TEX, TEX.with_suffix(".pdf"), SUPP_TEX, SUPP_TEX.with_suffix(".pdf"),
+                 PAPER/"references.bib", *PIN,
                  *sorted(FIG.glob("figA[0-6]_*.*")), *sorted((FIG/"assets").glob("kodim08*.png"))]
     report["sha256"] = {str(p.relative_to(ROOT)): sha(p) for p in artifacts}
     out = ROOT/"results/step3_publication_qa.json"
