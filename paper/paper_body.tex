@@ -1,0 +1,609 @@
+\input{tables/metrics_macros.tex}
+
+\title{Kronecker Spatial--Spectral Semantic Communication with Decoder-Free Recognition and Covariance-Matched Generative Reconstruction}
+\author{Anonymous Authors}
+\ifCLASSOPTIONonecolumn
+  \newcommand{\pairbreak}{\qquad}
+  \newcommand{\systemwidth}{0.78\textwidth}
+\else
+  \newcommand{\pairbreak}{\\}
+  \newcommand{\systemwidth}{0.90\textwidth}
+\fi
+\setlength{\dbltextfloatsep}{9pt plus 2pt minus 2pt}
+\setlength{\textfloatsep}{9pt plus 2pt minus 2pt}
+\setlength{\dblfloatsep}{8pt plus 2pt minus 2pt}
+\setlength{\floatsep}{8pt plus 2pt minus 2pt}
+\ifCLASSOPTIONonecolumn
+  \setlength{\abovedisplayskip}{3pt plus 1pt minus 1pt}
+\else
+  \setlength{\abovedisplayskip}{4pt plus 2pt minus 2pt}
+\fi
+\setlength{\belowdisplayskip}{\abovedisplayskip}
+\setlength{\belowdisplayshortskip}{\abovedisplayskip}
+\maketitle
+
+\begin{abstract}
+A wireless receiver may need to recognize a scene before reconstructing the image. We show that spatial averaging of visual tokens depends only on the spatial DC coefficient of each feature map. A two-tier Kronecker support therefore assigns more feature directions to DC than to spatial detail. At $4{,}096$ complex symbols, reducing the detail rank from $32$ to $30$ raises the pooled rank to $542$. One linear estimate feeds both a decoder-free classifier and an optional covariance-matched generative bridge. On $200$ held-out images at $4$~dB, this stream yields $\PIIStairFourKZD\%$ decoder-free Top-1 and $\PIIStairFourKPixTop\%$ decoded Top-1 with perceptual distance (LPIPS) $\PIIStairFourKLPIPS$. Across four budgets, mean LPIPS is lower than for SwinJSCC and digitally coded BPG, although pixel codecs retain a substantial peak signal-to-noise ratio advantage. With one pilot symbol at $120$~km/h on TDL-C links, accounting for channel estimation error reduces active coefficient error in all $16$ comparisons. Decoded LPIPS improves less consistently.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Semantic communication, wireless image transmission, representation autoencoders, joint source-channel coding, linear estimation, generative reconstruction.
+\end{IEEEkeywords}
+
+\section{Introduction}
+\label{sec:intro}
+
+\IEEEPARstart{A}{n} edge server may need to recognize a scene before a human requests an image. Decoding first incurs pixel synthesis and feature extraction costs on every request. A separate descriptor consumes bandwidth. We study classification, retrieval and foreground estimation directly from a single received stream that also supports reconstruction on demand.
+
+\subsubsection{Pixel-Oriented Wireless Image Transmission}
+Deep joint source-channel coding (DeepJSCC) learns a mapping between images and noisy continuous channel symbols~\cite{bourtsoulatze2019deepjscc}. Feedback~\cite{kurka2020deepjsccf}, attention~\cite{xu2021adjscc}, nonlinear transform coding~\cite{dai2022ntscc}, and rate- and signal-to-noise ratio (SNR)-adaptive SwinJSCC~\cite{yang2024swinjscc} help match this mapping to the link. Another approach transmits a Stable Diffusion variational autoencoder (SD-VAE) latent~\cite{rombach2022ldm}. Pixel losses impose no requirement of linear class separability before decoding. The available SwinJSCC and SD-VAE pipelines classify decoded pixels. We leave separately trained probes on their channel features to future work.
+
+\subsubsection{Task-Oriented and Multi-Task Communication}
+Wireless retrieval~\cite{jankowski2021wireless} and multi-task semantic communication (SemCom)~\cite{zhang2022unified} motivate evaluating the received features themselves. A representation autoencoder (RAE)~\cite{zheng2025rae} pairs a pretrained visual encoder with an image decoder. Its DINOv2 backbone with registers~\cite{oquab2024dinov2,darcet2024registers} yields $256$ vectors of dimension $768$, as many real entries as a $256\times256$ RGB image. With one complex resource element (RE) per pair, $4{,}096$ symbols convey only $1/24$ of these coordinates. A pooled descriptor and a local image patch depend on different subsets.
+
+\subsubsection{Generative Reception}
+Diffusion-assisted wireless receivers~\cite{wu2024cddm,yilmaz2024diffusionjscc,grassucci2024generative} exploit source statistics beyond linear estimation. Flow matching~\cite{lipman2023flow,liu2023rectified} can train a transformer~\cite{peebles2023dit} to refine noisy features. Under severe compression, a RePaint-style procedure~\cite{lugmayr2022repaint} can reinsert observed coefficients without learning how the wireless observations constrain missing directions. Even a conditional generator can assign excessive noise to weak eigenmodes if it treats standardized tokens as isotropic.
+
+Figure~\ref{fig:system} shows how one tensor of coefficient reliabilities serves both receiver paths.
+
+\begin{figure*}[!t]
+  \centering
+  \includegraphics[width=\systemwidth]{figures/fig1_system_architecture.pdf}
+  \caption{Single-stream visual SemCom. Path~A uses the inverse-transformed linear estimate. Path~B reuses that estimate and its reliability for image synthesis. The Path~A time is amortized over $16$ images on an A800.}
+  \label{fig:system}
+\end{figure*}
+
+We prove that pooled features depend only on spatial DC (Proposition~\ref{prop:dc}) and use this result to allocate bandwidth. Our linear minimum mean-square error (LMMSE) receiver accounts for pilot uncertainty. Its error covariance initializes an optional bridge for which we prove covariance conservation, a step-zero identity and a subspace distortion law (Propositions~\ref{prop:conservation} and~\ref{prop:rdp}). We evaluate both paths at matched payload budgets and test pilot errors on 3GPP tapped delay line (TDL-C) links.
+
+\section{System Model and Compression Losses}
+\label{sec:system}
+
+\subsection{Visual Tokens and Wireless Links}
+\label{sec:tokens}
+
+\subsubsection{Source and Bandwidth}
+Let $\mathbf I\in[0,1]^{3\times H\times W}$, with $H=W=256$. The frozen NYU DINOv2-wReg-B RAE resizes the encoder input to $224\times224$ and retains the $16\times16$ patch grid. The class and register tokens consume no REs. Let $\mathbf Z=\mathcal E_{\mathrm{RAE}}(\mathbf I)$ denote the raw patch vectors stored as $256$ rows. For a column vector $\mathbf z_\ell$ at patch $\ell$, use the pretrained mean $\bm\mu$ and diagonal inverse standard deviations $\mathbf W_{\mathrm{diag}}$ to form
+\begin{equation}
+\begin{gathered}
+  \mathbf y_\ell = \mathbf W_{\mathrm{diag}}(\mathbf z_\ell-\bm\mu),\pairbreak
+  \bm\Sigma_y = \mathbf W_{\mathrm{diag}}\bm\Sigma_z
+                       \mathbf W_{\mathrm{diag}}^\top
+       =\mathbf U_{\mathrm{eig}}\bm\Lambda\mathbf U_{\mathrm{eig}}^\top .
+\end{gathered}
+\label{eq:standard}
+\end{equation}
+Let $\mathbf Y\in\mathbb R^{16\times16\times768}$ denote the standardized tensor and $\mathcal W_{\mathrm{diag}}^{-1}$ the inverse standardization. Order the columns of $\mathbf U_{\mathrm{eig}}$ by decreasing eigenvalue $\lambda_m$. For numerical stability, eigenvalues used in utility calibration are floored at $10^{-6}\lambda_{\max}$ without modifying $\mathbf U_{\mathrm{eig}}$. Despite near-unit diagonal entries, $\bm\Sigma_y$ has eigenvalue percentiles $Q_{0.99}=4.2733$ and $Q_{0.01}=0.1785$. Their ratio $\PIIAnisoRatio\times$ measures spectral spread robustly in the presence of a nearly null direction. Here \emph{spectral} refers to features, distinct from radio subcarriers.
+
+The data channel bandwidth ratio (CBR) is $B_{\rm sym}/(3HW)$ for $B_{\rm sym}$ payload symbols. The terminals share budget-indexed supports and powers. No labels or prompts are sent.
+
+\subsubsection{Paired Rayleigh Subbands}
+A unit-power Rayleigh gain is constant over $16$ complex REs and independent across blocks. With phase compensation, normalized real coordinate $a_k$ at zero-based transmission index $k_{\rm tx}$ gives
+\begin{equation}
+  b_k = |h_{\lfloor k_{\rm tx}/32\rfloor}|\sqrt{p_k}\,a_k+w_k,
+  \qquad w_k\sim\mathcal N(0,N_0).
+\label{eq:rayleigh}
+\end{equation}
+The real model scales physical in-phase and quadrature (I/Q) components by $\sqrt{2}$. For SNR $\rho$ in dB we use $N_0=10^{-\rho/10}$ and floor $|h|$ at $10^{-3}$. Comparisons replay identical gains and noise in RE order for each image and budget, with perfect channel state information (CSI) and no pilot charge.
+
+\subsubsection{Pilot-Aided Wideband Link}
+In the $60$~km/h experiment we transmit one stream to $N_r\in\{1,2\}$ receive antennas over a TDL-C-based frequency-domain OFDM simulator~\cite{3gpp38901} using the non-line-of-sight TR~38.901 tap profile with eight subrays per tap, $0.03\tau_{\rm rms}$ Gaussian delay jitter, and nominal $300$~ns RMS delay spread. At $4.5$~GHz and $60$~km/h the maximum Doppler frequency is $250$~Hz. We use $30$~kHz subcarrier spacing, $29$ physical resource blocks (PRBs) and $14$ orthogonal frequency-division multiplexing (OFDM) symbols. Type-1 Comb-2 demodulation reference signals (DMRS)~\cite{3gpp38211} use energy-two QPSK pilots on alternate tones at zero-based symbols $2$ and $11$ ($7.14\%$ active, $14.29\%$ reserved). A fixed permutation assigns $4{,}096$ data REs to payload and $80$ to unit-energy fillers. Thus $\mathrm{CBR}_{\rm data}=0.0208$ and $\mathrm{CBR}_{\rm eff}=14\cdot29\cdot12/(3HW)\simeq0.0248$.
+The analog symbols use the New Radio (NR) grid with continuous amplitudes.
+
+A separable two-dimensional Wiener filter~\cite{hoeher1997wiener2d} interpolates the despread pilots in frequency and then in time using
+\begin{equation}
+\begin{gathered}
+  R_f(\Delta f)=(1+\mathrm j 2\pi\Delta f\,\tau_{\rm rms})^{-1},\pairbreak
+  R_t(\Delta t)=J_0(2\pi f_{\rm D}\Delta t),
+\end{gathered}
+\label{eq:wiener}
+\end{equation}
+where $J_0$ is the order-zero Bessel function. The filter supplies a per-symbol error variance replicated across data tones. The frequency correlation is an exponential delay-profile approximation to TDL-C.
+
+At $120$~km/h we retain the carrier, spacing and delay spread, with $f_D=500$~Hz and $27$ PRBs. We reserve only symbol $6$, with $162$ unit-energy pilots on even tones. The reserved and active fractions are $1/14$ and $1/28$. Of $13\cdot324=4{,}212$ data REs, $116$ carry unit-energy fillers. Thus $\mathrm{CBR}_{\rm data}$ is unchanged and $\mathrm{CBR}_{\rm eff}=14\cdot324/(3HW)\simeq0.0231$.
+
+Here independent Gaussian taps per receive branch follow the TDL-C powers and delays with temporal covariance $R_t$ in~\eqref{eq:wiener}. The simulator is diagonal in frequency and omits intercarrier interference. The Wiener filter uses the matched tap covariance in frequency. If the pilot-time estimate has variance $v$, prediction at lag $\Delta t$ scales the estimate by $R_t(\Delta t)$ and leaves error variance $1-vR_t^2(\Delta t)$ on that RE.
+
+With estimated CSI $\hat{\mathbf h}_n$, error $\mathbf e_n$, and complex input $u_n$ of nominal unit variance, payload RE $n$ gives
+\begin{equation}
+  \mathbf y_n=(\hat{\mathbf h}_n+\mathbf e_n)\sqrt{p_n}\,u_n
+                 +\mathbf w_n ,
+  \quad \mathbf w_n\sim\mathcal{CN}(\mathbf0,N_0\mathbf I_{N_r}).
+\label{eq:slot}
+\end{equation}
+Here $\mathbf y_n$ is a radio observation, distinguished by its RE index from a patch feature in~\eqref{eq:standard}.
+
+\subsection{Two Failure Modes Under Bandwidth Compression}
+\label{sec:failure}
+
+\subsubsection{Dimensionality Collapse Under Full-Grid Truncation}
+Retaining $r$ directions at $256$ spatial positions costs $128r$ symbols. At $B_{\mathrm{sym}}=1{,}024$, full-grid principal component analysis (PCA) retains $8/768$ directions. Even at infinite SNR the zero-filled standardized patch matrix has rank at most eight.
+
+A full map costs $256$ real coordinates but contributes only its DC component to spatial averaging. At $1{,}024$ symbols a $4\times4$ grid supplies $128$ such components by sacrificing detail.
+
+\subsubsection{Mismatch in Generative Completion}
+An unconditional CovAlign diffusion transformer (DiT-B)~\cite{zhu2027covalign} with RePaint-style data consistency averages full-grid reliability over spatial frequencies within each eigenmode and blends the estimate into each predicted clean state. There is no trained coupling from received to missing coefficients. At $8{,}192$ symbols and $4$~dB, this raises learned perceptual image patch similarity (LPIPS) distance~\cite{zhang2018lpips} from $0.5824$ to $0.6116$ on \textsc{Ext200} [Fig.~\ref{fig:phase}(b)].
+
+A conditional flow with endpoint $\bm\epsilon\sim\mathcal N(\mathbf0,\mathbf I)$ remains isotropic after any orthogonal rotation. Its injected variance relative to an omitted mode of variance $\lambda_m$ is $1/\lambda_m$. Tail variances of $0.15$--$0.30$ imply ratios of $3.3$--$6.7$, typically $4$--$6$ near the lower percentiles. A finite sequence of updates must remove this excess. We instead scale the endpoint noise by the unresolved energy of each coordinate.
+
+\section{Kronecker Transceiver and Anisotropic Posterior Bridge}
+\label{sec:method}
+
+\subsection{Kronecker Basis, Support and Power Allocation}
+\label{sec:basis}
+
+\subsubsection{Analysis and Synthesis}
+Use the orthonormal type-II discrete cosine transform (DCT) $\mathbf F=\mathbf F_{16}$, whose first row is constant $1/4$.
+Apply the spatial matrices separately to each channel and multiply each resulting row vector by $\mathbf U_{\mathrm{eig}}$. In tensor notation,
+\begin{equation}
+\begin{gathered}
+  \mathbf S=\mathcal T(\mathbf Y)
+      =(\mathbf F_{16}\mathbf Y\mathbf F_{16}^{\top})\mathbf U_{\mathrm{eig}},\pairbreak
+  S_{ijm}=\sum_{h,w,c}F_{ih}F_{jw}Y_{hwc}U_{cm}.
+\end{gathered}
+\label{eq:transform}
+\end{equation}
+Here $U_{cm}$ denotes an entry of $\mathbf U_{\mathrm{eig}}$. With the feature index varying fastest, the analysis matrix is $\mathbf F\otimes\mathbf F\otimes\mathbf U_{\mathrm{eig}}^\top$. Each factor is orthogonal, so transposing the factors inverts the transform and preserves squared Euclidean distance.
+
+For each coordinate $k=(i,j,m)$, estimate the second moment across $L$ training images,
+\begin{equation}
+  \Sigma_k=\max\!\left\{10^{-6},\,
+       \frac{1}{L}\sum_{\ell=1}^{L}\big(S^{(\ell)}_k\big)^2\right\}.
+\label{eq:variance}
+\end{equation}
+Unlike channel eigenvalues, this tensor $\bm\Sigma_{\mathrm{3D}}$ resolves spatial concentration. Orthogonality alone does not imply statistical independence.
+
+\subsubsection{Measuring Marginal Utility}
+Partition the eigenvectors into $24$ consecutive groups of $32$. On a validation subset, suppress group $b$ at all patches and invert the transform. Let $L_b$ denote the resulting mean LPIPS, $D_b$ the decoded DINOv2 cosine with the source, $C_b$ the pooled token cosine with the clean tokens, and $J_b$ the foreground intersection over union (IoU) defined below. With full-RAE LPIPS $L_0$ and $[x]_\epsilon=\max\{x,10^{-5}\}$, set
+\begin{equation}
+\begin{gathered}
+  V_b=[L_b-L_0+0.15(1-D_b)]_\epsilon,\pairbreak
+  M_b=[1-C_b+0.5(1-J_b)]_\epsilon .
+\end{gathered}
+\label{eq:utilitygroup}
+\end{equation}
+For $m$ in group $b$, let $d_m$ be $\lambda_m$ divided by the group mean eigenvalue, floored in the denominator at $10^{-6}$. Define $v_m=V_b d_m^{0.65}$ and $a_m^{\rm task}=M_b d_m^{0.45}$. The joint score is
+\begin{equation}
+  A_m=0.55\,\frac{v_m}{\sum_l v_l}
+        +0.45\,\frac{a_m^{\rm task}}{\sum_l a_l^{\rm task}} .
+\label{eq:utility}
+\end{equation}
+These ablations ignore interactions between groups.
+
+\subsubsection{Rectangular and Two-Tier Supports}
+Let $\mathcal M_r$ contain the top $r$ modes in utility order and $\mathcal G_g=\{0,\ldots,g-1\}^2$ for $g\in\{4,8,16\}$. The rectangular support is
+\begin{equation}
+  \mathcal A(g,r)=\mathcal G_g\times\mathcal M_r,\qquad
+  r=2B_{\rm sym}/g^2 .
+\label{eq:support}
+\end{equation}
+For $o=(0,0)$, the staircase assigns rank $r_{\rm DC}$ to the DC spine and $r_{\rm sp}$ to each detail frequency, giving
+\begin{equation}
+\begin{split}
+  \mathcal A_{\rm stair}(g,r_{\rm sp},r_{\rm DC})
+   &= (\{o\}\times\mathcal M_{r_{\rm DC}})\\
+   &\quad{}\cup((\mathcal G_g\setminus\{o\})\times\mathcal M_{r_{\rm sp}}),\\
+  2B_{\rm sym}&=r_{\rm DC}+(g^2-1)r_{\rm sp}.
+\end{split}
+\label{eq:stair}
+\end{equation}
+Ranks are integers with $1\le r_{\rm sp}\le r_{\rm DC}\le768$.
+
+\begin{proposition}[Exact pooled-semantic DC separation under two-tier staircase support]
+\label{prop:dc}
+For any standardized tensor, including a zero-filled reconstruction in the transform basis,
+\begin{equation}
+  \bar{\mathbf y}=\frac{1}{256}\sum_{h,w}\mathbf y_{h,w}
+      =\frac{1}{16}\mathbf U_{\rm eig}\mathbf S_{0,0,:}.
+\label{eq:dc}
+\end{equation}
+The map from retained coefficients to the pooled feature has rank $r_{\rm DC}$ under~\eqref{eq:stair}, irrespective of all $255$ non-DC spatial frequencies.
+\end{proposition}
+\begin{IEEEproof}
+Orthogonality gives synthesis by $\mathbf F^\top\otimes\mathbf F^\top\otimes\mathbf U_{\rm eig}$. Since the first row of $\mathbf F$ is constant $1/4$, orthogonality also gives $\mathbf1^\top\mathbf F^\top=4\mathbf e_0^\top$. Contracting each spatial axis with $\mathbf1^\top$ annuls every non-DC term and leaves the factor $4^2/256=1/16$. The retained DC columns of $\mathbf U_{\rm eig}$ are orthonormal, so their span has dimension $r_{\rm DC}$.
+\end{IEEEproof}
+
+Inverse standardization is affine, so the same separation holds before normalizing the pooled raw feature. It does not extend to local masks or guarantee classification accuracy. Relative to the equal-budget rectangle, each detail site loses
+\begin{equation}
+ r-r_{\rm sp}=\frac{r_{\rm DC}-r}{g^2-1}
+             =\frac{r_{\rm DC}-r_{\rm sp}}{g^2}.
+\label{eq:cost}
+\end{equation}
+At $B_{\rm sym}=4{,}096$ and $g=16$, removing two modes from each of $255$ sites raises DC rank from $32$ to $542$ ($16.9\times$). In increasing budget order from $1{,}024$ to $8{,}192$ by doubling, we use $(g,r_{\rm sp},r_{\rm DC})=(4,102,518)$, $(8,56,568)$, $(16,30,542)$ and $(16,62,574)$.
+
+\subsubsection{Power and Grid Selection}
+Send DC first, then details in row-major order, each in utility order. In the next equation let $r$ denote the local rank at $(i,j)$ and $\mathcal A$ the entire chosen support. Normalize $a_k=S_k/\sqrt{\Sigma_k}$ and set
+\begin{equation}
+\begin{split}
+  \bar\Sigma_{ij}&=r^{-1}\sum_{m\in\mathcal M_r}\Sigma_{ijm},\\
+  w_{ijm}&=\bar\Sigma_{ij}^{\,0.20}\max\{A_m,10^{-8}\}^{0.42},\\
+  p_k&=|\mathcal A|w_k\bigg/\sum_{l\in\mathcal A} w_l .
+\end{split}
+\label{eq:power}
+\end{equation}
+The active powers have unit mean and require no instantaneous transmit CSI. At $4$~dB on \textsc{Val64}, we select the rectangle maximizing $\mathcal U(g,r)=-L+0.35D+0.25R+0.25J$, with retrieval Top-1 $R$ and the scores in~\eqref{eq:utilitygroup}. Both supports reuse this $g$ across test SNRs.
+
+For~\eqref{eq:rayleigh}, each real component uses its own $p_k$. In the complex slot, form adjacent pairs $(k,l)$ in the flattened active block. Set $u_n=(a_k+\mathrm j a_l)/\sqrt{2}$ and $p_n=(p_k+p_l)/2$. At $120$~km/h we send $\sqrt{p_n}u_n$ directly. At $60$~km/h we divide by $c$ with $c^2=B_{\rm sym}^{-1}\sum_n p_n|u_n|^2$ to enforce unit slot power. The receiver uses nominal powers without receiving $c$.
+
+\subsection{CSI-Aware LMMSE and Decoder-Free Inference}
+\label{sec:lmmse}
+
+\subsubsection{Exact Complex Linear Estimator}
+Condition on $\hat{\mathbf h}_n$ and suppose the symbol is zero mean with unit variance and independent of the estimation error and data noise. Assume a zero conditional error mean and error covariance $\sigma_{e,n}^2\mathbf I_{N_r}$, with noise independent of the error. Write $q_n=\|\hat{\mathbf h}_n\|_2^2$ and $z_n=\hat{\mathbf h}_n^{\mathrm H}\mathbf y_n$. Then
+\begin{equation}
+\begin{split}
+  \mathbb E[|\hat{\mathbf h}_n^{\mathrm H}\mathbf e_n|^2
+                   \mid\hat{\mathbf h}_n]
+   &=\hat{\mathbf h}_n^{\mathrm H}
+       (\sigma_{e,n}^2\mathbf I_{N_r})\hat{\mathbf h}_n\\
+   &=\sigma_{e,n}^2q_n .
+\end{split}
+\label{eq:error}
+\end{equation}
+The trace $N_r\sigma_{e,n}^2$ would overcount directional error. Omitting conditioning, we obtain
+\begin{equation}
+\begin{gathered}
+  \mathbb E[u_n z_n^*]=\sqrt{p_n}\,q_n,\pairbreak
+  \mathbb E[|z_n|^2]=p_n q_n^2+(p_n\sigma_{e,n}^2+N_0)q_n .
+\end{gathered}
+\label{eq:moments}
+\end{equation}
+The conditional observation covariance is a scaled identity plus $p_n\hat{\mathbf h}_n\hat{\mathbf h}_n^{\mathrm H}$. Its cross-covariance with $u_n$ lies along $\hat{\mathbf h}_n$, so projecting onto $z_n$ loses no linear estimation capability. Cancelling $q_n$ in the ratio of~\eqref{eq:moments} yields
+\begin{equation}
+\begin{gathered}
+  \hat u_n=\frac{\sqrt{p_n}\,\hat{\mathbf h}_n^{\mathrm H}\mathbf y_n}
+  {p_n(\|\hat{\mathbf h}_n\|_2^2+\sigma_{e,n}^2)+N_0},\pairbreak
+  \widetilde\Gamma_n
+  =\frac{p_n\|\hat{\mathbf h}_n\|_2^2}
+  {p_n(\|\hat{\mathbf h}_n\|_2^2+\sigma_{e,n}^2)+N_0}.
+\end{gathered}
+\label{eq:lmmse}
+\end{equation}
+Both quantities vanish at $q_n=0$. Orthogonality of the linear error and estimate gives $\mathbb E|\hat u_n|^2=\widetilde\Gamma_n$ and $\mathbb E|u_n-\hat u_n|^2=1-\widetilde\Gamma_n$. Thus $\widetilde\Gamma_n$ is a fractional reduction in linear MSE with no additional antenna multiplier. These identities are exact under the stated second moments. The sample-dependent slot scaling and imperfect Wiener error model make the filter a nominal LMMSE receiver in the $60$~km/h experiment.
+
+\subsubsection{Inverse Mapping}
+Multiply the real and imaginary components of $\hat u_n$ by $\sqrt{2\Sigma_k}$ and $\sqrt{2\Sigma_l}$, respectively, and assign both coordinates reliability $\widetilde\Gamma_n$ (under the proper unit-variance model with equal I/Q variances, both real coordinates inherit the same fractional MSE reduction). For the phase-compensated real model the corresponding expressions are
+\begin{equation}
+\begin{gathered}
+  \hat S_k =\sqrt{\Sigma_k}\frac{\alpha_k b_k}{\alpha_k^2+N_0},\pairbreak
+  G_k=\frac{\alpha_k^2}{\alpha_k^2+N_0},\qquad
+     \alpha_k=|h_{\lfloor k_{\rm tx}/32\rfloor}|\sqrt{p_k}.
+\end{gathered}
+\label{eq:realmmse}
+\end{equation}
+Set both entries to zero off $\mathcal A$. Denote the resulting tensors by $\widehat{\mathbf S}_{\mathrm{MMSE}}$ and $\mathbf G=\widetilde{\bm\Gamma}_{\mathrm{3D}}$. Both paths share
+\begin{equation}
+\begin{gathered}
+  \widehat{\mathbf Y}=\mathcal T^{-1}(\widehat{\mathbf S}_{\mathrm{MMSE}}),\pairbreak
+  \widehat{\mathbf Z}=\mathcal W_{\mathrm{diag}}^{-1}(\widehat{\mathbf Y}).
+\end{gathered}
+\label{eq:inverse}
+\end{equation}
+
+\subsubsection{Path~A}
+Let $\nu(\mathbf v)=\mathbf v/\|\mathbf v\|_2$ for nonzero $\mathbf v$, with $\nu(\mathbf0)=\mathbf0$. Pool the $256$ received raw vectors to obtain $\mathbf f=\nu(\sum_\ell\hat{\mathbf z}_\ell)$. A $768$-to-$1{,}000$ linear probe predicts $\arg\max_c(\mathbf W_{\rm cls}\mathbf f+\mathbf b)_c$. We distill it on clean training features from ConvNeXt-Tiny logits~\cite{liu2022convnext}. With teacher and student softmax distributions $P_T,Q_T$ at temperature $T=2$ and teacher argmax $c^\star$, minimize
+\begin{equation}
+  0.7T^2 D_{\rm KL}(P_T\|Q_T)-0.3\log Q_1(c^\star).
+\label{eq:distill}
+\end{equation}
+For retrieval, select the largest cosine between $\mathbf f$ and the normalized clean gallery vectors. A separate spatial readout forms $\mathbf p_\ell=\nu(\hat{\mathbf z}_\ell)$ and a background vector from the outer border $\partial$ of the patch grid,
+\begin{equation}
+\begin{gathered}
+  \mathbf b_{\rm bg}=\nu\!\left(\sum_{\ell\in\partial}\mathbf p_\ell\right),
+  \qquad d_\ell=1-\mathbf p_\ell^\top\mathbf b_{\rm bg},\pairbreak
+  M_\ell=\mathbb I\{d_\ell\geq Q_{0.65}(\{d_j\}_{j=1}^{256})\}.
+\end{gathered}
+\label{eq:mask}
+\end{equation}
+The $16\times16$ mask estimates foreground by contrast with the border. We score its IoU against the same rule on clean tokens. This measures preservation of a feature-derived mask and requires no human segmentation annotations. All three readouts use zero pixel-decoder operations.
+
+\begin{figure*}[!t]
+  \centering
+  \includegraphics[width=0.93\textwidth]{figures/fig2_kronecker_phase_and_falsification.pdf}
+  \caption{Spatial and spectral allocation on \textsc{Ext200}. (a) Decoder-free classification and instance retrieval at $4$~dB for each feasible grid. (b) LPIPS before and after generative completion. (c) LPIPS and decoded Top-1 versus SNR at $8{,}192$ symbols.}
+  \label{fig:phase}
+\end{figure*}
+
+\subsection{Covariance-Matched Anisotropic Posterior Bridge}
+\label{sec:bridge}
+
+\subsubsection{Receiver Initialization}
+Path~B uses the unobserved fraction $\mathbf H=\mathbf 1-\mathbf G$ and residual variance tensor $\mathbf V=\bm\Sigma_{\mathrm{3D}}\odot\mathbf H$, where $\odot$ denotes entrywise multiplication. Given an independent local draw $\bm\xi\sim\mathcal N(\mathbf0,\mathbf I)$ reshaped to the coefficient grid and a noise temperature $\tau=\tau_{\mathrm{noise}}$, form
+\begin{equation}
+\begin{gathered}
+  \mathbf S_{\rm prior}
+    =\widehat{\mathbf S}_{\mathrm{MMSE}}
+          +\tau\sqrt{\mathbf V}\odot\bm\xi,\pairbreak
+  \mathbf X_1=\widehat{\mathbf Y}
+         +\mathcal T^{-1}\!\left(\tau\sqrt{\mathbf V}\odot\bm\xi\right).
+\end{gathered}
+\label{eq:prior}
+\end{equation}
+Here and below tensor square roots act entrywise. An omitted coefficient receives its full prior standard deviation at $\tau=1$. A transmitted coefficient receives only the fraction justified by its linear estimation error.
+
+\subsubsection{Conditional Refinement}
+Our AnisoBridge-CovAlign-DiT uses the frozen $400{,}000$-step CovAlign DiT-B~\cite{zhu2027covalign} with a null class embedding. Rank-$16$ low-rank adaptation (LoRA)~\cite{hu2022lora} modifies the attention input and output projections and both feedforward maps in each of $12$ blocks, as well as the final linear map. A token projection embeds the concatenation of $\widehat{\mathbf Y}$, $\widehat{\mathbf Y}-\mathbf X_t$, and two broadcast scalars $(\bar G_{\mathcal A},g^2/256)$, where $\bar G_{\mathcal A}$ averages active reliabilities. A second projection adds the following vector to the global conditioning through a multilayer perceptron,
+\begin{equation}
+  \mathbf m=\left(\frac{\rho}{12},\frac{\log_2 B_{\mathrm{sym}}}{14},
+         \frac{g}{16},\frac{r}{768},\bar G\right).
+\label{eq:meta}
+\end{equation}
+For the staircase, $r=2B_{\rm sym}/g^2$ here is the mean rank. The final entry averages over the entire tensor, including zeros. Both conditioning projections have zero-initialized final layers. Denote their joint inputs by $\mathcal C$ and the conditional transformer output by $f_\theta$. A learned channel gate $\mathbf a$ (\texttt{out\_gate}), broadcast over patches, produces the correction
+\begin{equation}
+\begin{split}
+  \bm\Delta_t &= \tanh(\mathbf a)\odot f_\theta(\mathbf X_t,t,\mathcal C),\\
+  \mathbf S_\Delta &=\mathcal T(\bm\Delta_t),\\
+  \mathbf S_{0|t}&=\widehat{\mathbf S}_{\mathrm{MMSE}}
+                          +(\mathbf1-\mathbf G)\odot\mathbf S_\Delta .
+\end{split}
+\label{eq:projection}
+\end{equation}
+Projection attenuates only the correction and preserves the linear estimate as the base of every update.
+
+For $K\geq1$ network function evaluations (NFE), let $s_i=1-i/K$ and $t_i=1.8s_i/(1+0.8s_i)$ for $0\leq i\leq K$. Given $\mathbf X_{t_0}=\mathbf X_1$, each update uses the same endpoint,
+\begin{equation}
+  \mathbf X_{t_{i+1}}=(1-t_{i+1})\mathcal T^{-1}(\mathbf S_{0|t_i})
+                         +t_{i+1}\mathbf X_1 .
+\label{eq:update}
+\end{equation}
+At $t_K=0$ the decoder receives the last projected prediction after inverse standardization.
+
+\begin{proposition}[Posterior covariance conservation and step-zero LMMSE identity]
+\label{prop:conservation}
+Condition on the link state $\mathcal H$ consisting of the support, gains, powers, and noise levels. Let $\mathbf s=\operatorname{vec}(\mathbf S)$ have law $\mathcal N(\mathbf0,\operatorname{diag}(\operatorname{vec}\bm\Sigma_{\mathrm{3D}}))$. Assume independent linear Gaussian observations in the normalized real coordinates with fractional error reductions $G_k$. Let $\mathcal O$ comprise these observations and $\mathcal H$. At $\tau=1$, the endpoint in~\eqref{eq:prior} has the conditional mean and covariance of $\mathbf s$ given $\mathcal O$, and its covariance given $\mathcal H$ equals the source covariance. For any observations, source law, and temperature, initializing $\mathbf a=\mathbf0$ makes the final prediction equal to $\widehat{\mathbf Y}$ for every $K\geq1$.
+\end{proposition}
+
+\begin{IEEEproof}
+Let $\mu_k=\hat S_k$ and $V_k=\Sigma_k(1-G_k)$. For an active coordinate, completing the square in the Gaussian likelihood of~\eqref{eq:rayleigh} gives
+\begin{equation}
+\begin{gathered}
+  \operatorname{Var}(S_k\mid\mathcal O)
+    =\left(\frac{1}{\Sigma_k}
+           +\frac{\alpha_k^2}{N_0\Sigma_k}\right)^{-1}=V_k,\pairbreak
+  \mathbb E[S_k\mid\mathcal O]
+    =\frac{V_k\alpha_k b_k}{N_0\sqrt{\Sigma_k}}=\mu_k .
+\end{gathered}
+\label{eq:posterior}
+\end{equation}
+For an omitted coordinate, $\mu_k=G_k=0$ and $V_k=\Sigma_k$. Independence makes the conditional covariance diagonal. Writing $\mathbf D_V=\operatorname{diag}(\operatorname{vec}\mathbf V)$ and $\mathbf D_\Sigma=\operatorname{diag}(\operatorname{vec}\bm\Sigma_{\mathrm{3D}})$, the independent draw in~\eqref{eq:prior} has conditional covariance $\mathbf D_V$ at unit temperature and adds zero conditional mean. By total covariance, with $\bm\mu_s=(\mu_k)_k$,
+\begin{equation}
+\begin{split}
+  \operatorname{Cov}(\bm\mu_s\mid\mathcal H)
+    &=\mathbf D_\Sigma-\mathbf D_V,\\
+  \operatorname{Cov}(\operatorname{vec}\mathbf S_{\rm prior}\mid\mathcal H)
+    &=\mathbf D_\Sigma-\mathbf D_V+\mathbf D_V
+      =\mathbf D_\Sigma .
+\end{split}
+\label{eq:conservation}
+\end{equation}
+Orthogonal synthesis transfers this equality to token space. Finally, $\tanh(\mathbf0)=\mathbf0$ forces $\mathbf S_\Delta=\mathbf0$ in~\eqref{eq:projection} at every call, independently of $\mathbf X_t$. Since $t_K=0$,~\eqref{eq:update} returns exactly $\mathcal T^{-1}(\widehat{\mathbf S}_{\mathrm{MMSE}})$. The frozen decoder therefore gives the same output as the no-flow receiver at training step zero.
+\end{IEEEproof}
+
+\begin{remark}
+Covariance conservation applies at initialization. It also applies to the Gaussian equivalent model obtained by replacing multiplicative CSI error by independent noise of variance $p_n\sigma_{e,n}^2+N_0$ including thermal noise. In~\eqref{eq:slot}, $\mathbf e_n u_n$ is generally dependent on the symbol. The linear error covariance remains a useful design quantity, but the exact nonlinear posterior need not be Gaussian. Neither covariance conservation after the trained updates nor monotone improvement during training follows from the proposition.
+\end{remark}
+
+\subsubsection{Learning the Residual}
+For a clean training tensor $\mathbf Y$ we draw $t$ uniformly from $[0.1,1]$ and form $\mathbf X_t=(1-t)\mathbf Y+t\mathbf X_1$ with $\tau=0.85$. Let $E_k=S_{\Delta,k}-(S_k-\hat S_k)$. The minibatch loss, indexing examples also by $k$, is
+\begin{equation}
+  \mathcal L_{\rm res}=
+  \frac{\displaystyle\sum_k H_k E_k^2/\max\{\Sigma_k,0.05\}}
+       {\displaystyle\max\{1,\sum_k H_k\}} .
+\label{eq:loss}
+\end{equation}
+The floor bounds the weight of nearly null modes. Inference weights the predicted raw residual by uncertainty.
+
+\input{tables/tab1_spatial_spectral_main.tex}
+
+\subsection{Receiver Stochasticity at Fixed Rate}
+\label{sec:rdp}
+
+Varying $\tau\in[0,1]$ costs no symbols. We distinguish coefficient distortion from perceptual quality~\cite{blau2018pdt,blau2019rdp}.
+
+\begin{proposition}[Conditional variance--distortion law]
+\label{prop:rdp}
+Let $\mathcal B$ be any nonempty coefficient subset fixed given $\mathcal H$. Assume the conditions of Proposition~\ref{prop:conservation} and let $\bm\xi$ be independent of the source and channel. Define the unresolved energy per coordinate by
+\begin{equation}
+  v_{\mathcal B}=\frac{1}{|\mathcal B|}\sum_{k\in\mathcal B}
+                     \Sigma_k(1-\widetilde\Gamma_{\mathrm{3D},k}).
+\label{eq:unresolved}
+\end{equation}
+For the restriction $\mathbf s_{\tau,\mathcal B}$ of the bridge endpoint to this subset, the mean conditional variance and source distortion are
+\begin{equation}
+\begin{gathered}
+  \frac{\operatorname{tr}\operatorname{Cov}
+     (\mathbf s_{\tau,\mathcal B}\mid\mathcal O)}{|\mathcal B|}
+      =\tau^2 v_{\mathcal B},\pairbreak
+  \frac{\mathbb E[\|\mathbf s_{\tau,\mathcal B}
+             -\mathbf s_{\mathcal B}\|_2^2\mid\mathcal O]}{|\mathcal B|}
+      =(1+\tau^2)v_{\mathcal B}.
+\end{gathered}
+\label{eq:rdplaw}
+\end{equation}
+Thus each unit of additional endpoint variance costs one unit of conditional squared error, at zero additional transmitted symbols.
+\end{proposition}
+
+\begin{IEEEproof}
+Write $S_k=\mu_k+\varepsilon_k$. By~\eqref{eq:posterior}, the conditional residual has zero mean and variance $V_k$. The local perturbation $\tau\sqrt{V_k}\xi_k$ has conditional variance $\tau^2V_k$ and zero conditional cross moment with $\varepsilon_k$. Therefore
+\begin{equation}
+\begin{split}
+  \mathbb E[(S_{{\rm prior},k}-S_k)^2\mid\mathcal O]
+    &=\mathbb E[(\tau\sqrt{V_k}\xi_k-\varepsilon_k)^2
+          \mid\mathcal O]\\
+    &=\tau^2V_k+V_k .
+\end{split}
+\label{eq:distproof}
+\end{equation}
+Summing the variances and errors over $\mathcal B$ and dividing by its cardinality gives~\eqref{eq:rdplaw}. Orthogonality preserves the energy of the corresponding synthesized subspace.
+\end{IEEEproof}
+
+For $g<16$, all $(256-g^2)768$ omitted spatial coordinates have $G_k=0$. At $\tau=0.85$ the endpoint restores $72.25\%$ of unresolved variance. On full grids, perturbations may disrupt local evidence. Even at $\tau=0$ the correction can be nonzero.
+
+Under the Gaussian observation model of Proposition~\ref{prop:conservation}, the LMMSE estimate equals the conditional mean; since the \emph{final} learned correction $\mathbf b_{\tau,\mathcal B}$ on $\mathcal B$ depends only on $\mathcal O$ and $\bm\xi$, its conditional cross moment with the source residual vanishes, giving the per-coordinate risk
+\begin{equation}
+  v_{\mathcal B}
+  +\frac{\mathbb E[\|\mathbf b_{\tau,\mathcal B}\|_2^2
+                          \mid\mathcal O]}{|\mathcal B|}.
+\label{eq:finalrisk}
+\end{equation}
+The second term need not be quadratic in $\tau$. The law does not rank decoded LPIPS or imply an optimal temperature. Algorithm~\ref{alg:receiver} summarizes both paths.
+
+\input{tables/tab2_cross_paradigm.tex}
+
+\begin{figure*}[!t]
+  \centering
+  \includegraphics[width=\ifCLASSOPTIONonecolumn 0.79\else 0.88\fi\textwidth]{figures/fig3_cross_paradigm_and_coco100.pdf}
+  \caption{(a)--(b) Rayleigh LPIPS on \textsc{Ext200} versus budget and SNR. (c) Hatched and solid green bars give decoder-free and decoded Top-1 from the same staircase stream at $4$~dB. Other bars use decoded images. (d) Human-caption alignment on \textsc{COCO100}. In panel (d), staircase markers are available only at $4$~dB. The filled marker coincides with BPG to three decimals.}
+  \label{fig:cross}
+\end{figure*}
+
+\input{tables/tab3_snr_and_kodak_coco.tex}
+
+\begin{algorithm}[!t]
+\footnotesize
+\caption{One transmission with two receiver paths}
+\label{alg:receiver}
+\begin{algorithmic}[1]
+\Require Image $\mathbf I$, budget $B_{\mathrm{sym}}$, shared tables, $K$, and $\tau$
+\State Select~\eqref{eq:support} or~\eqref{eq:stair} and compute $\mathbf S$ via~\eqref{eq:standard}, \eqref{eq:transform}.
+\State Normalize active modes and allocate power by~\eqref{eq:power}.
+\State Send I/Q pairs and estimate CSI if needed.
+\State Apply~\eqref{eq:lmmse} or~\eqref{eq:realmmse} and zero-fill off $\mathcal A$.
+\State Recover $\widehat{\mathbf Y}$ and $\widehat{\mathbf Z}$ by~\eqref{eq:inverse}.
+\State \textbf{Path A} \quad Output class, gallery match, and~\eqref{eq:mask}.
+\If{an image is requested}
+  \If{$K=0$}
+    \State \textbf{Path B} \quad $\mathbf X_{\rm out}\gets\widehat{\mathbf Y}$.
+  \Else
+    \State \textbf{Path B} \quad Form $\mathbf X_1$ via~\eqref{eq:prior}; set $\mathbf X_{t_0}\gets\mathbf X_1$.
+    \For{$i=0,\ldots,K-1$}
+      \State Predict and project $\mathbf S_{0|t_i}$ from $\mathbf X_{t_i}$ by~\eqref{eq:projection}.
+      \State Update $\mathbf X_{t_{i+1}}$ with endpoint $\mathbf X_1$ by~\eqref{eq:update}.
+    \EndFor
+    \State $\mathbf X_{\rm out}\gets\mathbf X_{t_K}$.
+  \EndIf
+  \State Output $\mathcal D_{\mathrm{RAE}}(\mathcal W_{\mathrm{diag}}^{-1}(\mathbf X_{\rm out}))$.
+\EndIf
+\end{algorithmic}
+\end{algorithm}
+
+\section{Experimental Results}
+\label{sec:results}
+
+\subsection{Data Separation, Training, and Evaluation Protocol}
+\label{sec:setup}
+
+\subsubsection{Training Protocol}
+The rectangular grid and isotropic-flow study uses the first $6{,}000$ ImageNet training images (\textsc{Train6K}). The original rectangular bridge uses the first $4{,}000$ (\textsc{Train4K}) with new moments~\eqref{eq:variance} and a separate probe. Probes use AdamW for $18$ epochs (batch $256$, learning rate $0.003$, weight decay $10^{-4}$). The paired benchmark refits the \textsc{Train4K} probe with seed $20261226$. Grid comparisons use a common probe.
+
+On a disjoint \textsc{Val64} split, the first $32$ images determine utility scores and bridge checkpoints, the first $16$ determine digital rates, and all $64$ determine grids. Every $400$ steps through step $1{,}200$, we evaluate six-step LPIPS at $4$~dB averaged over $2{,}048$, $8{,}192$, and $16{,}384$ symbols. The best mean is $0.5197$, down from $0.6399$ at initialization.
+
+Rectangular bridge training uses AdamW ($\beta_1=0.9$, $\beta_2=0.95$, decay $10^{-4}$, gradient norm limit one), cosine learning rates from $2.5\times10^{-4}$ to $2\times10^{-5}$, and uniform SNRs in $[0,12]$~dB. Grid sampling weights are $1:1:1:2:2$ by increasing budget. Batches alternate between $56$ and $48$ examples. Eight paired images in the latter contribute $0.85\,\mathrm{LPIPS}+0.20\,\ell_1$ to the logged loss. Inverse standardization disables gradients, so~\eqref{eq:loss} supplies the adapter gradients.
+
+For the staircase, we refit the moments and probe on the first $10{,}000$ images (\textsc{Train10K}). We warm-start the adapters from \textsc{Train4K} and mix $520$ staircase with $280$ rectangular batches of $48$, balanced over four budgets. AdamW uses a cosine schedule from $1.2\times10^{-4}$ to $2\times10^{-5}$. Every second step, eight examples contribute the same perceptual and pixel losses, now backpropagated through the frozen affine inverse and decoder. Every $100$ steps we evaluate mean staircase Auto LPIPS over the four budgets on the first $32$ validation images at $4$~dB. Step $600$ wins ($0.4762$).
+
+\subsubsection{Blind Evaluation}
+All RAE moment estimation, probe distillation, bridge training, and validation selection exclude all three blind test sets (\textsc{Ext200}, \textsc{Kodak24}, and \textsc{COCO100}). \textsc{Ext200} holds the last $200$ images of an external set of $400$ with ImageNet-1K labels. \textsc{Kodak24} and \textsc{COCO100} use center crops resized to $256\times256$. We take the first $100$ captioned COCO 2017 validation images in ID order with short side at least $420$ pixels. Captions serve only for scoring. Only retrieval uses a clean gallery.
+
+Rayleigh seeds are $909$, $606$, and $707$, respectively, with bridge seed $2026$. Paired percentile bootstrap $95\%$ confidence intervals (CIs) use $5{,}000$ image resamples with fixed channel draws and trained weights. Metrics include peak SNR (PSNR), multiscale structural similarity~\cite{wang2003msssim}, AlexNet LPIPS, DISTS~\cite{ding2022dists}, DINOv2 ViT-S/14 CLS cosine (distinct from the DINOv2-B RAE encoder), and CLIP image or caption cosine~\cite{radford2021clip}. Lower LPIPS and DISTS are better. Both classification paths use ground-truth labels for scoring. Decoded Top-1 uses ConvNeXt-Tiny on $224\times224$ reconstructions.
+
+\subsection{Spatial--Spectral Allocation and Generative Ablations}
+\label{sec:phase}
+
+\subsubsection{Grid Selection}
+At $4{,}096$ symbols and $4$~dB, the \textsc{Train6K} probe achieves $\PIIZDFourK\%$ Top-1 with $(g,r)=(4,512)$ versus $\PIIZDPCAFourK\%$ for full-grid PCA and $\PIIZDCeil\%$ for clean features (Table~\ref{tab:spatial_spectral_main}). The coarse grid retrieves all $200$ instances in Fig.~\ref{fig:phase}(a), yet unrefined LPIPS is $0.899$ and decoded Top-1 is zero. The DC components in~\eqref{eq:dc} preserve identity despite poor spatial detail. At the selected full grid $(16,32)$, utility-weighted Path~A preserves clean-token foreground masks better than full-grid PCA (mean IoU $0.567$ versus $0.522$).
+
+For increasing budgets $1{,}024$ through $16{,}384$ in powers of two, validation selects $(4,128)$, $(8,64)$, $(16,32)$, $(16,64)$, and $(16,128)$. At $4{,}096$ symbols, the full grid narrowly exceeds $(8,128)$ in validation utility ($-0.369$ versus $-0.382$). Its paired \textsc{Train4K} probe reaches only $3.0\%$ Top-1. The coarse-grid recognition result and the full-grid reconstruction result therefore describe different transmissions. The staircase instead retains hundreds of DC components on the selected grid [Fig.~\ref{fig:cross}(c)].
+
+\subsubsection{Generative Completion}
+RePaint uses ten updates with start time $0.5$ before time shifting with factor $3$. The isotropic flow trains rank-$16$ adapters for $1{,}800$ steps and uses eight calls. At $2{,}048$ symbols and $4$~dB it lowers LPIPS from $0.854$ to $0.626$. Full-grid RePaint reaches $0.677$. At $8{,}192$ and $16{,}384$ symbols both increase LPIPS over No-Flow in Fig.~\ref{fig:phase}(b). Deterministic AnisoBridge reaches $0.478$ and $0.425$. The objective and sampler also differ, precluding attribution solely to covariance matching.
+
+At $8{,}192$ symbols, raising SNR from $0$ to $12$~dB increases deterministic decoded Top-1 from $31.0\%$ to $64.5\%$ versus $6.0\%$ to $31.5\%$ without refinement [Fig.~\ref{fig:phase}(c)]. Both receivers supply identical Path~A features.
+
+\subsection{Matched Bandwidth and Cross-Dataset Transfer}
+\label{sec:cross}
+
+\subsubsection{Compared Links}
+Tables~\ref{tab:cross_paradigm} and~\ref{tab:snr_and_kodak_coco} use six bridge evaluations. Rectangular Auto uses $\tau=0.85$ for $g<16$ and $\tau=0$ for $g=16$. Staircase Auto uses $\tau=(0.85,0.40,0,0)$ in increasing budget order. The $0.40$ setting matches the rectangular optimum sampled on \textsc{Ext200} (Table~\ref{tab:rdp_and_nfe}), so the $2{,}048$-symbol comparison there is exploratory. PCA uses equal powers in descending eigenvalue order. No-Flow decodes the utility-weighted LMMSE estimate directly.
+
+We adapt the official DIV2K SwinJSCC model~\cite{yang2024swinjscc} (AWGN, pixel MSE) to Rayleigh links with SNR input $\max\{1,\rho\}$~dB. Its PyTorch-1.12 saturated-gate table selects $C=2B_{\rm sym}/256$ nested channels. Of the $48$ verification IDs, seven overlap \textsc{Ext200}. On the disjoint \textsc{Ext193} subset, SwinJSCC LPIPS shifts by at most $0.0049$ across budgets at $4$~dB. Rates $C=32,64$ are native. Rates $8,16$ extrapolate with conditioning fixed at $32$. SD-VAE sends low radial DCT frequencies from four $32\times32$ maps and combines repetitions above $2{,}048$ symbols. We exclude the SD-VAE PCA fit using test moments.
+
+Rayleigh systems share data budgets and nominal unit power. SwinJSCC and SD-VAE normalize each image and restore scales without signaling charges. With ensemble normalization, empirical mean transmit symbol power on \textsc{Ext200} is $1.05$--$1.08$ for rectangular utility weighting and $1.04$--$1.08$ for PCA (\textsc{Train4K}), and $1.045$--$1.074$ for staircase (\textsc{Train10K}).
+
+BPG~\cite{bellard2015bpg} uses NR low-density parity-check codes~\cite{3gpp38212}, QPSK, $25$ iterations and at most $2{,}048$ REs per block. Validation PSNR selects rate $0.25$, $0.34$, $0.50$ or $0.65$ per budget and SNR. Oversize files or any block failing CRC or exact payload checks receive an optimistic mean-RGB fallback with no header charge. At $4$~dB and $1{,}024$ symbols ($64$ bytes), source-size outage is $100\%$ on all three sets. At $2{,}048$ it is $75.5\%$ on \textsc{Ext200} and $70.8\%$ on \textsc{Kodak24}.
+
+\begin{figure*}[!t]
+  \centering
+  \includegraphics[width=\ifCLASSOPTIONonecolumn 0.75\else 0.85\fi\textwidth]{figures/fig4_rdp_nfe_tdlc_and_latency.pdf}
+  \caption{(a)--(b) Rectangular bridge temperature and NFE sweeps on \textsc{Ext200}. (c) Active coefficient NMSE and decoded LPIPS with the staircase at $4{,}096$ symbols on the first $100$ \textsc{Ext200} images, SISO TDL-C with one DMRS symbol. (d) A800 time per image for the rectangular receiver and SwinJSCC, averaged within batch.}
+  \label{fig:tradeoff}
+\end{figure*}
+
+\subsubsection{What Changes on a Single Stream}
+Block A of Table~\ref{tab:staircase_and_highdoppler} replays the rectangular baseline alongside three staircase receivers. All three use identical Path~A features. At $4$~dB, \textsc{Ext200} decoder-free Top-1 reaches $\PIIStairOneKZD\%$, $\PIIStairTwoKZD\%$, $\PIIStairFourKZD\%$ and $\PIIStairEightKZD\%$. Retrieval is $100.0\%$ at every budget on both clean galleries. Mean mask IoU falls slightly at all four budgets on \textsc{Ext200}, for example from $0.567$ to $0.561$ at $4{,}096$ symbols.
+
+Zero-shot holds the bridge fixed. Support, powers, moments and probe change jointly, so the probe and support gains cannot be separated. Only classification uses the probe. At $2{,}048$ symbols $\tau$ also changes. Holding these settings fixed, fine-tuning lowers LPIPS against zero-shot in all eight comparisons with CIs below zero. Rectangular decoded Top-1 at $8{,}192$ symbols is $49.0\%$ on replay versus $50.0\%$ in Table~\ref{tab:cross_paradigm}. All paired CIs use within-run differences.
+
+\subsubsection{Bandwidth-Dependent Ranking}
+On \textsc{Ext200} at $4$~dB, staircase LPIPS is $\PIIStairOneKLPIPS$, $\PIIStairTwoKLPIPS$, $\PIIStairFourKLPIPS$ and $\PIIStairEightKLPIPS$ [Fig.~\ref{fig:cross}(a)]. These means beat BPG with NR coding and official SwinJSCC ($C=8,16,32,64$) at every budget, and SD-VAE at the two lowest budgets. These are cross-run rankings. Decoded Top-1 on the same transmissions is $\PIIStairOneKPixTop\%$, $\PIIStairTwoKPixTop\%$, $\PIIStairFourKPixTop\%$ and $\PIIStairEightKPixTop\%$. At $4{,}096$ symbols, native SwinJSCC still achieves $\PIISwinFourKPixTop\%$ decoded Top-1 and $\PIISwinFourKPSNR$~dB PSNR versus $12.46$~dB for staircase. At $12$~dB SNR, SwinJSCC and SD-VAE also lead in LPIPS ($0.280$ and $0.150$ versus $0.427$). Increasing SNR cannot recover omitted detail modes [Fig.~\ref{fig:cross}(b)].
+
+\subsubsection{Transfer}
+The ranking changes on \textsc{Kodak24}. Staircase beats SD-VAE in mean LPIPS only at $1{,}024$ symbols. At $4{,}096$ it trails SwinJSCC ($0.513$ versus $0.500$), and at $8{,}192$ it trails both SwinJSCC and BPG. For the original rectangular bridge at $1{,}024$, the LPIPS difference against SD-VAE is $-0.0300$ (CI $[-0.0716,0.0102]$).
+
+On \textsc{COCO100} at $4$~dB and $1{,}024$ symbols, CLIP-T is $\PIIStairCocoOneK$ for staircase versus $\PIICocoOneKOursCLIPT$ for rectangular Auto, $\PIICocoOneKBPGCLIPT$ for BPG and $0.141$ for SwinJSCC. No BPG file fits the selected $64$-byte payload. At $4{,}096$ symbols, staircase and BPG both round to $\PIIStairCocoFourK$, below SwinJSCC ($0.230$) and clean RAE ($0.256$) [Fig.~\ref{fig:cross}(d)]. Agreement with one caption cannot establish preservation of every object.
+
+\input{tables/tab4_rdp_and_nfe.tex}
+
+\input{tables/tab5_tdlc_ofdm.tex}
+\input{tables/tab6_latency_vram.tex}
+
+\begin{figure*}[!t]
+  \centering
+  \includegraphics[width=0.90\textwidth]{figures/fig5_visual_comparison_plate.pdf}
+  \caption{Reconstructions at $1{,}024$ symbols and $4$~dB on \textsc{Ext200} (top) and \textsc{Kodak24} (bottom). Insets enlarge a common $48\times48$ patch selected by reference gradient energy. The final two columns share the same received coefficients.}
+  \label{fig:visual}
+\end{figure*}
+
+\input{tables/tab7_staircase_and_highdoppler.tex}
+
+\subsection{Receiver Stochasticity and Number of Function Evaluations}
+\label{sec:sweep}
+
+Table~\ref{tab:rdp_and_nfe} and Fig.~\ref{fig:tradeoff}(a) hold the spectral rank at $64$ and reuse each observation for all temperatures. At $g=8$, the minimum sampled \textsc{Ext200} LPIPS is $0.568$ at $\tau=0.40$, compared with $0.596$ at zero and $0.592$ at $0.85$. The difference between $0.85$ and zero has CI $[-0.0156,0.0082]$. The $0.85$ setting has a clearer effect for $g=4$ at $1{,}024$ symbols, reducing LPIPS from $0.798$ to $0.630$. At $g=16$ and $8{,}192$ symbols, increasing $\tau$ from zero to $0.85$ raises LPIPS by $0.0628$ (CI $[0.0569,0.0690]$) and reduces decoded Top-1 from $50.0\%$ to $25.5\%$. Rectangular Auto is therefore a compromise.
+
+In Fig.~\ref{fig:tradeoff}(b), $K=0$ bypasses refinement, whereas $\tau=0$ retains it. Four calls yield the lowest sampled LPIPS ($0.583$ and $0.470$), six give slightly higher PSNR, and ten offer no further LPIPS gain. Path~A is unchanged.
+
+\subsection{Pilot Errors, Receiver Cost and Reconstructions}
+\label{sec:radioresults}
+
+\subsubsection{Pilot Errors and Receive Diversity}
+The $60$~km/h tests in Table~\ref{tab:tdlc_ofdm} use the first $100$ images of \textsc{Ext200} and all of \textsc{Kodak24} with deterministic refinement at $(16,32)$. The naive filter sets $\sigma_{e,n}^2=0$ with the same estimated CSI. At $8$~dB on the external subset with one antenna, LPIPS is $\PIITDLCNaiveEightLPIPS$ for the naive receiver and $\PIITDLCAwareEightLPIPS$ for the aware receiver. The aware-minus-naive difference is $+0.00151$ (CI $[0.00081,0.00219]$). The predicted error variance is $0.0086$ versus empirical MSE $0.0132$. Linear optimality under nominal second moments does not ensure lower decoded LPIPS.
+
+At $0$~dB, SISO LPIPS is $0.6434$, $0.6483$ and $0.6352$ for naive, aware and perfect CSI, respectively. Aware No-Flow yields $0.7824$. With two antennas the aware bridge reaches $0.5514$. This diversity gain across separately sampled links exceeds the CSI correction.
+
+\subsubsection{One Pilot Symbol at High Doppler}
+Block B of Table~\ref{tab:staircase_and_highdoppler} uses deterministic staircase refinement at $120$~km/h. Mean transmit power is $1.062$ on the external subset and $0.979$ on \textsc{Kodak24}. Each pair shares pilot and data observations. For image $i$, let $\mathbf s_i$ and $\hat{\mathbf s}_i$ collect the clean and linearly estimated active Kronecker coefficients before refinement. We recompute normalized mean-square error
+\begin{equation}
+ \mathrm{NMSE}_{\mathcal A}
+ =\frac{\sum_i\|\hat{\mathbf s}_i-\mathbf s_i\|_2^2}
+        {\sum_i\|\mathbf s_i\|_2^2}
+\end{equation}
+on each paired image resample. $\PIIDopplerWins$ pointwise $95\%$ CIs for aware minus naive NMSE lie strictly below zero. At $12$~dB, SISO NMSE falls from $\PIIDopplerExtNaiveNMSE$ to $\PIIDopplerExtAwareNMSE$ on the external subset and from $\PIIDopplerKodakNaiveNMSE$ to $\PIIDopplerKodakAwareNMSE$ on \textsc{Kodak24}.
+
+The CSI-aware receiver yields higher mean LPIPS in all four cases at $0$~dB and three at $4$~dB. As thermal noise falls, interpolation from a single pilot time leaves a Doppler error floor. At $12$~dB the mean predicted CSI variance is $0.109$, exceeding $N_0=0.063$. At $8$~dB, mean LPIPS falls on both external links [SISO in Fig.~\ref{fig:tradeoff}(c)] but rises on both Kodak links. All four CIs include zero. At $12$~dB, LPIPS improves with CIs below zero for both external links and Kodak SISO. Kodak SIMO still shows a small increase with a CI spanning zero. Differences from the $60$~km/h study also reflect the support, training, pilot energy, normalization and channel model.
+
+\subsubsection{Receiver Cost}
+Table~\ref{tab:latency_vram} and Fig.~\ref{fig:tradeoff}(d) average $30$ synchronized A800 runs after five warm-ups, using bfloat16 autocasting for bridge and decoder. At batch one, rectangular Path~A takes $\PIIPathAMs$~ms for inverse mapping and all tasks, versus $\PIISwinClsMs$~ms for SwinJSCC (operator-equivalent $32$-channel slice) with classification and $\PIIPathBSixMs$~ms for six bridge calls with decoding. Path~A averages $0.0630$~ms at batch $16$. Timings exclude reception and equalization. Peak allocation including resident tensors is $\PIIPeakVRAMGiB$~GiB.
+
+\subsubsection{Visual Interpretation}
+Figure~\ref{fig:visual} shows the digital fallback and rectangular bridge. Path~A avoids relying on synthesized edges that may differ from the source.
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+The staircase improves pooled recognition on the same stream used for reconstruction. Fine-tuning lowers LPIPS, though pixel fidelity and local masks remain limiting factors. With sparse pilots, CSI-aware shrinkage consistently lowers coefficient NMSE. Its perceptual benefit depends on SNR and diversity.
+
+\ifCLASSOPTIONonecolumn\else
+  \IEEEtriggeratref{28}
+\fi
+\bibliographystyle{IEEEtran}
+\bibliography{references}

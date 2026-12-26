@@ -1,0 +1,161 @@
+\documentclass[crop, tikz, border=3pt]{standalone}
+\usepackage{amsmath, amssymb, amsfonts}
+\usepackage{bm}
+\usepackage{tikz}
+\usetikzlibrary{
+  arrows.meta,
+  positioning,
+  fit,
+  calc,
+  backgrounds,
+  decorations.pathreplacing
+}
+
+\tikzset{
+  stage/.style={draw=black!75, rounded corners=2pt, align=center, inner sep=4pt,
+                minimum height=1.52cm, font=\footnotesize, line width=0.5pt},
+  inp/.style  ={stage, fill=blue!12},
+  alt/.style  ={stage, fill=orange!15},
+  altd/.style ={stage, fill=orange!15, dashed},
+  proc/.style ={stage, fill=gray!15},
+  outp/.style ={stage, fill=green!15},
+  hot/.style  ={stage, fill=yellow!30, line width=0.65pt},
+  region/.style={draw, rounded corners=3pt, inner xsep=8pt, inner ysep=6pt,
+                 line width=0.55pt},
+  arr/.style  ={-{Latex[length=1.15mm,width=1.0mm]}, semithick, draw=black!80},
+  lbl/.style  ={font=\scriptsize, text=black!65, align=center},
+  rgnlbl/.style={font=\footnotesize\bfseries},
+}
+
+\begin{document}
+\begin{tikzpicture}[font=\small]
+
+% =====================================================================
+% TIER 1: TRANSMITTER ZONE (Left -> Right, uniform 1.52cm height)
+% =====================================================================
+\node[inp, text width=3.15cm] (tx_in) {
+  Source Image $\mathbf{I}$\\[-1pt]
+  {\scriptsize Frozen $\mathcal{E}_{\mathrm{RAE}}$ + $\mathcal{W}_{\mathrm{diag}}$}\\[-1pt]
+  {\scriptsize ($16{\times}16{\times}768$, $23.9{\times}$ aniso.)}
+};
+
+\node[proc, text width=3.95cm, right=1.00cm of tx_in] (tx_kron) {
+  Orthonormal Kronecker Basis\\[-1pt]
+  {\scriptsize $\mathbf{S}=(\mathbf{F}_{16}\mathbf{Y}\mathbf{F}_{16}^\top)\mathbf{U}_{\mathrm{eig}}$}\\[-1pt]
+  {\scriptsize ($\mathcal{F}_{\mathrm{2D\text{-}DCT}} \otimes \mathbf{U}_{\mathrm{eig}}$, \S III-A)}
+};
+
+\node[alt, text width=4.45cm, right=1.00cm of tx_kron] (tx_sel) {
+  Spatial--Spectral Allocation\\[-1pt]
+  {\scriptsize Grid $g{\times}g\in\{4^2,8^2,16^2\}\times r$ modes}\\[-1pt]
+  {\scriptsize Utility waterfilling $p_{u,v,m}$ ($g^2 r{=}2B_{\mathrm{sym}}$)}
+};
+
+\node[proc, text width=3.15cm, right=1.00cm of tx_sel] (tx_slot) {
+  Complex I/Q Mapper\\[-1pt]
+  {\scriptsize $B_{\mathrm{sym}}$ OFDM Data REs}\\[-1pt]
+  {\scriptsize + Type-1 Comb-2 DMRS}
+};
+
+\node[rgnlbl, text=blue!55!black, anchor=south west] (tx_title)
+  at ([yshift=5pt]tx_in.north west)
+  {Transmitter: Foundation Visual Tokenization \& Kronecker Spatial--Spectral Wireless Bottleneck (\S II-A, \S III-A)};
+
+\begin{scope}[on background layer]
+  \node[region, draw=blue!40, fill=blue!4,
+        fit=(tx_in)(tx_kron)(tx_sel)(tx_slot)(tx_title)] (zone_tx) {};
+\end{scope}
+
+\draw[arr] (tx_in.east) -- (tx_kron.west) node[midway, above=2pt, lbl] {$\mathbf{Y}$};
+\draw[arr] (tx_kron.east) -- (tx_sel.west) node[midway, above=2pt, lbl] {$\mathbf{S}$};
+\draw[arr] (tx_sel.east) -- (tx_slot.west) node[midway, above=2pt, lbl] {$\mathbf{S}_{\mathrm{act}}$};
+
+% =====================================================================
+% MIDDLE STRIP: 3GPP MULTIPATH CHANNEL & CSI-ERROR-AWARE LMMSE
+% =====================================================================
+\node[proc, text width=5.35cm, minimum height=1.55cm, anchor=north east] (ch_ofdm)
+  at ([yshift=-1.05cm]tx_slot.east |- zone_tx.south) {
+  3GPP Multipath OFDM Channel (Rayleigh / TDL-C)\\[-1pt]
+  {\scriptsize $\mathbf{y}_n=(\hat{\mathbf{h}}_n+\mathbf{e}_n)\sqrt{p_n}u_n+\mathbf{w}_n$, $60\,$km/h Vehicular Doppler}
+};
+
+\node[altd, text width=8.20cm, minimum height=1.55cm, left=1.75cm of ch_ofdm] (rx_lmmse) {
+  2D-Wiener Pilot CSI $(\hat{\mathbf{h}}_n,\sigma_{e,n}^2)$ \& CSI-Error-Aware Kronecker LMMSE (\S III-B)\\[1pt]
+  {\scriptsize $\hat{u}_n=\dfrac{\sqrt{p_n}\hat{\mathbf{h}}_n^{\mathsf{H}}\mathbf{y}_n}{p_n(\|\hat{\mathbf{h}}_n\|_2^2+\sigma_{e,n}^2)+N_0}, \qquad \tilde{\Gamma}_{3\mathrm{D}}[n]=\dfrac{p_n\|\hat{\mathbf{h}}_n\|_2^2}{p_n(\|\hat{\mathbf{h}}_n\|_2^2+\sigma_{e,n}^2)+N_0}\in[0,1]^{16\times 16\times 768}$}
+};
+
+\draw[arr] (tx_slot.south) -- (tx_slot.south |- ch_ofdm.north)
+  node[pos=0.55, left=3pt, lbl] {OFDM slot $\mathbf{x}$};
+\draw[arr] (ch_ofdm.west) -- (rx_lmmse.east)
+  node[midway, above=2pt, lbl] {$\mathbf{y},\,\mathbf{y}_{\mathrm{DMRS}}$};
+
+% =====================================================================
+% TIER 2: DUAL-PATH RECEIVER ZONE (Path A above Path B, ZERO overlap!)
+% =====================================================================
+% Path A (Top Row inside Receiver): Ultra-Fast Zero-Decoder Semantic Inference
+\node[outp, text width=12.65cm, minimum height=0.96cm, anchor=north west] (path_a)
+  at ([yshift=-2.15cm, xshift=5.65cm]tx_in.west |- rx_lmmse.south) {
+  Path~A: Zero-Decoder Semantic Inference ($0$ Pixel-Decoder FLOPs, $0.063\,$ms/img)\\[-1pt]
+  {\scriptsize Global Pool Linear 1000-Class Recognition $\big|$ Cosine Instance Retrieval $\big|$ $16{\times}16$ Dense Foreground Mask (\S III-B)}
+};
+
+% Path B (Bottom Row inside Receiver, placed explicitly 0.45cm BELOW path_a!)
+\node[alt, text width=3.95cm, minimum height=1.62cm, below=0.45cm of path_a.south west, anchor=north west] (br_prior) {
+  Covariance-Matched Prior\\[-1pt]
+  {\scriptsize $\mathbf{y}_{\mathrm{prior}}=\hat{\mathbf{y}}_{\mathrm{MMSE}}+\mathcal{T}^{-1}\!\big(\tau_{\mathrm{noise}}$}\\[-1pt]
+  {\scriptsize $\times\sqrt{\bm{\Sigma}_{3\mathrm{D}}\odot(1-\tilde{\bm{\Gamma}}_{3\mathrm{D}})}\odot\bm{\xi}\big)$}
+};
+
+\node[hot, text width=4.35cm, minimum height=1.62cm, right=0.95cm of br_prior] (br_dit) {
+  AnisoBridge-CovAlign-DiT\\[-1pt]
+  {\scriptsize Zero-init gate ($\text{step-}0\equiv\hat{\mathbf{y}}_{\mathrm{MMSE}}$)}\\[-1pt]
+  {\scriptsize Proj.: $\widehat{\mathbf{S}}_{\mathrm{MMSE}}+(1-\tilde{\bm{\Gamma}}_{3\mathrm{D}})\odot\mathbf{S}_\Delta$}
+};
+
+\node[outp, text width=2.85cm, minimum height=1.62cm, right=0.95cm of br_dit] (br_dec) {
+  Frozen $\mathcal{D}_{\mathrm{RAE}} \to \hat{\mathbf{I}}$\\[-1pt]
+  {\scriptsize $\tau_{\mathrm{noise}}\in[0,1]$}\\[-1pt]
+  {\scriptsize Zero-Bit RDP Knob}
+};
+
+% Left Hub spanning vertically from path_a.north to br_prior.south!
+\coordinate (hub_mid) at ($(path_a.north west)!0.5!(br_prior.south west)$);
+\node[proc, text width=3.10cm, minimum height=3.03cm, anchor=west] (rx_hub)
+  at ([xshift=0.25cm]tx_in.west |- hub_mid) {
+  Kronecker Inverse\\[-1pt]
+  {\scriptsize $\hat{\mathbf{y}}_{\mathrm{MMSE}}=\mathcal{T}^{-1}(\widehat{\mathbf{S}}_{\mathrm{MMSE}})$}\\[1pt]
+  {\scriptsize $\hat{\mathbf{z}}_{\mathrm{MMSE}}=\mathcal{W}_{\mathrm{diag}}^{-1}(\hat{\mathbf{y}}_{\mathrm{MMSE}})$}\\[1pt]
+  {\scriptsize + 3D Reliab.\ $\tilde{\bm{\Gamma}}_{3\mathrm{D}}$}
+};
+
+\node[rgnlbl, text=green!45!black, anchor=south west] (rx_title)
+  at ([yshift=6pt]rx_hub.north west)
+  {Receiver: Single-Stream Dual-Path Semantic Inference \& Covariance-Matched Generative Reconstruction (\S III-B--\S III-D)};
+
+\begin{scope}[on background layer]
+  \node[region, draw=green!45, fill=green!4,
+        fit=(rx_hub)(path_a)(br_prior)(br_dit)(br_dec)(rx_title)] (zone_rx) {};
+\end{scope}
+
+% Connect LMMSE down through wide corridor into left side of rx_hub
+\coordinate (corridor_y) at ($(rx_lmmse.south)!0.48!(zone_rx.north)$);
+\coordinate (left_gutter) at ([xshift=-0.42cm]zone_rx.west);
+\draw[arr, rounded corners=3pt]
+  (rx_lmmse.south) -- (rx_lmmse.south |- corridor_y)
+  -- (left_gutter |- corridor_y)
+  node[midway, above=2pt, lbl] {$(\widehat{\mathbf{S}}_{\mathrm{MMSE}},\,\tilde{\bm{\Gamma}}_{3\mathrm{D}})$}
+  |- (rx_hub.west);
+
+% Clean 1.95cm horizontal fork inside Receiver from rx_hub to Path A and Path B
+\coordinate (fork_rx) at ([xshift=0.42cm]rx_hub.east);
+\draw[semithick, draw=black!80] (rx_hub.east) -- (fork_rx);
+\draw[arr] (fork_rx) |- (path_a.west)
+  node[pos=0.75, above=2pt, lbl] {$\hat{\mathbf{z}}_{\mathrm{MMSE}}$};
+\draw[arr] (fork_rx) |- (br_prior.west)
+  node[pos=0.75, above=2pt, lbl] {$\hat{\mathbf{y}}_{\mathrm{MMSE}},\,\tilde{\bm{\Gamma}}_{3\mathrm{D}}$};
+
+\draw[arr] (br_prior.east) -- (br_dit.west) node[midway, above=2pt, lbl] {$\mathbf{x}_1$};
+\draw[arr] (br_dit.east) -- (br_dec.west) node[midway, above=2pt, lbl] {$\tilde{\mathbf{y}}_0$};
+
+\end{tikzpicture}
+\end{document}

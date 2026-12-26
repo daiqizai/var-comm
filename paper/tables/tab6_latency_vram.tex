@@ -1,0 +1,30 @@
+\begin{table}[!t]
+\centering
+\caption{Synchronized Mean Latency and Peak Allocated GPU Memory Including Resident Tensors on NVIDIA A800 ($B_{\rm sym}=4096$, 4 dB). Path B Includes ViT Decoding.}
+\label{tab:latency_vram}
+\setlength{\tabcolsep}{4.0pt}
+\ifCLASSOPTIONonecolumn\else\renewcommand{\arraystretch}{1.05}\fi
+\linespread{1}\footnotesize
+\resizebox{\ifCLASSOPTIONonecolumn 0.47\textwidth\else\columnwidth\fi}{!}{%
+\begin{tabular}{lcccc}
+\toprule
+Operator & \multicolumn{2}{c}{\textbf{ms/image}} & \multicolumn{2}{c}{\textbf{Peak GiB}} \\
+\textbf{Batch size} & \textbf{1} & \textbf{16} & \textbf{1} & \textbf{16} \\
+\midrule
+TX RAE encode & 6.8202 & 3.0172 & 1.88 & 2.22 \\
+TX Kronecker & 0.1991 & 0.0771 & 1.86 & 1.96 \\
+RX A, zero-decoder & 0.7685 & 0.0630 & 1.86 & 1.97 \\
+RX RAE ViT decode & 8.6356 & 0.7835 & 1.87 & 2.10 \\
+Bridge only, NFE 2 & 29.7592 & 1.9990 & 1.87 & 2.16 \\
+Bridge only, NFE 4 & 54.9270 & 4.2186 & 1.87 & 2.16 \\
+Bridge only, NFE 6 & 87.1726 & 5.8498 & 1.87 & 2.16 \\
+RX B, NFE 2 + ViT & 38.3489 & 2.8530 & 1.87 & 2.17 \\
+RX B, NFE 4 + ViT & 67.4482 & 4.8210 & 1.87 & 2.17 \\
+RX B, NFE 6 + ViT & 103.4855 & 6.8609 & 1.87 & 2.17 \\
+SwinJSCC decode & 10.4938 & 3.9224 & 1.97 & 3.80 \\
+ConvNeXt-Tiny & 4.7699 & 0.8516 & 1.87 & 2.12 \\
+SwinJSCC + ConvNeXt-Tiny & 15.4605 & 4.7648 & 1.97 & 3.80 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
