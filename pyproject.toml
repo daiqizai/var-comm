@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "kronecker-rae"
+version = "0.1.0"
+description = "Spatial-spectral transmission and posterior bridges for wireless visual semantic communication"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = ["numpy>=1.24", "scipy>=1.10", "torch>=2.4", "PyYAML>=6", "Pillow>=9"]
+
+[project.optional-dependencies]
+verify = ["matplotlib>=3.7", "pytest>=7"]
+experiments = [
+    "torchvision>=0.19", "transformers>=4.50,<6", "diffusers>=0.32",
+    "accelerate", "safetensors", "markupsafe", "einops", "timm>=1",
+    "lpips>=0.1.4", "DISTS-pytorch>=0.1",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["kronecker_rae*", "py3gpp*", "stage1*", "swinjscc_backbone*", "zca_rae*", "utils"]
+
+[tool.setuptools.package-data]
+"py3gpp.codes" = ["*.csv"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
