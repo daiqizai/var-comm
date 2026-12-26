@@ -64,7 +64,7 @@ def front(x, y):
     yy = np.take_along_axis(y, idx, -1)
     best = np.maximum.accumulate(yy, -1)
     good = np.concatenate([np.ones_like(xx[..., :1], bool), np.diff(best, axis=-1) > 0], axis=-1)
-    high = xx[..., 0].min(1)
+    high = xx[:, :5, 0].min(1)
     low = np.where(good, xx, np.inf).min(-1)[:, :5].max(1)
     t = np.minimum(high, (low + high) / 2)
     left = (xx >= t[:, None, None]).sum(-1) - 1

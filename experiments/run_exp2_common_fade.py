@@ -10,6 +10,7 @@ from l1l2_core.grouping import Layout, calibrate, differential, haar, joint_lmms
 from l1l2_core.metrics import Evaluator
 from l1l2_core.models import normalize
 from l1l2_core.wave import (
+    CACHE,
     OUT,
     aggregate,
     encode,
@@ -165,8 +166,17 @@ def main():
                             "rho": rho,
                             "seed": 1870 + j,
                         }
-                        if any(all(row[k] == v for k, v in key.items()) for row in result["cells"]):
+                        base_key = dict(key, rho=0.0) if (nmse == "perfect" and rho) else key
+                        cache_tag = "exp2_" + "_".join(str(v) for v in base_key.values())
+                        if (CACHE / f"{cache_tag}.npz").exists() and any(
+                            all(row[k] == v for k, v in key.items()) for row in result["cells"]
+                        ):
                             continue
+                        result["cells"] = [
+                            row
+                            for row in result["cells"]
+                            if not all(row[k] == v for k, v in key.items())
+                        ]
                         if nmse == "perfect" and rho:
                             # e=0 identically, so rho is unidentifiable. Use the same draw.
                             row = next(

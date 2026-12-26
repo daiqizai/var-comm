@@ -169,8 +169,14 @@ def evaluate():
             result["metadata"][part]["priors"][str(length)] = prior
             for name, (x, ref, z, zs) in batches.items():
                 key = {"part": part, "dataset": name, "L": length}
-                if any(all(row[k] == v for k, v in key.items()) for row in result["clean"]):
+                clean_tag = f"clean_{part}_{name}_{length}"
+                if (CACHE / f"{clean_tag}.npz").exists() and any(
+                    all(row[k] == v for k, v in key.items()) for row in result["clean"]
+                ):
                     continue
+                result["clean"] = [
+                    row for row in result["clean"] if not all(row[k] == v for k, v in key.items())
+                ]
                 clean = {}
                 for label, m, codes in [
                     ("global", g, z),
@@ -204,8 +210,16 @@ def evaluate():
                             "nmse": nmse,
                             "seed": seed,
                         }
-                        if any(all(row[k] == v for k, v in key.items()) for row in result["cells"]):
+                        cell_tag = f"exp1_{part}_{name}_{length}_{snr}_{nmse}"
+                        if (CACHE / f"{cell_tag}.npz").exists() and any(
+                            all(row[k] == v for k, v in key.items()) for row in result["cells"]
+                        ):
                             continue
+                        result["cells"] = [
+                            row
+                            for row in result["cells"]
+                            if not all(row[k] == v for k, v in key.items())
+                        ]
                         data = {}
                         for label, (w, r, p, h) in zip(
                             METHODS,

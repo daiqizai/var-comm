@@ -66,10 +66,13 @@ def base(title, subtitle):
 
 
 def finish(f, i):
+    OUT.mkdir(parents=True, exist_ok=True)
+    cache_dir = ROOT / "results/cache"
+    cache_dir.mkdir(parents=True, exist_ok=True)
     path = OUT / files[i - 1]
     for fmt in ["pdf", "png"]:
         f.savefig(path.with_suffix("." + fmt), dpi=300, facecolor="white")
-    f.savefig(ROOT / f"results/cache/preview{i}.png", dpi=95)
+    f.savefig(cache_dir / f"preview{i}.png", dpi=95)
     plt.close(f)
 
 

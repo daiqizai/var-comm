@@ -147,7 +147,10 @@ if __name__ == "__main__":
     parser.add_argument("--resume", action="store_true")
     args = parser.parse_args()
     setup()
-    if args.stage != "eval":
+    have_ckpts = all((CKPT / f"mimo{j}.pt").exists() for j in (4, 5))
+    retrained = False
+    if args.stage == "train" or (args.stage == "all" and not (args.resume and have_ckpts)):
         train()
+        retrained = True
     if args.stage != "train":
-        evaluate(args.resume)
+        evaluate(args.resume and not retrained)

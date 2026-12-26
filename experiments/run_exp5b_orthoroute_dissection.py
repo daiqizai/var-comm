@@ -94,11 +94,16 @@ def receive(code, rms, scale, s, n0, eps, lam, action, blind=False):
     # can use only the training-set estimate of the relative band energies.
     prior = (lam.expand_as(s) if blind else actual) if is_power else lam.expand_as(s)
     g = s.clamp_min(1e-7)
-    base = code * (scale / rms)
+    base = code * (scale / rms.clamp_min(1e-12))
     if is_power:
-        ratio = p / prior
+        active = actual > 0
+        p = torch.where(active, p, 0)
+        safe_prior = prior.clamp_min(1e-18)
+        safe_actual = actual.clamp_min(1e-18)
+        ratio = torch.where(active, p / safe_prior, 0)
         gain = g * ratio.sqrt()
-        base = base * expand((prior / actual).sqrt())
+        inv_scale = torch.where(active, (safe_prior / safe_actual).sqrt(), 0)
+        base = base * expand(inv_scale)
     else:
         gain = g
     # Inactive modes receive pure noise, with zero Wiener gain. A finite

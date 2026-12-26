@@ -164,9 +164,12 @@ def main():
         fontsize=10,
         color=gray,
     )
+    OUT.mkdir(parents=True, exist_ok=True)
+    cache_dir = ROOT / "results/cache"
+    cache_dir.mkdir(parents=True, exist_ok=True)
     for ext in ["pdf", "png"]:
         f.savefig(OUT / f"fig5_wave3_clinchers.{ext}", dpi=300, facecolor="white")
-    f.savefig(ROOT / "results/cache/preview5.png", dpi=95)
+    f.savefig(cache_dir / "preview5.png", dpi=95)
     plt.close(f)
 
 

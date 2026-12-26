@@ -37,7 +37,7 @@ def interpolate(x, y, target):
 def budget(x, y):
     # Midpoint of the five deployable policies' common nondominated range.
     # If disjoint, use the tightest feasible budget and mark slack explicitly.
-    hi = x.max(-1).min(-1)
+    hi = x[:, :5].max(-1).min(-1)
     lo = np.where(y == y.max(-1, keepdims=True), x, -np.inf).max(-1)[:, :5].max(-1)
     return ((hi + np.minimum(lo, hi)) / 2)[:, None, None]
 
