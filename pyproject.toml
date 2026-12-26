@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "nr-soft-ddcm"
+version = "0.1.0"
+description = "Soft reception of block-Hadamard diffusion trajectories over 5G NR"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = ["numpy>=1.24", "scipy>=1.10", "torch>=2.1", "Pillow>=9.1"]
+
+[project.optional-dependencies]
+verify = ["pytest>=7", "matplotlib>=3.7"]
+experiment = ["torchvision>=0.16", "diffusers>=0.30", "transformers>=4.48,<5", "markupsafe>=2.1", "accelerate", "lpips", "DISTS-pytorch", "timm"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+"py3gpp" = ["LICENSE"]
+"py3gpp.codes" = ["*.csv"]
+
+[tool.setuptools.data-files]
+"share/nr-soft-ddcm/csrc" = ["csrc/nr_decode.cpp"]
+"share/nr-soft-ddcm/configs" = ["configs/swin_nested_template.json"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
