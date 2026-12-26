@@ -1,0 +1,414 @@
+\input{tables/metrics_macros.tex}
+
+\title{Standard-Compatible Generative Semantic Communication via Adaptive 5G NR Trajectory Protection, Syndrome-Calibrated $O(K)$ Soft Reception, and Zero-Bit Rate--Distortion--Perception Control}
+
+\author{Anonymous Authors%
+\thanks{Manuscript prepared for submission to \emph{IEEE Journal on Selected Areas in Communications} / \emph{IEEE Transactions on Wireless Communications}. We report forward resource use separately for fixed-budget transmission and incremental redundancy.}}
+
+\maketitle
+
+\begin{abstract}
+A single erroneous codebook index can redirect a diffusion trajectory and distort the entire reconstructed image. We study how to protect these indices over a 5G New Radio (NR) link while retaining information from failed codeblocks. A frozen latent diffusion encoder groups block-Hadamard innovations into coarse, structure, and detail packets. One slow-SNR bit selects their NR low-density parity-check (LDPC) rate allocation. The receiver accounts for channel estimation error in demapping and calibrates posterior bit reliabilities using the lifted parity-check syndrome and log-likelihood magnitudes. Under a factorized bit posterior, we prove that a recursive Kronecker product computes the bipolar Walsh--Hadamard posterior mean with $K-1$ core multiplications per block. Interpolation toward the most probable atom controls the distortion--perception trade-off without extra signaling. We evaluate the system on Kodak24, ImageNet-Ext100, and COCO100, including wideband vehicular links. On Kodak24 at $0\,$dB, one optional redundancy transmission for a failed coarse packet reduces its block error rate from $\HarqTrigger\%$ to $\HarqBler\%$ and improves mean PSNR by $\HarqPSNRGain\,$dB at $\HarqOverhead\%$ average forward overhead. At a fixed $6{,}144$ QPSK resource elements, a 16-step schedule improves both PSNR and LPIPS over 28 steps at $0$ and $4\,$dB in a paired single-seed test, cutting single-image receiver time from $\RxFull$ to $\RxSixteen\,$ms on an NVIDIA A800.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Semantic communication, 3GPP 5G NR LDPC, denoising diffusion models, unequal error protection, belief-propagation calibration, Kronecker soft posterior, rate--distortion--perception trade-off.
+\end{IEEEkeywords}
+
+\section{Introduction}
+\label{sec:intro}
+
+\IEEEPARstart{W}{ireless} semantic communication (SemCom) aims to deliver visual meaning and perceptual fidelity across bandwidth- and interference-constrained radio links far below the bit-rate cliff of classical separated source and channel coding~\cite{bourtsoulatze2019deepjscc,yang2024swinjscc,grassucci2024generative}. End-to-end neural joint source-channel coding (DeepJSCC) architectures---ranging from convolutional autoencoders~\cite{bourtsoulatze2019deepjscc,kurka2020deepjsccf,xu2021adjscc} to entropy-guided nonlinear transform coding (NTSCC)~\cite{dai2022ntscc} and Swin Transformer backbones (\textsc{SwinJSCC})~\cite{yang2024swinjscc}---achieve graceful analog degradation by mapping latent features directly onto continuous-amplitude complex I/Q symbols. Yet translating continuous-amplitude DeepJSCC into commercial 3GPP 5G New Radio (NR) and emerging 6G protocol stacks remains challenging. Standard cellular transceivers enforce discrete quadrature amplitude modulation (QPSK, 16-QAM, 64-QAM), quasi-cyclic low-density parity-check (QC-LDPC) forward error correction (FEC)~\cite{richardson2018ldpc5g,3gpp38212}, and demodulation reference signal (DMRS) pilot grids~\cite{3gpp38211}, making arbitrary analog waveform injection incompatible with hardware radio-frequency chains, peak-to-average power constraints, and link-layer hybrid automatic repeat request (HARQ) interfaces~\cite{tung2022deepjsccq,bo2024joint}. Furthermore, MSE-trained neural JSCC codecs collapse toward blurry conditional-mean reconstructions at ultra-low channel bandwidth ratios (e.g., $\mathrm{CBR} \le 1/128$), degrading human perceptual quality and downstream machine recognition~\cite{blau2018pdt,yilmaz2024diffusionjscc}.
+
+Recent generative SemCom methods incorporate pretrained denoising diffusion probabilistic models (DDPMs/LDMs)~\cite{ho2020ddpm,song2021ddim,rombach2022ldm} to restore realistic visual textures under severe compression~\cite{wu2024cddm,grassucci2024generative,yilmaz2024diffusionjscc,cicchetti2024language}. Particularly promising for digital air interfaces are shared-codebook diffusion schemes such as Denoising Diffusion Codebook Models (DDCM)~\cite{ohayon2025ddcm}, where the transmitter and receiver share synchronized pseudo-random Gaussian codebooks along the reverse diffusion trajectory and exchange only compact discrete atom indices. Because the payload consists purely of compact bit packets, shared-codebook diffusion naturally aligns with 3GPP NR modulation and LDPC channel coding without training channel-specific neural encoders or decoders.
+
+However, placing a shared-codebook diffusion trajectory directly over a fading 3GPP NR physical layer exposes three coupled cross-layer bottlenecks that existing works leave unresolved:
+\begin{enumerate}
+  \item \emph{Non-stationary trajectory error amplification under hard FEC decoding:} Standard digital receivers apply hard bit slicing or discard CRC-failed codeblocks. In orthogonal or Walsh--Hadamard diffusion codebooks, even a single flipped index bit maps the selected innovation vector to a strictly orthogonal atom ($\hat{\mathbf{h}}_{\hat{k}}^\top \mathbf{h}_{k^\star}=0$), doubling squared innovation error to $2K$. Because early reverse diffusion steps establish global scene geometry and luminance whereas late steps refine local high-frequency texture, early-stage block errors trigger irreversible trajectory divergence across all subsequent UNet denoising steps, whereas static unequal error protection (UEP) wastes parity budget once early codeblocks clear the LDPC waterfall at moderate SNR.
+  \item \emph{Overconfident loopy BP posteriors and heteroscedastic CSI errors:} Feeding soft post-LDPC a-posteriori log-likelihood ratios (APP-LLRs) into the diffusion receiver avoids hard orthogonal atom poisoning, but loopy belief propagation (BP) over finite-girth 3GPP QC-LDPC graphs accumulates positive feedback cycles on undecodable blocks, producing severely miscalibrated bit confidences~\cite{guo2017calibration}. Under realistic wideband multipath OFDM with pilot-estimated channel state information (CSI), channel estimation error further induces constellation-ring-dependent heteroscedastic noise on higher-order QAM symbols, compounding BP LLR distortion.
+  \item \emph{Computational cost of soft codebook marginalization and rigid distortion--perception operating points:} Naive soft posterior averaging over a $2K$-atom dictionary costs $O(K^2)$ operations per block (or $O(K\log_2 K)$ via explicit PMF construction and fast Walsh--Hadamard transforms), and pure minimum mean-square error (MMSE) posterior averaging shrinks conditional innovation variance, forcing a rigid compromise along the rate--distortion--perception (RDP) trade-off~\cite{blau2019rdp,freirich2021wasserstein}.
+\end{enumerate}
+
+In this paper, we resolve all three bottlenecks within a unified, standard-compatible digital generative SemCom architecture (Fig.~\ref{fig:system_arch}) operating on a frozen Stable Diffusion v1.5 backbone without any channel-specific neural network training, requiring only lightweight receiver-side statistical calibration on a tiny disjoint validation set (\textsc{Cal16}). Our main contributions are summarized as follows:
+\begin{itemize}
+  \item \textbf{Trajectory Failure Diagnostics and $1$-Bit Slow-SNR-Adaptive 3GPP NR Protection:} Through controlled single-stage trajectory corruption experiments, we quantify the severe sensitivity asymmetry between early coarse, mid structural, and late detail diffusion packets. We map symmetric trajectory stages onto single-codeblock 3GPP TS~38.212 Base Graph~2 (BG2) packets and switch between trajectory-aware UEP and uniform rate matching via a $1$-bit slow-SNR indicator, reducing low-SNR coarse packet failures while avoiding high-SNR parity waste---even under $\pm 1.5\,$dB noisy SNR feedback.
+  \item \textbf{Heteroscedastic CSI-Error Demapping and Full-Graph Syndrome-Calibrated Soft BP Reception:} For realistic pilot-aided wideband OFDM slots (including 16-QAM over 3GPP TR~38.901 TDL-C vehicular channels), we pair exact heteroscedastic CSI-error-aware log-sum-exp demapping with a 4-parameter post-LDPC APP-LLR calibration model conditioned on the full lifted parity-check syndrome fraction $\eta_{\mathrm{synd},c}$ and mean LLR magnitude $\bar{\ell}_c$ on CRC-failed codeblocks, cutting held-out bit expected calibration error (ECE) from $\MZeroECE$ to $\MThreeECE$.
+  \item \textbf{Exact $O(K)$ Recursive Kronecker Posterior and Zero-Bit Continuous RDP Control:} Exploiting the rank-1 tensor factorization of Walsh--Hadamard rows and product bit posteriors, we prove (\textbf{Proposition~\ref{prop:kronecker}}) that the exact $2K$-atom soft posterior mean requires only $K-1$ core multiplications per block ($1{,}029\times$ fewer operations than $O(K^2)$ dense marginalization with zero $K\times K$ dictionary storage, achieving a $\KronCPUSpeedup\times$ CPU speedup over dense evaluation and outperforming $O(K\log_2 K)$ FWHT marginalization on GPU at $\KronGPUMs\,$ms per image while agreeing to $<10^{-5}$). Furthermore, we prove the conditional variance shrinkage law (\textbf{Proposition~\ref{prop:rdp}}) and introduce a zero-extra-bit receiver interpolator $\mathbf{z}_\gamma = \bar{\mathbf{z}} + \gamma(\hat{\mathbf{z}}_{\mathrm{MAP}}-\bar{\mathbf{z}})$ that continuously steers reconstructions between pixel fidelity ($\gamma=0$), an empirically selected interior operating point ($\gamma=0.75$), and sharp perceptual realism ($\gamma=1$).
+  \item \textbf{Cross-paradigm evaluation.} On Kodak24, ImageNet-Ext100 and COCO100 we compare digital BPG and quantized SD-VAE, analog SD-VAE and pretrained SwinJSCC. We also test four bandwidth ratios, QPSK and 16-QAM, and TDL-C vehicular channels.
+  \item \textbf{Retransmission and latency.} We compare incremental redundancy for coarse and detail packets. At fixed bandwidth, we also measure how the number of UNet steps and source bits affects receiver time and decoded image quality.
+\end{itemize}
+
+\begin{figure*}[!t]
+  \centering
+  \includegraphics[width=0.98\textwidth]{figures/fig1_system_architecture.pdf}
+  \caption{Overall architecture of the proposed standard-compatible generative SemCom transceiver. A frozen latent diffusion trajectory is decomposed via closed-loop block-Hadamard DDCM into three equal-payload stage packets ($3\times 1{,}408$ bits at $\mathrm{CBR}=1/128$), encoded via $1$-bit slow-SNR-adaptive 3GPP TS~38.212 QC-LDPC and QPSK/16-QAM over multipath OFDM slots with Type-1 Comb-2 DMRS pilots. The receiver performs heteroscedastic CSI-error-aware demapping, 25-iteration layered BP decoding, full-graph syndrome- and dispersion-aware APP calibration ($M_3$), exact $O(K)$ recursive Kronecker soft posterior estimation, and zero-bit continuous RDP interpolation $\mathbf{z}_\gamma$.}
+  \label{fig:system_arch}
+\end{figure*}
+
+\section{System Model and Generative Trajectory Failure Analysis}
+\label{sec:system_model}
+
+\subsection{Closed-Loop Shared-Codebook Block-Hadamard Diffusion Encoding}
+\label{subsec:ddcm_tx}
+
+Consider transmitting an RGB source image $\mathbf{I} \in [0,1]^{3\times H\times W}$ ($H=W=512$) over a constrained wireless slot budget of $N_{\mathrm{RE}}$ complex resource elements (REs), corresponding to a channel bandwidth ratio $\mathrm{CBR} \triangleq N_{\mathrm{RE}} / (3HW)$ (at our primary operating point, $N_{\mathrm{RE}}=6{,}144$ complex symbols, yielding $\mathrm{CBR}=1/128=0.0078125$). Both the transmitter and receiver hold an identical frozen pretrained Latent Diffusion Model (Stable Diffusion v1.5~\cite{rombach2022ldm}) comprising a variational encoder $\mathcal{E}_{\mathrm{VAE}}$, a variational decoder $\mathcal{D}_{\mathrm{VAE}}$, and a denoising UNet $\bm{\epsilon}_\theta$ operating on latent tensors $\mathbf{x}_0 = \mathcal{E}_{\mathrm{VAE}}(\mathbf{I}) \in \mathbb{R}^{4\times 64\times 64}$ of total real dimension $D = 16{,}384$.
+
+Let $t_0 > t_1 > \dots > t_S = 0$ denote an $S$-step reverse diffusion schedule ($S=28$ by default) with cumulative signal power $\bar{\alpha}_{t_s} \in (0,1]$. Starting from a synchronized initial Gaussian state $\mathbf{x}_{t_0} \sim \mathcal{N}(\mathbf{0},\mathbf{I}_D)$ generated from a shared seed, at each reverse step $s \in \{0,\dots,S-1\}$ the UNet predicts the noise $\hat{\bm{\epsilon}}_s = \bm{\epsilon}_\theta(\mathbf{x}_{t_s}, t_s, \mathbf{c}_\varnothing)$ under the null text embedding $\mathbf{c}_\varnothing$, yielding the clean latent estimate
+\begin{equation}
+  \hat{\mathbf{x}}_{0|s} = \mathrm{clip}\!\left(\frac{\mathbf{x}_{t_s} - \sqrt{1-\bar{\alpha}_{t_s}}\,\hat{\bm{\epsilon}}_s}{\sqrt{\bar{\alpha}_{t_s}}}, -x_{\max}, x_{\max}\right).
+  \label{eq:x0_pred}
+\end{equation}
+In standard DDCM~\cite{ohayon2025ddcm}, the transmitter guides $\mathbf{x}_{t_s}$ toward the ground-truth latent $\mathbf{x}_0$ by selecting stochastic innovation vectors from massive unstructured Gaussian random tables. Storing and marginalizing unstructured Gaussian tables at wireless receivers incurs $O(K^2)$ complexity. Instead, we partition the $D$-dimensional latent residual at each active step $s \in \{0,\dots,S_{\mathrm{act}}-1\}$ ($S_{\mathrm{act}}=24$, with the final $S-S_{\mathrm{act}}=4$ steps completed deterministically via zero-bit DDIM~\cite{song2021ddim}) into $M$ disjoint blocks of dimension $K = D/M = 2^b$ (for $M=16$, $K=1{,}024$ and $b=10$). Using a step-specific deterministic permutation $\pi_s$ and i.i.d.\ Rademacher sign mask $\mathbf{r}_s \in \{\pm 1\}^D$ shared via the step index $s$, the target residual $\mathbf{u}_s = \mathbf{r}_s \odot \pi_s(\mathbf{x}_0 - \hat{\mathbf{x}}_{0|s})$ is reshaped into $M$ blocks $\{\mathbf{u}_{s,m}\}_{m=1}^M \subset \mathbb{R}^K$.
+
+Let $\mathbf{H}_K \in \{\pm 1\}^{K\times K}$ denote the unnormalized Sylvester Walsh--Hadamard matrix defined recursively by $\mathbf{H}_1 = [1]$ and
+\begin{equation}
+  \mathbf{H}_{2^r} = \begin{bmatrix} \mathbf{H}_{2^{r-1}} & \mathbf{H}_{2^{r-1}} \\ \mathbf{H}_{2^{r-1}} & -\mathbf{H}_{2^{r-1}} \end{bmatrix}, \quad \mathbf{H}_K \mathbf{H}_K^\top = K \mathbf{I}_K.
+  \label{eq:sylvester_hadamard}
+\end{equation}
+Notice that every column $\mathbf{h}_k$ ($k \in \{0,\dots,K-1\}$) has norm $\|\mathbf{h}_k\|_2 = \sqrt{K}$, matching the Euclidean sphere radius of a $K$-dimensional unit-variance Gaussian vector. For each block $m$, the transmitter computes all $K$ inner products in $O(K\log_2 K)$ additions via a single fast Walsh--Hadamard transform (FWHT) and selects the bipolar atom $(k_{s,m}^\star, \xi_{s,m}^\star) \in \{0,\dots,K-1\}\times\{0,1\}$ maximizing correlation with $\mathbf{u}_{s,m}$:
+\begin{equation}
+  k_{s,m}^\star = \arg\max_{0\le k < K} \left|\mathbf{h}_k^\top \mathbf{u}_{s,m}\right|, \quad
+  \xi_{s,m}^\star = \mathbb{I}\!\left(\mathbf{h}_{k_{s,m}^\star}^\top \mathbf{u}_{s,m} < 0\right).
+  \label{eq:atom_selection}
+\end{equation}
+Encoding $(k_{s,m}^\star, \xi_{s,m}^\star)$ requires $b+1$ bits per block ($11$ bits for $K=1{,}024$, or $M(b+1)=176$ bits per step). Crucially, the transmitter updates its own state $\mathbf{x}_{t_{s+1}}$ in closed loop using the quantized innovation $\mathbf{z}_{s,m}^\star = (1-2\xi_{s,m}^\star)\mathbf{h}_{k_{s,m}^\star}$:
+\begin{equation}
+\begin{split}
+  \mathbf{x}_{t_{s+1}} &= \sqrt{\bar{\alpha}_{t_{s+1}}}\,\hat{\mathbf{x}}_{0|s} + \sqrt{1 - \bar{\alpha}_{t_{s+1}} - \sigma_s^2}\,\hat{\bm{\epsilon}}_s \\
+  &\quad + \sigma_s\,\pi_s^{-1}\!\left(\mathbf{r}_s \odot \mathrm{concat}(\mathbf{z}_{s,1}^\star,\dots,\mathbf{z}_{s,M}^\star)\right),
+\end{split}
+\label{eq:closed_loop_step}
+\end{equation}
+where $\sigma_s^2 = \frac{1-\bar{\alpha}_{t_{s+1}}}{1-\bar{\alpha}_{t_s}}\!\left(1 - \frac{\bar{\alpha}_{t_s}}{\bar{\alpha}_{t_{s+1}}}\right)$ is the reverse DDPM posterior variance. Thus, whenever all $S_{\mathrm{act}}$ packets are decoded without error, the receiver's trajectory locks bit-for-bit onto the transmitter's trajectory.
+
+\subsection{3GPP NR QC-LDPC Coding and Wideband Multipath OFDM Slot Model}
+\label{subsec:phy_model}
+
+In the reference schedule, we group the $S_{\mathrm{act}}=24$ reverse steps symmetrically into $C_{\mathrm{st}}=3$ trajectory stage packets of $8$ consecutive steps each:
+\begin{itemize}
+  \item \emph{Stage $c=1$ (Early Coarse, $s=0,\dots,7$):} $A_1 = 8 M(b+1)$ payload bits ($A_1=1{,}408$ bits for $M=16$), governing global layout, object pose, and low-frequency color composition;
+  \item \emph{Stage $c=2$ (Mid Structure, $s=8,\dots,15$):} $A_2 = 1{,}408$ payload bits, refining semantic boundaries and mid-scale parts;
+  \item \emph{Stage $c=3$ (Late Detail, $s=16,\dots,23$):} $A_3 = 1{,}408$ payload bits, adding local perceptual textures.
+\end{itemize}
+Each stage is a separate transport block. For the reference payload and rates, TS~38.212~\cite{3gpp38212} specifies a 16-bit transport-block CRC ($B_c=A_c+16$) and a single BG2 codeblock ($C=1$) with lifting size $Z_c=144$ and $K_{\mathrm{cb}}=10Z_c=1{,}440$ input positions. We set the filler bits at $B_c,\ldots,K_{\mathrm{cb}}-1$ to zero for encoding. Rate matching omits the first $2Z_c$ systematic positions and skips fillers in the circular buffer. For $N_{\mathrm{RE},c}$ data REs, we select $E_c=q_{\mathrm{mod}}N_{\mathrm{RE},c}$ bits and apply bit interleaving and Gray mapping ($q_{\mathrm{mod}}=2$ for QPSK and $4$ for 16-QAM). The initial transmission satisfies $\sum_c N_{\mathrm{RE},c}=N_{\mathrm{RE}}$.
+
+Over a $1\times N_r$ wireless OFDM slot, the complex baseband observation on data resource element $n \in \{1,\dots,N_{\mathrm{RE}}\}$ is
+\begin{equation}
+  \mathbf{y}_n = \mathbf{h}_n x_n + \mathbf{w}_n, \quad \mathbf{w}_n \sim \mathcal{CN}(\mathbf{0}, N_0 \mathbf{I}_{N_r}),
+  \label{eq:ofdm_obs}
+\end{equation}
+where $\mathbb{E}[|x_n|^2]=1$, $\mathbb{E}[\|\mathbf{h}_n\|_2^2] = N_r$, and $\mathrm{SNR} \triangleq 1/N_0$. We evaluate both: (i) a 4-subband distributed virtual-resource-block (VRB) Rayleigh block-fading channel with paired realizations across all competing schemes, and (ii) an authentic wideband 3GPP TR~38.901 TDL-C non-line-of-sight (NLOS) 24-tap multipath OFDM slot~\cite{3gpp38901} ($300\,$ns RMS delay spread, $30\,$kHz subcarrier spacing, $4.5\,$GHz carrier, $60\,$km/h vehicular Doppler) spanning $14$ OFDM symbols per slot, where $2$ symbols carry 3GPP TS~38.211 Type-1 Comb-2 DMRS pilots ($2/14 = 14.29\%$ pilot overhead explicitly accounted for; $43$ PRBs $\times 12$ subcarriers $\times 14$ symbols $= 7{,}224$ total slot REs, corresponding to a pilot- and guard-inclusive effective bandwidth ratio $\mathrm{CBR}_{\mathrm{eff}} = 7{,}224/(3\times 512^2) = 0.00919$ vs.\ payload $\mathrm{CBR}=1/128=0.00781$) and $12$ symbols carry interleaved data REs. On TDL-C slots, the receiver estimates $\hat{\mathbf{h}}_n$ and its theoretical per-symbol MMSE error variance $\sigma_{e,n}^2 = \frac{1}{N_r}\mathbb{E}[\|\mathbf{h}_n - \hat{\mathbf{h}}_n\|_2^2]$ directly from DMRS observations via separable 2D frequency--time Wiener filtering~\cite{hoeher1997wiener2d}.
+
+\subsection{Orthogonal Atom Poisoning and Early-Stage Error Cascade}
+\label{subsec:failure_analysis}
+
+To understand why conventional hard digital reception breaks shared-codebook diffusion, consider any block $(s,m)$ whose true transmitted bipolar Walsh--Hadamard atom is $\mathbf{z}^\star = \zeta^\star \mathbf{h}_{k^\star}$ ($\zeta^\star \in \{\pm 1\}$). Suppose a residual post-FEC bit error yields an erroneous hard index $\hat{k} \neq k^\star$ (whereas a sign-only error yields $4K$ squared distortion). By the mutual orthogonality of Sylvester Walsh--Hadamard columns ($\mathbf{h}_{\hat{k}}^\top \mathbf{h}_{k^\star} = 0$ for all $\hat{k} \neq k^\star$), the squared Euclidean distortion of a hard index error is
+\begin{equation}
+\begin{split}
+  \|\hat{\zeta}\mathbf{h}_{\hat{k}} - \zeta^\star\mathbf{h}_{k^\star}\|_2^2 &= \|\mathbf{h}_{\hat{k}}\|_2^2 + \|\mathbf{h}_{k^\star}\|_2^2 - 2\hat{\zeta}\zeta^\star \mathbf{h}_{\hat{k}}^\top \mathbf{h}_{k^\star} \\
+  &= 2K,
+\end{split}
+\label{eq:orth_poison}
+\end{equation}
+regardless of whether $\hat{k}$ differs from $k^\star$ in $1$ bit or all $b$ bits! Worse, injecting an orthogonal innovation vector of energy $K$ at step $s$ perturbs $\mathbf{x}_{t_{s+1}}$ by $\Delta\mathbf{x}_{t_{s+1}}$ of norm $\propto \sigma_s \sqrt{2K}$, which then propagates recursively through all remaining $S-1-s$ nonlinear UNet evaluations $\bm{\epsilon}_\theta(\mathbf{x}_{t_{s'}}, t_{s'})$. Because $\sigma_s$ and $(1-\bar{\alpha}_{t_s})/\bar{\alpha}_{t_s}$ in~\eqref{eq:x0_pred} are orders of magnitude larger at early coarse steps ($s \in \{0,\dots,7\}$) than at late detail steps ($s \in \{16,\dots,23\}$), an undecoded Stage-1 packet acts as an adversarial trajectory perturbation: even if Stages~2 and~3 pass CRC without error, their clean Hadamard innovations are applied onto a corrupted latent state $\tilde{\mathbf{x}}_{t_8} \neq \mathbf{x}_{t_8}$, invalidating closed-loop synchronization. As verified empirically in Fig.~\ref{fig:mech_calib}(a), a $12\%$ single-stage bit-flip probability in Stage~1 under hard decoding collapses \textsc{Kodak24} PSNR from $21.09\,$dB down to $\DiagEarlyHard\,$dB---a $6.83\,$dB deeper drop than confining the identical $12\%$ error rate to Stage~3 ($\DiagLateHard\,$dB)---while exact $O(K)$ soft posterior marginalization recovers $+1.05\,$dB ($\DiagEarlySoft\,$dB) even under non-selective uniform BSC flips (and over $+2.6\,$dB under selective post-LDPC bit reliabilities).
+
+\section{NR-Compatible Adaptive Protection, Syndrome-Calibrated $O(K)$ Posterior, and Zero-Bit RDP Control}
+\label{sec:proposed}
+
+\subsection{Heteroscedastic CSI-Error Demapping and $1$-Bit Adaptive 3GPP Protection}
+\label{subsec:demap_uep}
+
+\subsubsection{Heteroscedastic Pilot-CSI-Error-Aware Demapping}
+Under pilot-estimated wideband channels $\mathbf{h}_n = \hat{\mathbf{h}}_n + \mathbf{e}_n$ with estimation error $\mathbf{e}_n \sim \mathcal{CN}(\mathbf{0}, \sigma_{e,n}^2 \mathbf{I}_{N_r})$ independent of $\mathbf{w}_n$, rewrite~\eqref{eq:ofdm_obs} conditioned on $(\hat{\mathbf{h}}_n, x_n=x)$ as
+\begin{equation}
+\begin{split}
+  \mathbf{y}_n &= \hat{\mathbf{h}}_n x + \underbrace{\mathbf{e}_n x + \mathbf{w}_n}_{\tilde{\mathbf{w}}_n(x)}, \\
+  \tilde{\mathbf{w}}_n(x) &\big| (\hat{\mathbf{h}}_n, x) \sim \mathcal{CN}\!\left(\mathbf{0},\, v_n(x)\mathbf{I}_{N_r}\right),
+\end{split}
+\label{eq:hetero_noise}
+\end{equation}
+where $v_n(x) \triangleq N_0 + \sigma_{e,n}^2 |x|^2$ is the effective per-antenna conditional noise variance. Naive mismatched demappers treat $\hat{\mathbf{h}}_n$ as exact ($\sigma_{e,n}^2=0$), inflating channel LLRs by $v_n(x)/N_0$ on QPSK ($|x|^2=1$) and ignoring the $9\times$ ring-dependent CSI-error variance spread across inner ($|x|^2=0.2$), mid ($|x|^2=1.0$), and outer ($|x|^2=1.8$) constellation points on 3GPP 16-QAM. Retaining both the heteroscedastic variance $v_n(x)$ and the Gaussian normalization Jacobian $N_r \log v_n(x)$ yields the exact negative log-likelihood metric for constellation candidate $x \in \mathcal{X}$:
+\begin{equation}
+  d_n(x) = \frac{\|\mathbf{y}_n - \hat{\mathbf{h}}_n x\|_2^2}{N_0 + \sigma_{e,n}^2 |x|^2} + N_r \log\!\left(N_0 + \sigma_{e,n}^2 |x|^2\right),
+  \label{eq:hetero_metric}
+\end{equation}
+and the $j$-th bit channel LLR ($j \in \{0,\dots,q_{\mathrm{mod}}-1\}$, positive supporting bit $0$) via numerically stabilized log-sum-exp:
+\begin{equation}
+  \ell_{n,j}^{\mathrm{ch}} = \log \sum_{x \in \mathcal{X}_j^{(0)}} e^{-d_n(x)} - \log \sum_{x \in \mathcal{X}_j^{(1)}} e^{-d_n(x)}.
+  \label{eq:lse_demap}
+\end{equation}
+
+\subsubsection{Zero-Leakage $1$-Bit Slow-SNR-Adaptive Trajectory Rate Allocation}
+At low wireless SNR, uniform resource allocation $N_{\mathrm{RE}}^{\mathrm{unif}} = (N_{\mathrm{RE}}/3, N_{\mathrm{RE}}/3, N_{\mathrm{RE}}/3)$ leaves Stage~1 above the 3GPP BG2 waterfall threshold (e.g., $78\%$ Stage-1 BLER at $-2\,$dB and $50\%$ at $0\,$dB for $N_{\mathrm{RE}}=6{,}144$; Table~\ref{tab:kodak_ablation}), triggering early trajectory collapse. Conversely, as Stage~1 becomes more reliable, additional parity for Stage~3 can improve fine detail.
+
+To achieve the upper envelope across all SNRs with negligible control overhead and zero neural retraining, we pre-select on a strictly disjoint 16-image calibration split (\textsc{Cal16}) one trajectory-skewed 3GPP RE tuple $\mathbf{N}_{\mathrm{RE}}^{\mathrm{UEP}} = (N_{\mathrm{RE},1}^{\mathrm{UEP}}, N_{\mathrm{RE},2}^{\mathrm{UEP}}, N_{\mathrm{RE},3}^{\mathrm{UEP}})$ satisfying $\sum_{c=1}^3 N_{\mathrm{RE},c}^{\mathrm{UEP}} = N_{\mathrm{RE}}$ (yielding $(2688, 2048, 1408)$ at $N_{\mathrm{RE}}=6{,}144$ QPSK REs, corresponding to effective BG2 coding rates $R_1=0.262$, $R_2=0.344$, and $R_3=0.500$, and $(1344, 1024, 704)$ for $N_{\mathrm{RE}}=3{,}072$ 16-QAM REs) alongside a single scalar switching threshold $\tau_{\mathrm{SNR}}^\star$ ($\tau_{\mathrm{SNR}}^\star = 2.0\,$dB for QPSK at $\mathrm{CBR}=1/128$). The receiver feeds back a single slow-SNR mode bit per image frame:
+\begin{equation}
+\begin{split}
+  b_{\mathrm{fb}} &= \mathbb{I}\!\left(\widehat{\gamma}_{\mathrm{SNR}} < \tau_{\mathrm{SNR}}^\star\right) \in \{0,1\}, \\
+  \mathbf{N}_{\mathrm{RE}}(b_{\mathrm{fb}}) &= b_{\mathrm{fb}}\,\mathbf{N}_{\mathrm{RE}}^{\mathrm{UEP}} + (1-b_{\mathrm{fb}})\,\mathbf{N}_{\mathrm{RE}}^{\mathrm{unif}}.
+\end{split}
+\label{eq:one_bit_switch}
+\end{equation}
+Because~\eqref{eq:one_bit_switch} depends only on average slow-fading link SNR rather than instantaneous per-subcarrier CSI, we verify in Section~\ref{subsec:exp_ablation} that even $\pm 1.5\,$dB Gaussian SNR estimation/feedback error preserves nearly the entire ideal-CSIT gain.
+
+\subsection{Full-Graph Lifted Syndrome- and Dispersion-Aware Post-LDPC APP Calibration}
+\label{subsec:syndrome_calib}
+
+For each stage codeblock $c \in \{1,2,3\}$, the 3GPP layered sum-product BP decoder executes $I_{\mathrm{BP}}=25$ iterations over the lifted factor graph of $M_{\mathrm{rows}} Z_c$ parity checks and $N_{\mathrm{cb}} + 2Z_c$ variable nodes (explicitly including the $2Z_c$ punctured systematic variable nodes and clamping known zero filler positions $B_c,\dots,K_{\mathrm{cb}}-1$ to $+64$ in implementation). Let $\mathbf{v}_c \in \mathbb{R}^{N_{\mathrm{cb}}+2Z_c}$ denote the post-BP full-graph APP-LLR vector, $\hat{\mathbf{u}}_c = \mathbb{I}(\mathbf{v}_{c,0:B_c} < 0)$ the hard-decoded systematic+CRC bits, and $\mathrm{CRC}(\hat{\mathbf{u}}_c) \in \{0,1\}$ the binary transport-block CRC verification flag.
+
+When $\mathrm{CRC}(\hat{\mathbf{u}}_c) = 1$, we treat the payload as reliable and clamp payload bit LLRs to deterministic confidence $\tilde{\ell}_{c,i} = (1 - 2\hat{u}_{c,i}) L_{\max}$ ($L_{\max}=36$). When $\mathrm{CRC}(\hat{\mathbf{u}}_c) = 0$, discarding the block wastes substantial partial bit information ($70\%$--$92\%$ empirical bit accuracy), yet feeding raw BP LLRs $\ell_{c,i}^{\mathrm{APP}} = v_{c,i}$ ($i < A_c$) directly into our soft Hadamard estimator suffers severe loopy-BP overconfidence: short cycles in the lifted base graph amplify correlated extrinsic messages, inflating $|\ell_{c,i}^{\mathrm{APP}}|$ far beyond true log-posterior odds.
+
+We measure residual parity violations on the full hard state $\hat{\mathbf{d}}_c=\mathbb{I}(\mathbf{v}_c<0)$, including the BP estimates for punctured nodes and zeros for fillers. For row $r$ let $\mathcal{N}(r)$ contain each nonzero block column $j$ and its shift $s_{r,j}$. The lifted checks and normalized syndrome weight are
+\begin{equation}
+  \begin{split}
+    h_{c,r,z} &= \bigoplus_{(j,s_{r,j})\in\mathcal{N}(r)}
+       \hat d_{c,\,jZ_c+((z+s_{r,j})\bmod Z_c)},\\
+    \eta_{\mathrm{synd},c} &= \frac{1}{M_{\mathrm{rows}}Z_c}
+       \sum_{r=1}^{M_{\mathrm{rows}}}\sum_{z=0}^{Z_c-1} h_{c,r,z}.
+  \end{split}
+  \label{eq:syndrome_weight}
+\end{equation}
+Every valid LDPC codeword has $\eta_{\mathrm{synd},c}=0$, even if the decoded payload fails its separate CRC. We combine the indicator $z_{0,c}=\mathbb{I}(\eta_{\mathrm{synd},c}=0)$ with the syndrome fraction and mean magnitude $\bar{\ell}_c=A_c^{-1}\sum_{i=0}^{A_c-1}|v_{c,i}|$ in the four-parameter damping model $M_3$ for CRC failures,
+\begin{equation}
+\begin{split}
+  \tilde{\bm{\ell}}_c &= \mathrm{clip}\!\left(\tau_c \bm{\ell}_c^{\mathrm{APP}}, -L_{\max}, L_{\max}\right), \\
+  \tau_c &= \mathrm{clip}\!\left(e^{\beta_0 + \beta_1 \eta_{\mathrm{synd},c} + \beta_2 (\bar{\ell}_c / 20) + \beta_z z_{0,c}},\, \tau_{\min}, \tau_{\max}\right),
+\end{split}
+\label{eq:m3_calib}
+\end{equation}
+where $(\beta_0,\beta_1,\beta_2,\beta_z)$ are fitted once offline by minimizing binary cross-entropy (NLL) over CRC-failed blocks on \textsc{Cal16} without constraining the sign of $\beta_1$ or $\beta_2$.
+
+\subsection{Exact $O(K)$ Recursive Kronecker Walsh--Hadamard Posterior}
+\label{subsec:kronecker_posterior}
+
+Given calibrated stage LLRs $\tilde{\bm{\ell}}_c$, we unpack for each reverse step $s$ and block $m$ the $b$ LSB-ordered index bit LLRs $\tilde{\bm{\ell}}^{\mathrm{idx}} = (\tilde{\ell}_0^{\mathrm{idx}},\dots,\tilde{\ell}_{b-1}^{\mathrm{idx}}) \in \mathbb{R}^b$ and the sign bit LLR $\tilde{\ell}^{\mathrm{sgn}} \in \mathbb{R}$ (where positive LLR corresponds to bit $0$). Under the factorized bit-level posterior induced by $\tilde{\bm{\ell}}$, each index $k = \sum_{r=0}^{b-1} \kappa_r 2^r \in \{0,\dots,K-1\}$ ($\kappa_r \in \{0,1\}$) and sign bit $\xi \in \{0,1\}$ have posterior probability
+\begin{equation}
+\begin{split}
+  P(k,\xi \mid \tilde{\bm{\ell}}) &= P(\xi \mid \tilde{\ell}^{\mathrm{sgn}}) \prod_{r=0}^{b-1} P(\kappa_r \mid \tilde{\ell}_r^{\mathrm{idx}}), \\
+  P(\kappa_r = 0 \mid \tilde{\ell}_r^{\mathrm{idx}}) &= \sigma(\tilde{\ell}_r^{\mathrm{idx}}) = \frac{1}{1 + e^{-\tilde{\ell}_r^{\mathrm{idx}}}}.
+\end{split}
+\label{eq:bit_factor_pmf}
+\end{equation}
+Evaluating the MMSE conditional expectation $\bar{\mathbf{z}} \triangleq \mathbb{E}[\mathbf{z} \mid \tilde{\bm{\ell}}] = \sum_{\xi=0}^1 \sum_{k=0}^{K-1} P(k,\xi\mid\tilde{\bm{\ell}})(1-2\xi)\mathbf{h}_k$ naively by forming all $K$ probabilities and multiplying by $\mathbf{H}_K$ requires $O(K^2)$ operations per block (over $7.9\times 10^8$ multiply-adds per image for $384$ blocks of size $K=1{,}024$), and even FWHT-based evaluation of $\mathbf{H}_K \mathbf{p}$ still costs $O(K\log_2 K)$ operations to construct $\mathbf{p} \in \mathbb{R}^K$ and execute $\log_2 K$ butterfly stages. We now show that $\bar{\mathbf{z}}$ admits an exact $O(K)$ closed-form recursion with \emph{zero} matrix or FWHT transforms.
+
+\begin{proposition}[Exact $O(K)$ Recursive Kronecker Posterior Mean]
+\label{prop:kronecker}
+Let $K = 2^b$ and define the $b+1$ scalar hyperbolic-tangent expectations $m_{\mathrm{sgn}} \triangleq \mathbb{E}[1-2\xi \mid \tilde{\ell}^{\mathrm{sgn}}] = \tanh(\tilde{\ell}^{\mathrm{sgn}}/2)$ and $m_r \triangleq \mathbb{E}[1-2\kappa_r \mid \tilde{\ell}_r^{\mathrm{idx}}] = \tanh(\tilde{\ell}_r^{\mathrm{idx}}/2)$ for $r \in \{0,\dots,b-1\}$. Initialize $\mathbf{v}^{(0)} = [1] \in \mathbb{R}^1$ and apply the $b$-step doubling recursion
+\begin{equation}
+  \mathbf{v}^{(r+1)} = \begin{bmatrix} \mathbf{v}^{(r)} \\ m_r\,\mathbf{v}^{(r)} \end{bmatrix} \in \mathbb{R}^{2^{r+1}}, \quad r = 0,1,\dots,b-1.
+  \label{eq:kronecker_rec}
+\end{equation}
+Then, under the factorized post-LDPC bit-posterior model~\eqref{eq:bit_factor_pmf} (which treats calibrated per-bit BP marginals as conditionally independent), the MMSE conditional expectation over the $2K$-atom bipolar Sylvester Walsh--Hadamard codebook satisfies
+\begin{equation}
+  \bar{\mathbf{z}} = \mathbb{E}\!\left[(1-2\xi)\mathbf{h}_k \mid \tilde{\bm{\ell}}\right] = m_{\mathrm{sgn}}\,\mathbf{v}^{(b)} = m_{\mathrm{sgn}} \bigotimes_{r=b-1}^{0} \begin{bmatrix} 1 \\ m_r \end{bmatrix},
+  \label{eq:kronecker_exact}
+\end{equation}
+requiring exactly $\sum_{r=0}^{b-1} 2^r = K - 1$ core multiplications (plus $b+1$ scalar $\tanh$ evaluations and $K$ sign scalings) per block.
+\end{proposition}
+
+\begin{IEEEproof}
+By~\eqref{eq:bit_factor_pmf}, sign and index are independent, with $\mathbb{E}[1-2\xi\mid\tilde{\ell}^{\mathrm{sgn}}]=m_{\mathrm{sgn}}$. For row $i=\sum_r\iota_r2^r$ and column $k=\sum_r\kappa_r2^r$, the Sylvester recursion~\eqref{eq:sylvester_hadamard} gives $[\mathbf{H}_K]_{i,k}=\prod_r(-1)^{\iota_r\kappa_r}$. Writing $p_r(u)=P(\kappa_r=u\mid\tilde\ell_r^{\mathrm{idx}})$ yields
+\begin{align}
+  \big[\mathbb{E}[\mathbf{h}_k \mid \tilde{\bm{\ell}}^{\mathrm{idx}}]\big]_i
+  &= \sum_{\bm{\kappa}\in\{0,1\}^b}\prod_{r=0}^{b-1}p_r(\kappa_r)(-1)^{\iota_r\kappa_r} \nonumber \\
+  &= \prod_{r=0}^{b-1}\big[p_r(0)+(-1)^{\iota_r}p_r(1)\big].
+  \label{eq:entry_factor}
+\end{align}
+For $\iota_r = 0$, the $r$-th factor equals $\sigma(\tilde{\ell}_r^{\mathrm{idx}}) + (1-\sigma(\tilde{\ell}_r^{\mathrm{idx}})) = 1$; for $\iota_r = 1$, it equals $\sigma(\tilde{\ell}_r^{\mathrm{idx}}) - (1-\sigma(\tilde{\ell}_r^{\mathrm{idx}})) = \tanh(\tilde{\ell}_r^{\mathrm{idx}}/2) = m_r$. Consequently, $[\mathbb{E}[\mathbf{h}_k \mid \tilde{\bm{\ell}}^{\mathrm{idx}}]]_i = \prod_{r=0}^{b-1} m_r^{\iota_r}$, which is precisely the $i$-th component of the recursive doubling vector $\mathbf{v}^{(b)}$ in~\eqref{eq:kronecker_rec}. Step $r$ multiplies the existing $2^r$-vector $\mathbf{v}^{(r)}$ by scalar $m_r$, totaling $\sum_{r=0}^{b-1} 2^r = K-1$ multiplications.
+\end{IEEEproof}
+
+\subsection{Variance Shrinkage Law and Zero-Bit Continuous Receiver RDP Control}
+\label{subsec:rdp_control}
+
+While $\bar{\mathbf{z}}$ in~\eqref{eq:kronecker_exact} minimizes per-step conditional mean-square innovation error $\mathbb{E}[\|\mathbf{z} - \hat{\mathbf{z}}\|_2^2 \mid \tilde{\bm{\ell}}]$ and mitigates the $2K$ orthogonal atom poisoning of~\eqref{eq:orth_poison}, feeding $\bar{\mathbf{z}}$ directly into~\eqref{eq:closed_loop_step} alters the energy of the stochastic innovation term whenever a codeblock fails CRC.
+
+\begin{proposition}[Exact Posterior Energy Shrinkage and Zero-Bit RDP Continuum]
+\label{prop:rdp}
+Under Proposition~\ref{prop:kronecker}, the squared Euclidean norm of the soft posterior mean $\bar{\mathbf{z}}$ admits the closed form
+\begin{equation}
+  \|\bar{\mathbf{z}}\|_2^2 = m_{\mathrm{sgn}}^2 \prod_{r=0}^{b-1} \left(1 + m_r^2\right) \le 2^b = K,
+  \label{eq:energy_shrinkage}
+\end{equation}
+with equality $\|\bar{\mathbf{z}}\|_2^2 = K$ if and only if $|\tilde{\ell}^{\mathrm{sgn}}| \to \infty$ and $|\tilde{\ell}_r^{\mathrm{idx}}| \to \infty$ for all $r$. Define the maximum a-posteriori (MAP) hard atom $\hat{\mathbf{z}}_{\mathrm{MAP}} \triangleq (1 - 2\hat{\xi})\mathbf{h}_{\hat{k}}$ where $\hat{\xi}=\mathbb{I}(\tilde{\ell}^{\mathrm{sgn}}<0)$ and $\hat{\kappa}_r = \mathbb{I}(\tilde{\ell}_r^{\mathrm{idx}}<0)$ ($\|\hat{\mathbf{z}}_{\mathrm{MAP}}\|_2^2 \equiv K$), and construct for any receiver-chosen scalar $\gamma \in [0,1]$ the linear interpolator
+\begin{equation}
+  \mathbf{z}_\gamma \triangleq (1-\gamma)\,\bar{\mathbf{z}} + \gamma\,\hat{\mathbf{z}}_{\mathrm{MAP}} = \bar{\mathbf{z}} + \gamma\big(\hat{\mathbf{z}}_{\mathrm{MAP}} - \bar{\mathbf{z}}\big).
+  \label{eq:z_gamma}
+\end{equation}
+Then: (i) for a correctly decoded block as $L_{\max}\to\infty$, $\mathbf{z}_\gamma \to \hat{\mathbf{z}}_{\mathrm{MAP}}=\mathbf{z}^\star$ for all $\gamma$; and (ii) on CRC-failed codeblocks, under~\eqref{eq:bit_factor_pmf}, the codebook-domain conditional MSE $\mathbb{E}[\|\mathbf{z}_\gamma - \mathbf{z}^\star\|_2^2 \mid \tilde{\bm{\ell}}] = K - \|\bar{\mathbf{z}}\|_2^2 + \gamma^2 \|\hat{\mathbf{z}}_{\mathrm{MAP}} - \bar{\mathbf{z}}\|_2^2$ is \emph{globally quadratic} in $\gamma \in [0,1]$ with zero first derivative at $\gamma=0$, whereas $\|\mathbf{z}_\gamma\|_2^2 = (1-\gamma)^2\|\bar{\mathbf{z}}\|_2^2 + \gamma^2 K + 2\gamma(1-\gamma)\bar{\mathbf{z}}^\top \hat{\mathbf{z}}_{\mathrm{MAP}}$ monotonically restores high-frequency innovation energy toward the MAP atom squared norm $K$ as $\gamma \to 1$.
+\end{proposition}
+
+\begin{IEEEproof}
+From~\eqref{eq:kronecker_rec}, $\|\mathbf{v}^{(r+1)}\|_2^2 = \|\mathbf{v}^{(r)}\|_2^2 + m_r^2 \|\mathbf{v}^{(r)}\|_2^2 = (1+m_r^2)\|\mathbf{v}^{(r)}\|_2^2$, yielding~\eqref{eq:energy_shrinkage} by induction from $\|\mathbf{v}^{(0)}\|_2^2=1$ since $m_r^2, m_{\mathrm{sgn}}^2 \in [0,1]$. Orthogonality of the MMSE conditional expectation residual $\mathbf{z}^\star - \bar{\mathbf{z}}$ to any $\tilde{\bm{\ell}}$-measurable vector ($\mathbb{E}[(\mathbf{z}^\star - \bar{\mathbf{z}})^\top(\bar{\mathbf{z}} - \hat{\mathbf{z}}_{\mathrm{MAP}})\mid\tilde{\bm{\ell}}]=0$) together with $\mathbb{E}[\|\mathbf{z}^\star - \bar{\mathbf{z}}\|_2^2\mid\tilde{\bm{\ell}}] = K - \|\bar{\mathbf{z}}\|_2^2$ directly gives the exact global quadratic distortion law $\mathbb{E}[\|\mathbf{z}_\gamma - \mathbf{z}^\star\|_2^2 \mid \tilde{\bm{\ell}}] = K - \|\bar{\mathbf{z}}\|_2^2 + \gamma^2 \|\hat{\mathbf{z}}_{\mathrm{MAP}} - \bar{\mathbf{z}}\|_2^2$. Finally, because $\hat{\mathbf{z}}_{\mathrm{MAP}}$ aligns in sign with every factor of $\bar{\mathbf{z}}$, $\bar{\mathbf{z}}^\top \hat{\mathbf{z}}_{\mathrm{MAP}} = |m_{\mathrm{sgn}}|\prod_{r=0}^{b-1}(1+|m_r|) \ge \|\bar{\mathbf{z}}\|_2^2$, ensuring monotonic norm restoration from $\|\bar{\mathbf{z}}\|_2^2$ at $\gamma=0$ to $K$ at $\gamma=1$.
+\end{IEEEproof}
+
+\emph{Physical Interpretation (Empirical Image-Domain Operating Point):} While Proposition~\ref{prop:rdp} is an exact codebook-domain guarantee rather than a formal pixel-domain theorem (due to the nonlinear UNet and VAE decoder), its flat zero slope in innovation MSE at $\gamma=0$ alongside monotonic energy recovery motivates operating at interior points $\gamma \in (0,1)$, inspired by Wasserstein distortion--perception interpolation~\cite{freirich2021wasserstein}. Empirically, $\gamma=0.75$ provides an operating-point-dependent balance that often improves perceptual metrics (LPIPS, DISTS, MS-SSIM, DINOv2) with minor PSNR change. Algorithm~\ref{alg:transceiver} summarizes the complete NR-compatible digital transceiver.
+
+\begin{algorithm}[!t]
+\caption{NR-Compatible Adaptive Trajectory-Protected Soft-DDCM Transceiver}
+\label{alg:transceiver}
+\footnotesize
+\begin{algorithmic}[1]
+\Require Source image $\mathbf{I}$, frozen $(\mathcal{E}_{\mathrm{VAE}}, \mathcal{D}_{\mathrm{VAE}}, \bm{\epsilon}_\theta)$, slot budget $N_{\mathrm{RE}}$, slow-SNR bit $b_{\mathrm{fb}} = \mathbb{I}(\widehat{\gamma}_{\mathrm{SNR}} < \tau_{\mathrm{SNR}}^\star)$, offline \textsc{Cal16} parameters $(\beta_0,\beta_1,\beta_2,\beta_z)$, receiver RDP knob $\gamma \in [0,1]$.
+\State \textbf{Transmitter:} $\mathbf{x}_0 \gets \mathcal{E}_{\mathrm{VAE}}(\mathbf{I})$; sample shared $\mathbf{x}_{t_0} \sim \mathcal{N}(\mathbf{0},\mathbf{I}_D)$.
+\For{$s = 0,\dots,S_{\mathrm{act}}-1$}
+  \State Compute $\hat{\bm{\epsilon}}_s, \hat{\mathbf{x}}_{0|s}$ via~\eqref{eq:x0_pred}; permute/sign-mask residual into $M$ blocks $\{\mathbf{u}_{s,m}\}_{m=1}^M$.
+  \State Select $(k_{s,m}^\star, \xi_{s,m}^\star)$ via FWHT~\eqref{eq:atom_selection}; update $\mathbf{x}_{t_{s+1}}$ in closed loop via~\eqref{eq:closed_loop_step}.
+\EndFor
+\State Pack $S_{\mathrm{act}}$ packets into $3$ stages $\{\mathbf{b}_c\}_{c=1}^3$; select $\mathbf{N}_{\mathrm{RE}}(b_{\mathrm{fb}})$ via~\eqref{eq:one_bit_switch}; apply 3GPP CRC, BG2/BG1 QC-LDPC, rate matching, and QPSK/16-QAM mapping to slot $\mathbf{x}$.
+\State \textbf{Receiver:} Estimate $(\hat{\mathbf{h}}_n, \sigma_{e,n}^2)$ from Type-1 Comb-2 DMRS via 2D Wiener filter; compute heteroscedastic channel LLRs $\bm{\ell}^{\mathrm{ch}}$ via~\eqref{eq:hetero_metric}--\eqref{eq:lse_demap}.
+\For{stage $c = 1,2,3$}
+  \State Run 25-iter layered BP $\to (\mathbf{v}_c, \hat{\mathbf{u}}_c, \mathrm{CRC}_c)$; compute full-graph syndrome $\eta_{\mathrm{synd},c}$ via~\eqref{eq:syndrome_weight}.
+  \State Set $\tilde{\bm{\ell}}_c \gets (1-2\hat{\mathbf{u}}_{c,0:A_c})L_{\max}$ if $\mathrm{CRC}_c=1$, else apply $M_3$ damping~\eqref{eq:m3_calib}.
+\EndFor
+\State Sample identical $\tilde{\mathbf{x}}_{t_0} \sim \mathcal{N}(\mathbf{0},\mathbf{I}_D)$.
+\For{$s = 0,\dots,S-1$}
+  \State Compute $\hat{\bm{\epsilon}}_s, \hat{\mathbf{x}}_{0|s}$ on $\tilde{\mathbf{x}}_{t_s}$; if $s < S_{\mathrm{act}}$, compute $\bar{\mathbf{z}}_{s,m}$ in $K-1$ mults via~\eqref{eq:kronecker_rec}--\eqref{eq:kronecker_exact}, form $\mathbf{z}_{\gamma,s,m}$ via~\eqref{eq:z_gamma}, and step $\tilde{\mathbf{x}}_{t_{s+1}}$ via~\eqref{eq:closed_loop_step}; else apply zero-bit DDIM step.
+\EndFor
+\State \Return $\hat{\mathbf{I}} = \mathcal{D}_{\mathrm{VAE}}(\tilde{\mathbf{x}}_0)$.
+\end{algorithmic}
+\end{algorithm}
+
+\section{Experimental Results}
+\label{sec:experiments}
+
+\subsection{Experimental Setup, Strict Calibration Hygiene, and Metrics}
+\label{subsec:exp_setup}
+
+\subsubsection{Datasets and Zero-Leakage Calibration Split}
+All hyperparameters---including the $M_1$--$M_3$ post-LDPC calibration weights~\eqref{eq:m3_calib}, the UEP RE allocation $(2688,2048,1408)$, the $1$-bit slow-SNR switching threshold $\tau_{\mathrm{SNR}}^\star = 2.0\,$dB, and the \textsc{BPG} link-adaptation MCS lookup table---are fitted exclusively on a disjoint 16-image validation subset (\textsc{Cal16}) and frozen prior to touching any evaluation dataset. Held-out testing spans three diverse $512\times 512$ visual benchmarks:
+\begin{enumerate}
+  \item \textsc{Kodak24} ($24$ uncompressed photographic images, main ablation across $3$ paired fading seeds and $7$ wireless SNRs $\{-2, 0, 1, 2, 4, 6, 8\}\,$dB);
+  \item \textsc{ImageNet-Ext100} ($100$ images spanning $100$ distinct ImageNet-1K semantic categories for downstream machine recognition);
+  \item \textsc{COCO100} ($100$ native high-resolution complex multi-object scenes from \textsc{COCO2017} \texttt{val2017} paired with human-authored English captions to evaluate zero-reference text--image semantic preservation).
+\end{enumerate}
+
+\subsubsection{Eight-Metric Suite and Statistical Rigor}
+We report PSNR (dB) and MS-SSIM~\cite{wang2003msssim} for fidelity, and LPIPS (AlexNet)~\cite{zhang2018lpips} and DISTS~\cite{ding2022dists} for perception. Semantic metrics include DINOv2 ViT-S/14 CLS cosine similarity~\cite{oquab2024dinov2}, CLIP ViT-B/32 image similarity and COCO caption alignment~\cite{radford2021clip}, and 1,000-class ConvNeXt-Tiny Top-1 accuracy on Ext100~\cite{liu2022convnext}. We pair methods by channel realization and report bootstrap $95\%$ confidence intervals (CIs) using 5,000 resamples.
+
+\subsection{Trajectory Protection Mechanism and Syndrome Calibration Ablation}
+\label{subsec:exp_ablation}
+
+\input{tables/tab1_kodak_ablation.tex}
+
+\begin{figure*}[!t]
+  \centering
+  \includegraphics[width=0.98\textwidth]{figures/fig2_mechanism_and_syndrome_calibration.pdf}
+  \caption{Physical mechanism and post-LDPC calibration analysis on \textsc{Kodak24} ($512\times 512$, $6{,}144$ QPSK REs): (a) controlled single-stage bit-flip diagnostic isolating Stage~1 (Coarse), Stage~2 (Structure), and Stage~3 (Detail) under hard MAP versus exact $O(K)$ soft posterior reception; (b) 3GPP BG2 stagewise CRC block error rate (BLER) waterfall explaining the \textsc{Cal16}-selected $1$-bit switch $\tau_{\mathrm{SNR}}^\star=2.0\,$dB; and (c) held-out reliability diagram on CRC-failed codeblocks comparing raw BP ($M_0$), scalar damping ($M_1$), and full-graph syndrome- and dispersion-aware calibration ($M_3$).}
+  \label{fig:mech_calib}
+\end{figure*}
+
+\input{tables/tab2_syndrome_calib.tex}
+
+\subsubsection{Single-Stage Trajectory Sensitivity and $1$-Bit Adaptive 3GPP UEP}
+Fig.~\ref{fig:mech_calib}(a) validates our theoretical error-cascade analysis in Section~\ref{subsec:failure_analysis}: corrupting Stage~1 alone under hard decoding causes a steep PSNR collapse ($\DiagEarlyHard\,$dB at $12\%$ bit-flip rate), whereas identical corruption in Stage~3 leaves global structure intact ($\DiagLateHard\,$dB, a $+6.83\,$dB sensitivity gap), and exact $O(K)$ soft posterior marginalization consistently outperforms hard MAP throughout the high-BER failure regime ($\ge 6\%$ bit-flip rate, reaching $\DiagEarlySoft\,$dB at $12\%$ BER even without bit-selective LDPC reliability). Table~\ref{tab:kodak_ablation} and Fig.~\ref{fig:mech_calib}(b) demonstrate how this mechanism governs end-to-end 3GPP BG2 transmission across $-2$ to $8\,$dB:
+\begin{itemize}
+  \item Below $\tau_{\mathrm{SNR}}^\star = 2.0\,$dB, reallocating REs from $(2048,2048,2048)$ to $(2688,2048,1408)$ slashes Stage-1 Coarse BLER from $78\%\to 57\%$ at $-2\,$dB, $50\%\to 31\%$ at $0\,$dB, and $36\%\to 21\%$ at $+1\,$dB, yielding statistically significant paired PSNR gains over Uniform Soft of $+0.70\,$dB ($95\%$ CI $[+0.13,+1.47]$) at $-2\,$dB and $+0.60\,$dB ($[+0.13,+1.11]$) at $0\,$dB, and $+2.67\,$dB / $+1.75\,$dB / $+1.34\,$dB over Uniform Hard at $-2/0/+1\,$dB.
+  \item Conversely, \emph{Reverse-UEP} $(1408,2048,2688)$---which over-protects late detail at the expense of early coarse structure---collapses by $2.38$ to $3.18\,$dB, while naive $3\times$ bit repetition (\emph{Rep-UEP}, which sacrifices atom count $M$ to stay iso-bandwidth) loses up to $4.87\,$dB.
+  \item At $2$ and $4\,$dB, uniform Stage-1 BLER remains $22.2\%$ and $12.5\%$, respectively. The switch restores Stage-3 parity at these SNRs while leaving some coarse errors for selective retransmission. With $1.5\,$dB Gaussian CSIT noise, the gain over Uniform Soft at $0\,$dB is $+0.52\,$dB ($95\%$ CI $[+0.05,+1.01]$), and PSNR stays within $0.07\,$dB of ideal CSIT at $2\,$dB.
+\end{itemize}
+
+\subsubsection{Syndrome- and Dispersion-Aware APP Calibration ($M_0$--$M_3$)}
+Table~\ref{tab:syndrome_calib} and Fig.~\ref{fig:mech_calib}(c) evaluate post-LDPC bit probability calibration across all $461$ held-out CRC-failed \textsc{Kodak24} codeblocks (among which $0/461$ failed blocks exhibited $\eta_{\mathrm{synd},c}=0$). Raw 25-iteration layered BP ($M_0$) exhibits severe high-confidence overestimation ($\mathrm{NLL}=\MZeroNLL$, $\mathrm{ECE}=\MZeroECE$). Scalar temperature damping ($M_1$) captures the bulk of the calibration gain ($\mathrm{NLL}=\MOneNLL$, $\mathrm{ECE}=\MOneECE$, a $6.2\times$ ECE reduction), while conditioning on the full-graph lifted parity-check syndrome fraction $\eta_{\mathrm{synd},c}$ and mean LLR dispersion $\bar{\ell}_c$ ($M_3$) recovers a negative syndrome slope ($\beta_1 = -2.25$ on \textsc{Cal16}, assigning $\tau \approx 0.94$ as $\eta_{\mathrm{synd},c}\to 0$ vs.\ $\tau \approx 0.54$ at $\eta_{\mathrm{synd},c}\approx 0.25$) and provides a modest incremental bit-NLL refinement to $\MThreeNLL$ ($\mathrm{ECE}=\MThreeECE$). Notably, downstream \textsc{Kodak24} PSNR remains stable across $M_0$--$M_3$ within $\approx 0.02\,$dB because CRC-passed blocks are identically clamped and $\tanh(\tau_c \tilde{\ell}/2)$ preserves intra-block bit rank ordering, whereas $M_1$--$M_3$ make blockwise posterior uncertainty $K - \|\bar{\mathbf{z}}\|_2^2$ probabilistically well calibrated.
+
+\subsection{Cross-Paradigm Comparison Against Neural and Digital JSCC}
+\label{subsec:exp_cross_paradigm}
+
+\input{tables/tab3_cross_paradigm.tex}
+
+\begin{figure*}[!t]
+  \centering
+  \includegraphics[width=0.98\textwidth]{figures/fig3_cross_paradigm_and_3datasets.pdf}
+  \caption{Cross-paradigm and multi-dataset evaluation at strictly matched wireless bandwidth ($6{,}144$ complex symbols, $\mathrm{CBR}=1/128$): (a)--(b) \textsc{Kodak24} PSNR and perceptual LPIPS across $-2$ to $8\,$dB comparing our standard-compatible digital transceiver against \textsc{BPG}+5G~NR~LDPC, quantized \textsc{SD-VAE}+5G~NR~LDPC, analog \textsc{SD-VAE} DCT-LMMSE, and official DIV2K-pretrained \textsc{SwinJSCC} w/ SA\&RA; (c) downstream 1000-class \textsc{ConvNeXt-Tiny} Top-1 accuracy on \textsc{ImageNet-Ext100}; and (d) zero-reference human-caption \textsc{CLIP-T} semantic alignment on complex multi-object \textsc{COCO100} ($512\times 512$).}
+  \label{fig:cross_paradigm}
+\end{figure*}
+
+\input{tables/tab4_three_datasets.tex}
+
+To position our NR-compatible digital generative transceiver transparently against both separated digital coding and continuous-amplitude neural JSCC, Table~\ref{tab:cross_paradigm} and Fig.~\ref{fig:cross_paradigm}(a)--(c) compare five distinct paradigms at \emph{strictly matched} $6{,}144$ complex wireless symbols ($\mathrm{CBR}=1/128$ on $512\times 512$ RGB), plus an unmatched-rate $2.67\times$ higher-bandwidth continuous analog reference (\textsc{SwinJSCC} native $k=32$, $16{,}384$ symbols, $\mathrm{CBR}=1/48$):
+\begin{enumerate}
+  \item \emph{Quantized SD-VAE with NR LDPC.} Using the \emph{exact same} frozen SD-VAE decoder and $6{,}144$ QPSK REs ($4{,}224$ payload bits, explicitly charging a $48$-bit fp16 band-scale header inside CB0), one-shot quantized latent coding achieves $\CrossQuantVAEZeroPSNR\,$dB PSNR on \textsc{Kodak24} at $0\,$dB, yet suffers severe high-frequency blur ($\mathrm{LPIPS}=\CrossQuantVAEZeroLPIPS$, \textsc{Ext100} Top-1 $=\ExtTopOneQuantZero\%$). By iteratively refining latents through the frozen UNet score prior, our digital trajectory transceiver slashes $0\,$dB LPIPS to $\CrossOursZeroLPIPS$ and boosts \textsc{Ext100} Top-1 recognition to $\ExtTopOneOursZero\%$.
+  \item \emph{Analog neural JSCC.} We evaluate the official DIV2K-pretrained SwinJSCC model with SNR and rate adaptation. The matched $6{,}144$-symbol setting uses a nested prefix ($k=12$), below the smallest trained width ($k=32$). At $0\,$dB this gives $\CrossSwinIsoZeroPSNR\,$dB PSNR, $\CrossSwinIsoZeroLPIPS$ LPIPS and $\ExtTopOneSwinZero\%$ Ext100 Top-1. Our digital receiver reaches $\CrossOursZeroPSNR\,$dB at $\gamma=0$ and $\ExtTopOneOursZero\%$ Top-1 at $\gamma=1$. At $4\,$dB, matched SwinJSCC gives $\CrossSwinIsoFourPSNR\,$dB and $\CrossSwinIsoFourLPIPS$ LPIPS. At its native $k=32$ ($2.67\times$ the budget), SwinJSCC has higher PSNR ($18.25/21.09\,$dB at $0/4\,$dB), but our $\gamma=1$ receiver has lower LPIPS ($0.547/0.380$ vs.\ $0.617/0.474$).
+\end{enumerate}
+
+\subsubsection{Three-Dataset Generalization Including Complex Multi-Object \textsc{COCO100}}
+On COCO100 (Table~\ref{tab:coco100} and Fig.~\ref{fig:cross_paradigm}(d)), BPG with NR LDPC yields $\CocoZeroBPGPSNR\,$dB and a CLIP-T score of $\CocoZeroBPGCLIPT$ at $0\,$dB. Our receiver reaches $\CocoZeroOursPSNR\,$dB for $\gamma=0$ and $\CocoZeroOursCLIPT$ caption alignment for $\gamma=1$. At $4\,$dB we obtain $\CocoFourOursPSNR\,$dB at $\gamma=0.75$ and $\CocoFourOursLPIPS$ LPIPS at $\gamma=1$.
+
+\subsection{Multi-Rate Scalability, 16-QAM, Realistic 3GPP TDL-C OFDM, and Complexity}
+\label{subsec:exp_phy_and_complexity}
+
+\begin{figure*}[!t]
+  \centering
+  \includegraphics[width=0.98\textwidth]{figures/fig4_multicbr_16qam_tdlc_and_rdp.pdf}
+  \caption{Bandwidth/modulation scalability, realistic wideband 3GPP OFDM validation, and zero-bit receiver RDP control on \textsc{Kodak24}: (a) multi-CBR scalability across $N_{\mathrm{RE}} \in \{3{,}072, 6{,}144, 9{,}216, 12{,}288\}$ QPSK REs ($\mathrm{CBR} \in \{1/256, 1/128, 3/256, 1/64\}$); (b) higher-order 3GPP 16-QAM modulation halving wireless channel uses to $3{,}072$ REs ($\mathrm{CBR}=1/256$); (c) authentic 3GPP TR~38.901 TDL-C ($300\,$ns, $60\,$km/h) OFDM slot with Type-1 Comb-2 DMRS imperfect 2D-Wiener CSI isolating heteroscedastic vs.\ naive 16-QAM demapping; and (d) zero-extra-bit continuous receiver RDP trajectory $\mathbf{z}_\gamma$ ($\gamma \in [0,1]$).}
+  \label{fig:phy_scalability}
+\end{figure*}
+
+\input{tables/tab5_multicbr_16qam_tdlc.tex}
+
+\input{tables/tab6_complexity.tex}
+
+\begin{figure*}[!t]
+  \centering
+  \includegraphics[width=0.99\textwidth]{figures/fig5_kodak24_visual_comparison_plate.pdf}
+  \caption{Kodak24 images \texttt{kodim01} and \texttt{kodim15} at $0\,$dB with $6{,}144$ complex symbols per image. Insets show the same crop for each method. The last two columns use identical received bits with $\gamma=0$ and $\gamma=1$.}
+  \label{fig:visual_plate}
+\end{figure*}
+
+\subsubsection{Bandwidth and 16-QAM}
+Fig.~\ref{fig:phy_scalability}(a) shows how quality varies across four NR slot budgets from ultra-compact $\mathrm{CBR}=1/256$ ($3{,}072$ QPSK REs, $\CBRMinFourPSNR\,$dB at $4\,$dB) up to $\mathrm{CBR}=1/64$ ($12{,}288$ QPSK REs, reaching $\CBRMaxFourPSNR\,$dB PSNR and $\CBRMaxFourLPIPS$ LPIPS at $4\,$dB). Notably, Fig.~\ref{fig:phy_scalability}(a) also reveals an instructive joint source-channel trade-off: greedily increasing source dictionary partitioning to $M=64$ ($13{,}824$ info bits) at $12{,}288$ REs raises the clean ceiling to $22.43\,$dB / $0.163$ LPIPS, but pushes the LDPC code rate ($R=0.562$) above the $4\,$dB fading waterfall ($16.68\,$dB, red cross), confirming that dictionary granularity $M$ should be matched to the target link code rate ($M=32$, BG2 $R=0.313$; the $13{,}824$-bit overrate setting uses $A_c=4{,}608$ bits per stage with CRC24A and BG1, $C=1$). Moreover, Fig.~\ref{fig:phy_scalability}(b) demonstrates seamless compatibility with higher-order 3GPP 16-QAM: packing all $12{,}288$ coded bits into $3{,}072$ 16-QAM REs ($\mathrm{CBR}=1/256$, halving air-interface channel uses), trajectory-aware UEP $(1344,1024,704)$ + $M_3$ achieves $\QAMUEPEightPSNR\,$dB at $8\,$dB ($+2.26\,$dB over Uniform Hard at $4\,$dB and $+1.34\,$dB at $8\,$dB).
+
+\subsubsection{Wideband 3GPP TR~38.901 TDL-C Vehicular OFDM with Imperfect DMRS CSI}
+Table~\ref{tab:tdlc_ofdm} and Fig.~\ref{fig:phy_scalability}(c) validate end-to-end resilience over authentic 24-tap frequency-selective, time-varying 3GPP TDL-C NLOS slots ($300\,$ns delay spread, $60$--$120\,$km/h vehicular mobility) with $14.29\%$ Type-1 Comb-2 DMRS pilot overhead and realistic 2D-Wiener CSI estimation errors. On SISO ($N_t=1, N_r=1$) QPSK at $0\,$dB ($60\,$km/h), our scheme reaches $\TDLCSISOZeroOursHetero\,$dB ($+2.59\,$dB over Uniform Hard $\TDLCSISOZeroUnifHard\,$dB, and $+0.17\,$dB over naive $\sigma_e^2=0$ demapping $\TDLCSISOZeroOursNaive\,$dB), while $1\times 2$ SIMO MRC shifts the operating curve by $\approx 3.5\,$dB toward lower SNR ($18.08\,$dB at $-2\,$dB and $20.29\,$dB at $0\,$dB). Under high-mobility $120\,$km/h SISO 16-QAM ($\mathrm{CBR}=1/256$), adaptive UEP + $M_3$ + heteroscedastic demapping~\eqref{eq:hetero_metric} improves $4\,$dB PSNR from $\TDLCQAMUnifFour\,$dB (Uniform Hard) to $\TDLCQAMOursFour\,$dB ($+2.92\,$dB, within $0.52\,$dB of the Perfect-CSI oracle) and nudges $6\,$dB PSNR from $\TDLCQAMNaiveSix$ to $\TDLCQAMHeteroSix\,$dB.
+
+\subsubsection{Zero-Bit Continuous RDP Control and Synchronized Complexity Profiling}
+Figs.~\ref{fig:phy_scalability}(d) and~\ref{fig:visual_plate} show how $\gamma$ changes the reconstruction from a single received packet (measured under fixed trajectory-UEP with scalar calibration). At $4\,$dB on Kodak24, moving from $\gamma=0$ to $0.75$ changes LPIPS by $\RDPDeltaLPIPSFour$ (95\% CI $[-0.0197,-0.0064]$). MS-SSIM increases by $\RDPDeltaMSSSIMFour$ with CI $[+0.0026,+0.0072]$, and DINOv2 by $\RDPDeltaDINOFour$ with CI $[+0.0225,+0.0628]$. The paired PSNR change is $+0.04\,$dB with CI $[-0.01,+0.09]$.
+
+For 384 blocks of $K=1{,}024$, the Kronecker posterior agrees with dense evaluation to within $10^{-5}$ (maximum absolute error). Table~\ref{tab:complexity} reports a $\KronCPUSpeedup\times$ CPU speedup over dense evaluation and a $1.44\times$ GPU speedup over FWHT. Dense TensorCore multiplication is faster on A800 ($0.183$ vs.\ $\KronGPUMs\,$ms) but stores a $K\times K$ matrix. The recursive operator takes $\KronOverheadPct\%$ of the time spent on UNet and VAE decoding ($954.3\,$ms, $\PeakVRAMGiB\,$GiB peak).
+
+\subsection{Stage-Selective Incremental Redundancy and Few-Step Reception}
+\label{subsec:harq}
+
+\input{tables/tab7_harq_and_fast_traj.tex}
+
+\begin{figure*}[!t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig6_harq_and_fast_trajectory.pdf}
+  \caption{Kodak24 at $\gamma=0.75$. (a) Blue labels show the percentage increase in mean forward REs over one shot for Stage~1 gating. BPG uses gray 0.5 on outage. (b) Blue labels give total UNet steps. Both plots use the same logarithmic time axis. Batch size changes the measured time per image. Each schedule's PSNR and LPIPS measurements are shared across batches.}
+  \label{fig:harq_fast}
+\end{figure*}
+
+Table~\ref{tab:harq_fast} separates two design choices. D8 varies the number of forward REs at fixed source rate. D9 varies the source rate and computation at fixed REs. Both use four Rayleigh subbands, the ideal slow-SNR switch in~\eqref{eq:one_bit_switch}, the frozen $M_3$ calibration and $\gamma=0.75$. In D8 we average seeds 101, 202 and 303 within each Kodak24 image before drawing 5,000 paired bootstrap samples of images. Ext100 and all D9 comparisons use seed 101.
+
+\subsubsection{D8. Stage-selective IR-HARQ}
+The 28-step encoder sends all three packets with redundancy version 0 (RV0) over $6{,}144$ QPSK REs. A one-bit NACK for the coarse packet ($\mathrm{CRC}_1=0$, CRC16) requests one $1{,}024$-RE RV2 mini-packet for that stage alone. The detail policy instead tests $\mathrm{CRC}_3$ and targets Stage~3. Both policies reuse the same RV0 observations and pair independent second-round fades by image and seed. For trigger probability $p$, the mean forward cost is $\bar N=\mathbb{E}[N_{\mathrm{RE}}]=6{,}144+1{,}024p$. We exclude ideal feedback and assume no further rounds.
+
+Our incremental-redundancy HARQ (IR-HARQ) policy selects the stage. Both gates use the circular-buffer bit selection of TS~38.212~\cite[Sec.~5.4.2]{3gpp38212}. With full BG2 buffer $N_{\mathrm{cb}}=50Z_c$, RV0 starts at zero and RV2 at
+\begin{equation}
+ k_0=\left\lfloor\frac{25N_{\mathrm{cb}}}{50Z_c}\right\rfloor Z_c=25Z_c=3{,}600.
+\end{equation}
+The transmitter reads $2{,}048$ non-filler bits circularly from the same codeword and interleaves them for QPSK. For example, at $0\,$dB the coarse RV0 carries $5{,}376$ coded bits. Skipping 16 fillers takes its final index to $5{,}391$, so RV2 repeats $1{,}792$ positions and supplies $256$ new ones. After deinterleaving, the receiver maps each buffer index $i$ to lifted node $i+2Z_c$ and adds the two rounds' channel LLRs at repeated nodes. Unobserved nodes start at zero and known fillers at $+64$. We discard old BP messages, run 25 fresh layered iterations, recheck the CRC and recalibrate failed blocks with $M_3$ before the $O(K)$ Kronecker reconstruction. The other stages retain their RV0 posteriors.
+
+At $0\,$dB on Kodak24, the coarse policy triggers on $22/72$ frames ($\HarqTrigger\%$), averaging $\HarqMeanRE$ REs ($+\HarqOverhead\%$). Stage-1 BLER falls to $\HarqBler\%$, then to $2.8\%$ and $0.0\%$ at $2$ and $4\,$dB. At $0\,$dB PSNR rises from $\HarqOncePSNR$ to $\HarqCoarsePSNR\,$dB. The paired changes with $95\%$ CIs are $\HarqGain\,$dB and $\HarqLPIPS$ in LPIPS. Against Stage~3 the PSNR gain is $\HarqVsDetail\,$dB despite Stage~3 requesting $\HarqRatio\times$ as many retransmissions ($84.7\%$, $7{,}012$ REs, $+14.1\%$).
+
+Stage~1 yields higher PSNR at all five SNRs in Fig.~\ref{fig:harq_fast}(a). At $0\,$dB Stage~3 gives slightly lower Kodak24 LPIPS ($0.601$ vs.\ $0.613$) and higher Ext100 Top-1 ($34.0\%$ vs.\ $24.0\%$). Both are full-set means. The $95\%$ CI for the LPIPS gap (coarse minus detail) spans zero $[-0.031,+0.056]$. On Ext100 the coarse policy gains $1.79$, $1.34$ and $1.32\,$dB over one shot at $-2$, $0$ and $2\,$dB, respectively (paired intervals in Panel~A). At $2\,$dB it reaches $21.18\,$dB and $52.0\%$ Top-1 for $4.67\%$ extra REs.
+
+BPG uses uniform RV0 and sends RV2 for the first failed block. It matches the coarse policy in peak REs at all SNRs and in mean REs only at $0\,$dB. Across the three shared SNRs, BPG outage ranges from $86.0$ to $96.0\%$ on Ext100 and from $86.1$ to $98.6\%$ on Kodak24. Outage includes oversized streams and any missing required block. On Kodak24 at $0\,$dB, $95.8\%$ already exceed the size limit. Gray 0.5 concealment yields $12.96\,$dB, rising to $14.76\,$dB with the optimistic per-channel source mean, unavailable at the receiver.
+
+\subsubsection{D9. Few-step latency and image quality}
+We reschedule the frozen UNet for $S_{\mathrm{tot}}$ steps, grouping the first $S_{\mathrm{act}}$ equally across three stages and completing the rest deterministically. The payload is $S_{\mathrm{act}}M(1+\log_2 K)$ bits. Each stage remains a single BG2 block ($C=1$) and every image uses exactly $6{,}144$ QPSK REs ($\mathrm{CBR}=1/128$) without HARQ.
+
+The 28-step schedule leads on clean Kodak24 ($21.09\,$dB, $0.313$ LPIPS). Yet 16 steps improve both wireless metrics at $0\,$dB ($17.41/0.695$ to $17.92/0.660$) and $4\,$dB ($19.76/0.429$ to $20.15/0.420$). Ext100 Top-1 at $4\,$dB falls from $60.0\%$ to $57.0\%$. Reducing the payload from $4{,}224$ to $3{,}840$ bits lowers the aggregate payload rate from $0.3438$ to $0.3125$ and Stage-1 BLER at $0\,$dB from $41.7\%$ to $29.2\%$. Fewer steps may also limit opportunities for drift. This single-seed sweep cannot separate the two effects.
+
+For Fig.~\ref{fig:harq_fast}(b), we time ten synchronized A800 batches after three warm-ups on Kodak24 at $4\,$dB. Times per image cover RGB to QPSK at TX and received I/Q to RGB at RX, excluding the channel simulation. Moving from 28 to 16 steps cuts single-image RX time from $\RxFull$ to $\RxSixteen\,$ms ($242.5\,$ms/image at batch four). Twelve steps maximize measured PSNR ($18.39$ and $20.25\,$dB) in $463.0\,$ms, or $192.9\,$ms/image at batch four. The $2{,}880$-bit schedule also gives the lowest LPIPS at $0\,$dB ($0.637$), while at $4\,$dB its LPIPS rises to $0.468$ relative to $0.420$ for 16 steps. At eight steps RX takes $\RxEight\,$ms for one image and $\RxEightBatch\,$ms/image in batches of four ($\RxEightFPS$ images/s, TX $133.2\,$ms/image). PSNR remains $17.90$ and $20.12\,$dB, but the coarser $K=256$ dictionary coincides with $0.539$ LPIPS and $36.0\%$ Top-1 at $4\,$dB.
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+A calibrated bit posterior lets a frozen diffusion receiver use information from failed NR codeblocks. Its Kronecker form makes soft reconstruction linear in block dimension and leaves the distortion--perception choice at the receiver. With feedback, protecting coarse structure yields the largest PSNR gains, while repairing detail can favor recognition. Under a hard bandwidth limit, a shorter trajectory can improve wireless fidelity even as clean quality declines. Further tests should vary fading seeds for short schedules and include feedback delay in latency measurements.
+
+% Balance the final reference columns in the journal layout.
+\ifCLASSOPTIONtwocolumn
+  \IEEEtriggeratref{14}
+\fi
+\bibliographystyle{IEEEtran}
+\bibliography{references}

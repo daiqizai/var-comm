@@ -1,0 +1,24 @@
+\begin{table}[!t]
+\centering
+\caption{Exact Posterior Operator Complexity ($K=1{,}024$, $384$ Blocks/Image) and Synchronized End-to-End Latency on NVIDIA A800 ($512\times 512$ RGB).}
+\label{tab:complexity}
+\setlength{\tabcolsep}{3.8pt}
+\renewcommand{\arraystretch}{1.12}
+\footnotesize
+\resizebox{\ifCLASSOPTIONonecolumn 0.70\textwidth\else\columnwidth\fi}{!}{%
+\begin{tabular}{lccc}
+\toprule
+\textbf{Posterior / Pipeline Stage} & \textbf{Ops / Block} & \textbf{CPU (ms)} & \textbf{A800 (ms)} \\
+\midrule
+Dense Dictionary Matrix $O(K^2)$ & $2,107,392$ & 2.00 & 0.183 \\
+Explicit PMF + FWHT $O(K\log_2 K)$ & $21,504$ & -- & 0.554 \\
+\textbf{Proposed Recursive Kronecker $O(K)$} & $\mathbf{2,047}$ & \textbf{0.65} & \textbf{0.384} \\
+\midrule
+TX Frozen SD-v1.5 DDCM ($S{=}28$) & -- & -- & 1184.2 \\
+TX 3GPP BG2 LDPC Encode ($3$ CBs) & -- & 15.38 & -- \\
+RX 3GPP BG2 25-Iter BP + Syndrome & -- & 14.29 & -- \\
+RX Frozen UNet + VAE Decode (Peak 6.26\,GiB) & -- & -- & 954.3 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}

@@ -1,0 +1,178 @@
+\documentclass[crop, tikz, border=3pt]{standalone}
+\usepackage{amsmath, amssymb, amsfonts}
+\usepackage{bm}
+\usepackage{tikz}
+\usetikzlibrary{
+  arrows.meta,
+  positioning,
+  fit,
+  calc,
+  backgrounds,
+  decorations.pathreplacing
+}
+
+\tikzset{
+  stage/.style={draw=black!75, rounded corners=2pt, align=center, inner sep=4pt,
+                minimum height=0.98cm, font=\footnotesize, line width=0.5pt},
+  inp/.style  ={stage, fill=blue!12},
+  alt/.style  ={stage, fill=orange!15},
+  altd/.style ={stage, fill=orange!15, dashed},
+  proc/.style ={stage, fill=gray!15},
+  outp/.style ={stage, fill=green!15},
+  hot/.style  ={stage, fill=yellow!30, line width=0.65pt},
+  sublay/.style={draw=black!65, rounded corners=2pt, align=center, inner sep=2.2pt,
+                 minimum height=0.44cm, font=\scriptsize, fill=gray!6, line width=0.4pt},
+  subuep/.style={sublay, fill=orange!12},
+  region/.style={draw, rounded corners=3pt, inner xsep=8pt, inner ysep=6pt,
+                 line width=0.55pt},
+  arr/.style  ={-{Latex[length=1.15mm,width=1.0mm]}, semithick, draw=black!80},
+  fb/.style   ={-{Latex[length=1.15mm,width=1.0mm]}, semithick, dashed, draw=orange!70!black},
+  lbl/.style  ={font=\scriptsize, text=black!65, align=center},
+  rgnlbl/.style={font=\footnotesize\bfseries},
+}
+
+\begin{document}
+\begin{tikzpicture}[font=\small]
+
+% =====================================================================
+% TIER 1: TRANSMITTER ZONE (Left -> Right, total width ~18.2 cm)
+% =====================================================================
+\node[inp, text width=2.75cm] (tx_in) {
+  Source Image $\mathbf{I}$\\[-1pt]
+  {\scriptsize Frozen $\mathcal{E}_{\mathrm{VAE}}$ ($4{\times}64{\times}64$)}
+};
+
+\node[proc, text width=3.45cm, right=0.85cm of tx_in] (tx_ddcm) {
+  Closed-Loop Hadamard DDCM\\[-1pt]
+  {\scriptsize Frozen UNet ($S{=}28$, $M{=}16$, $K{=}1024$)}
+};
+
+% Single-line fixed-width 3-stage trajectory packet stack with clear 0.14cm separation
+\node[subuep, text width=5.65cm, right=0.95cm of tx_ddcm, yshift=0.70cm] (st1) {
+  Stage~1 Coarse ($s{=}0..7$, $1408\,$b) $\to$ BG2 $R_1{\in}\{0.26,0.34\}$
+};
+\node[sublay, text width=5.65cm, right=0.95cm of tx_ddcm] (st2) {
+  Stage~2 Struct.\ ($s{=}8..15$, $1408\,$b) $\to$ BG2 $R_2{=}0.34$
+};
+\node[sublay, text width=5.65cm, right=0.95cm of tx_ddcm, yshift=-0.70cm] (st3) {
+  Stage~3 Detail ($s{=}16..23$, $1408\,$b) $\to$ BG2 $R_3{\in}\{0.50,0.34\}$
+};
+
+\node[alt, text width=2.85cm, right=0.95cm of st2] (tx_mod) {
+  3GPP Rate Match\\[-1pt]
+  {\scriptsize QPSK / 16-QAM Slot ($N_{\mathrm{RE}}$)}
+};
+
+\node[rgnlbl, text=blue!55!black, anchor=south west] (tx_title)
+  at ([yshift=5pt]tx_in.west |- st1.north)
+  {Transmitter: Training-Free Generative Trajectory Decomposition \& 1-Bit Adaptive 5G NR Coding (\S II-B, \S III-A)};
+
+\begin{scope}[on background layer]
+  \node[region, draw=blue!40, fill=blue!4,
+        fit=(tx_in)(tx_ddcm)(st1)(st3)(tx_mod)(tx_title)] (zone_tx) {};
+\end{scope}
+
+% Transmitter internal arrows
+\draw[arr] (tx_in.east) -- (tx_ddcm.west)
+  node[midway, above=2pt, lbl] {$\mathbf{x}_0$};
+
+\coordinate (fork_tx) at ($(tx_ddcm.east)!0.45!(st2.west)$);
+\draw[semithick, draw=black!80] (tx_ddcm.east) -- (fork_tx);
+\draw[arr] (fork_tx) |- (st1.west);
+\draw[arr] (fork_tx) -- (st2.west);
+\draw[arr] (fork_tx) |- (st3.west);
+
+\coordinate (join_tx) at ($(st2.east)!0.48!(tx_mod.west)$);
+\draw[semithick, draw=black!80] (st1.east) -| (join_tx);
+\draw[semithick, draw=black!80] (st2.east) -- (join_tx);
+\draw[semithick, draw=black!80] (st3.east) -| (join_tx);
+\draw[arr] (join_tx) -- (tx_mod.west);
+
+% =====================================================================
+% MIDDLE STRIP: 3GPP MULTIPATH CHANNEL, DMRS WIENER CSI & 1-BIT FEEDBACK
+% =====================================================================
+\node[proc, text width=4.85cm, anchor=north east] (ch_slot)
+  at ([yshift=-1.05cm]tx_mod.east |- zone_tx.south) {
+  3GPP Multipath OFDM Slot (Rayleigh / TDL-C)\\[-1pt]
+  {\scriptsize Type-1 Comb-2 DMRS + Data REs ($\mathbf{y}=\mathbf{h}\odot\mathbf{x}+\mathbf{w}$)}
+};
+
+\node[altd, text width=5.60cm, left=1.60cm of ch_slot] (rx_demap) {
+  2D-Wiener CSI $(\hat{h}_n,\sigma_{e,n}^2)$ \& Heteroscedastic Demapper\\[-1pt]
+  {\scriptsize $d_n(x)=\frac{|y_n-\hat{h}_n x|^2}{N_0+\sigma_{e,n}^2|x|^2}+\log(N_0+\sigma_{e,n}^2|x|^2)$ (\S III-A)}
+};
+
+\node[altd, text width=3.80cm, left=1.35cm of rx_demap] (fb_box) {
+  1-Bit Slow-SNR Switch\\[-1pt]
+  {\scriptsize $b_{\mathrm{fb}}=\mathbb{I}(\widehat{\gamma}_{\mathrm{SNR}}<\tau_{\mathrm{SNR}}^\star)$ ($1\,$bit/frame)}
+};
+
+% Middle strip arrows
+\draw[arr] (tx_mod.south) -- (tx_mod.south |- ch_slot.north)
+  node[pos=0.58, left=3pt, lbl] {OFDM slot $\mathbf{x}$};
+
+\draw[arr] (ch_slot.west) -- (rx_demap.east)
+  node[midway, above=2pt, lbl] {$\mathbf{y},\,\mathbf{y}_{\mathrm{DMRS}}$};
+
+\draw[fb] (rx_demap.west) -- (fb_box.east)
+  node[midway, above=2pt, lbl, text=orange!70!black] {$\widehat{\gamma}_{\mathrm{SNR}}$};
+
+\draw[fb] (fb_box.north) -- (fb_box.north |- zone_tx.south)
+  node[midway, right=3pt, lbl, text=orange!70!black] {UEP vs.\ Uniform};
+
+% =====================================================================
+% TIER 2: RECEIVER ZONE (Left -> Right, generous 1.20cm arrow gaps)
+% =====================================================================
+\node[proc, text width=3.15cm, minimum height=1.82cm, anchor=north west] (rx_bp)
+  at ([yshift=-1.90cm, xshift=0.35cm]tx_in.west |- rx_demap.south) {
+  3GPP Layered BP Decoder\\[-1pt]
+  {\scriptsize 25-iter QC-LDPC + 24-bit CRC}\\[-1pt]
+  {\scriptsize Full-graph syndrome $\eta_{\mathrm{synd},c}$}
+};
+
+\node[alt, text width=3.45cm, minimum height=1.82cm, right=1.20cm of rx_bp] (rx_cal) {
+  Syndrome-Aware APP Calib.\\[-1pt]
+  {\scriptsize CRC pass: $\pm L_{\max}$; CRC fail:}\\[-1pt]
+  {\scriptsize $\tilde{\ell}=\tau(\eta_{\mathrm{synd},c},\bar{\ell}_c)\,\ell^{\mathrm{APP}}$ (\S III-B)}
+};
+
+\node[hot, text width=4.35cm, minimum height=1.82cm, right=1.20cm of rx_cal] (rx_post) {
+  Exact $O(K)$ Kronecker Posterior\\[-1pt]
+  {\scriptsize $\bar{\mathbf{z}}=\tanh(\tilde{\ell}^{\mathrm{sgn}}/2)\,\mathbf{v}^{(b)}$ ($K{-}1$ mults)}\\[-1pt]
+  {\scriptsize $\mathbf{z}_\gamma=\bar{\mathbf{z}}+\gamma(\hat{\mathbf{z}}_{\mathrm{MAP}}-\bar{\mathbf{z}})$, $\gamma{\in}[0,1]$}
+};
+
+\node[outp, text width=3.15cm, minimum height=1.82cm, right=1.20cm of rx_post] (rx_out) {
+  Frozen UNet \& $\mathcal{D}_{\mathrm{VAE}}$ $\to\hat{\mathbf{I}}$\\[-1pt]
+  {\scriptsize $\gamma{=}0$: MMSE $\big|$ $\gamma{=}0.75$: Sweet-Spot}\\[-1pt]
+  {\scriptsize $\gamma{=}1$: Perception (0 extra bits)}
+};
+
+\node[rgnlbl, text=green!45!black, anchor=south west] (rx_title)
+  at ([yshift=5pt]rx_bp.north west)
+  {Receiver: Syndrome-Calibrated Post-LDPC Belief Propagation, $O(K)$ Recursive Posterior \& Zero-Bit RDP Control (\S III-B--\S III-D)};
+
+\begin{scope}[on background layer]
+  \node[region, draw=green!45, fill=green!4,
+        fit=(rx_bp)(rx_cal)(rx_post)(rx_out)(rx_title)] (zone_rx) {};
+\end{scope}
+
+% Route Demapper down through wide corridor into left side of rx_bp
+\coordinate (corridor_y) at ($(rx_demap.south)!0.48!(zone_rx.north)$);
+\coordinate (left_gutter) at ([xshift=-0.42cm]zone_rx.west);
+\draw[arr, rounded corners=3pt]
+  (rx_demap.south) -- (rx_demap.south |- corridor_y)
+  -- (left_gutter |- corridor_y)
+  node[midway, above=2pt, lbl] {channel bit LLRs $\bm{\ell}^{\mathrm{ch}}$}
+  |- (rx_bp.west);
+
+% Receiver internal left-to-right arrows
+\draw[arr] (rx_bp.east) -- (rx_cal.west)
+  node[midway, above=2pt, lbl] {$\bm{\ell}^{\mathrm{APP}},\,\eta$};
+\draw[arr] (rx_cal.east) -- (rx_post.west)
+  node[midway, above=2pt, lbl] {$\tilde{\bm{\ell}}$};
+\draw[arr] (rx_post.east) -- (rx_out.west)
+  node[midway, above=2pt, lbl] {$\{\mathbf{z}_{\gamma,s}\}$};
+
+\end{tikzpicture}
+\end{document}
