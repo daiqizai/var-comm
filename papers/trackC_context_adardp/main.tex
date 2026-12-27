@@ -1,0 +1,412 @@
+\documentclass[10pt,twocolumn,letterpaper]{article}
+\usepackage[letterpaper,left=.62in,right=.62in,top=.76in,bottom=.76in,headheight=14pt,headsep=12pt]{geometry}
+\usepackage{amsmath,amssymb,graphicx,booktabs,xcolor}
+\usepackage[colorlinks=true,linkcolor=navy,citecolor=navy,urlcolor=navy]{hyperref}
+\definecolor{navy}{HTML}{0F4D92}
+\definecolor{slate}{HTML}{465F70}
+\hypersetup{pdftitle={Context-AdaRDP: Spatial distortion-perception steering under phase uncertainty}}
+\setlength{\columnsep}{.24in}
+\setlength{\parindent}{1em}
+\setlength{\dbltextfloatsep}{12pt plus 2pt minus 2pt}
+\setlength{\textfloatsep}{10pt plus 2pt minus 2pt}
+\setlength{\abovecaptionskip}{5pt}
+\setlength{\belowcaptionskip}{3pt}
+\setlength{\emergencystretch}{1.6em}
+\renewcommand{\topfraction}{.95}
+\renewcommand{\dbltopfraction}{.93}
+\renewcommand{\textfraction}{.06}
+\renewcommand{\floatpagefraction}{.8}
+\renewcommand{\dblfloatpagefraction}{.85}
+\renewcommand{\thesection}{\Roman{section}}
+\renewcommand{\thesubsection}{\Alph{subsection}}
+\makeatletter
+\def\ps@research{\def\@oddhead{\small\sffamily\color{slate}\textbf{CONTEXT-ADARDP}\hfill Wireless generative image transmission\quad\textbar\quad\thepage}\let\@evenhead\@oddhead\let\@oddfoot\@empty\let\@evenfoot\@empty}
+\renewcommand\section{\@startsection{section}{1}{0pt}{-2ex plus -.4ex minus -.2ex}{.85ex}{\normalfont\large\sffamily\bfseries\color{navy}}}
+\renewcommand\subsection{\@startsection{subsection}{2}{0pt}{-1.6ex plus -.3ex minus -.2ex}{.55ex}{\normalfont\normalsize\sffamily\bfseries}}
+\long\def\@makecaption#1#2{\vskip\abovecaptionskip\begingroup\footnotesize\noindent\textsf{\textbf{\color{navy}#1.}}\enspace#2\par\endgroup\vskip\belowcaptionskip}
+\makeatother
+\pagestyle{research}
+\raggedbottom
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\CN}{\mathcal{CN}}
+\newcommand{\var}{\operatorname{Var}}
+\newcommand{\mse}{\operatorname{MSE}}
+\newcommand{\LP}{\operatorname{LPIPS}}
+\newcommand{\full}{\textsc{Full}}
+\newcommand{\eff}{\textsc{Eff}}
+\newcommand{\img}{\textsc{Image}}
+\newcommand{\gl}{\textsc{Global}}
+\newcommand{\orac}{\textsc{Oracle}}
+\newcommand{\W}{\textsc{Patch}}
+\newcommand{\lead}[1]{\par\noindent\textbf{#1.}\enspace}
+\begin{document}
+\twocolumn[{\centering
+{\fontsize{20}{23}\selectfont\sffamily\bfseries\color{navy} Context-AdaRDP\par}
+\vspace{3pt}
+{\fontsize{16.5}{19.5}\selectfont\sffamily\bfseries Multi-Scale Spatial Distortion--Perception Steering and the\\ Phase-Hallucination Boundary in Wireless Image Transmission\par}
+\vspace{7pt}
+{\small\sffamily\color{slate} TRACK C \quad / \quad RECEIVER DESIGN AND CONTROLLED CHANNEL EXPERIMENTS\par}
+\vspace{9pt}
+\hrule\vspace{11pt}}]
+\thispagestyle{empty}
+\noindent\textbf{Abstract.}
+A receiver can give more weight to generated texture where a wireless link is weak. What should it do when a strong-looking link rotates the latent coordinates? We study this question at one complex symbol per 32 pixels. A frozen image prior supplies a four-step, noise-matched diffusion estimate. A 61,091-parameter multiscale U-Net combines it with a learned fidelity estimate. We train the gate through full-image MSE plus weighted AlexNet LPIPS on 1,600 COCO channel pairs, with three seeds and feature-wise modulation by $\log(1+\lambda)$.
+Four results delimit the benefit. First, on held-out ImageNet the new endpoint lowers weak-block LPIPS by 0.10800 relative to fidelity. At matched PSNR the pixel gate reduces image LPIPS relative to global mixing by 0.03857 (paired 95\% interval $[0.03239,0.04405]$). Second, pixel mixing has lower LPIPS than latent mixing under a common PSNR constraint in all 51 cells, by 0.01994 $[0.01654,0.02383]$ on ImageNet OFDM. Third, under pointwise identical effective SINR at 3 dB, adding explicit CSI components yields a positive steering response on ImageNet, $+0.05684$ $[0.04864,0.06529]$, while an effective-SINR gate moves oppositely. Fourth, phase-only error raises generative LPIPS by 0.14792 $[0.13993,0.15628]$ over amplitude-only error. At $50^\circ$ jitter the latent gate exceeds its patch reference by 0.09653 $[0.07348,0.11957]$. These findings separate the benefits of spatial mixing from the harder problem of recognizing unreliable synthesis.
+
+\section{Introduction}
+A noisy image receiver faces two distinct decisions. It must infer what was sent, then decide how much detail to reconstruct when the measurement is ambiguous. The same image may contain a sharply observed edge on one group of resource blocks and a severely attenuated texture on another. A single mixing weight assigns both regions the same preference. A local policy could improve the operating point, but it can also respond to a corrupted texture by reinforcing it.
+
+Blau and Michaeli formalized the tension between reference distortion and distributional perception \cite{blau,rdp}. Yan et al.\ studied conditions under which an encoder can be shared across perceptual targets and a linear combination of two specially chosen reconstructions can traverse a trade-off bound \cite{yan,yan2}. This suggests a useful engineering question. Can a receiver with two fixed estimates steer locally, using only information available after transmission? Our perceptual score is a full-reference distance. The theory motivates the controls without implying that our endpoints attain such a bound.
+
+Learned joint source--channel coding (JSCC) maps images to noisy complex symbols \cite{deep}. OFDM-guided systems can train around differentiable signal processing \cite{ofdm}. Here we hold the transmitter, complex packing and generative prior fixed. This lets us manipulate the physical observation while preserving the receiver's nominal reliability. In particular, errors in a complex channel estimate mix adjacent latent channels. An additive-noise description based on a single variance obscures the orientation of that error.
+
+\lead{An unresolved gap}
+In the Wave 2 projected experiment, a patch search with access to the true image reduced LPIPS over global interpolation by 0.02859 on ImageNet and 0.02977 on COCO. A 3,506-parameter patch perceptron instead changed LPIPS by $+0.00041$ and $-0.00316$, respectively. Its incremental gain over an effective-SINR gate was below 1\%. It learned from separate patch costs and applied a constant coefficient over each $32\times32$ square. The evaluation network observes the resulting image across patch boundaries. This mismatch suggested training a continuous map through the final image, with spatial context on both sides of a boundary.
+
+\lead{Four questions}
+Can restoration improve perceptual error in weak blocks while preserving clean ones? Does the blending domain matter when both endpoints are identical? What information is lost by reducing receiver CSI to effective SINR? Finally, when an error rotates a complex latent pair, does the learned gate move in the same direction as a reference-assisted gate? We use transfer tests for the first two questions and interventions with common random numbers for the last two.
+
+\section{Signal model and shared estimates}
+\subsection{A spatial resource-block model}
+Let $X\in[0,1]^{3\times H\times W}$. The frozen Stable Diffusion 1.5 (SD1.5) autoencoder returns its posterior mean multiplied by 0.18215, with four real channels at $H/8$ by $W/8$ \cite{ldm}. Adjacent channels form in-phase and quadrature (I/Q) coordinates. Each $4\times4$ latent block carries 32 complex symbols. The payload is $HW/32$ complex symbols, or $1/32$ per spatial pixel ($1/96$ per RGB scalar), excluding pilots and control signaling.
+
+Write $z$ for the packed scaled latent, $r_X^2$ for its mean squared modulus and $u=z/r_X$. With block index $b$ and symbol index $j$,
+\begin{align}
+ y_{bj}&=h_bu_{bj}+\sqrt{N_b}\,\xi_{bj}, & h_b&=a_b+e_b,\\
+ a_b&\sim\CN(0,1-q_b), & e_b&\sim\CN(0,q_b).
+\end{align}
+The estimate $a_b=\hat h_b$, error $e_b$ and unit-power circular noise $\xi_{bj}$ are independent conditional on the assigned powers. Here $N_b$ denotes thermal noise and $q_b$ CSI error variance. With a unit-power symbol prior the linear MMSE estimate in scaled units and the corresponding effective SINR are
+\begin{equation}
+ w_{bj}=s\frac{a_b^*y_{bj}}{|a_b|^2+N_b+q_b},
+ \qquad \gamma_b=\frac{|a_b|^2}{N_b+q_b}.
+\end{equation}
+The receiver uses $s=\E_{\rm fit}r_X=1.123108$ throughout. It never sees $r_X$ or $h_b$. The clean signal recovered under exact inversion would thus be $su$, with residual scale variability relative to $z$.
+
+\lead{Inhomogeneous OFDM}
+A random oriented ramp plus a bicubically upsampled $3\times3$ Gaussian field of weight 0.45 defines a rank ordering over resource blocks. The first 46\%, next 27\% and last 27\% receive independent uniform draws in dB from the following intervals, up to lattice rounding.
+\begin{center}\small
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Region & Thermal SNR & CSI NMSE\\\midrule
+Pilot dense & $[13,21]$ & $[-27,-18]$\\
+Deep fade & $[0,5]$ & $[-25,-16]$\\
+Pilot starved & $[11,19]$ & $[-8,-4]$\\\bottomrule
+\end{tabular}
+\end{center}
+We set $N_b=10^{-\mathrm{SNR}_b/10}$ and $q_b=10^{\mathrm{NMSE}_b/10}$. This models a frequency-selective resource allocation after demodulation. Its spatial structure lies in the power fields. The conditional small-scale draws remain independent across blocks. The IID bridge instead samples the two levels independently on $[1,20]$ and $[-25,-4]$ dB at each block.
+
+\subsection{What a pilot error does to a latent pair}
+The observation $o=sy/a$ has multiplicative coefficient $h/a=\rho\exp(i\phi)$, with $\rho=|h|/|a|$ and $\phi=\arg(ha^*)$. In the real coordinate system,
+\begin{equation}
+ \begin{bmatrix}o_I\\o_Q\end{bmatrix}
+ =s\rho\underbrace{\begin{bmatrix}\cos\phi&-\sin\phi\\
+ \sin\phi&\cos\phi\end{bmatrix}}_{R(\phi)}
+ \begin{bmatrix}u_I\\u_Q\end{bmatrix}+\tilde n .
+\end{equation}
+A radial change preserves the axis of a pair. A Givens rotation mixes decoder channels. To describe noiseless zero-forcing (ZF) mismatch before LMMSE regularization, let $p_b=\sum_{j=1}^{32}|u_{bj}|^2/32$. Over $N$ observed blocks we compute
+\begin{align}
+\bar Q_N&=N^{-1}\sum_b p_b(\rho_b\sin\phi_b)^2,\\
+\bar R_N&=N^{-1}\sum_b p_b(\rho_b-1)^2.
+\end{align}
+These finite-sample diagnostics need not sum to total error. Under Rayleigh fading $|a|^2$ has positive density at zero, so $\E[1/|a|^2]=\infty$. For independent estimation error of variance $q>0$, $\E[\rho^2\mid a]=1+q/|a|^2$. Rare fades can dominate the radial average. The actual LMMSE denominator $|a|^2+N_b+q_b$ regularizes inversion.
+
+\subsection{Fidelity estimate}
+A residual CNN with 35,188 parameters receives only unpacked $w$ and replicated $\log\gamma$. A $5\to48$ stem feeds three residual grouped $3\times3$ convolutions with two groups and SiLU activations. A zero-initialized four-channel head adds a correction to $w$, giving $z_f$. We minimize $\mse(D(z_f),X)$ through frozen decoder $D$ for 500 AdamW steps (batch 4, learning rate $0.0015$). The output $\mu=D(z_f)$ is a learned low-distortion estimate. We do not assume a true conditional mean.
+
+\subsection{Noise matching in the prior's own units}
+The scaled calibration latents have empirical second moment 0.637823 and standard deviation 0.798015. Our nominal per-real-coordinate variance is $s^2/2=0.630685$. Averaging RMS and averaging power give slightly different results. The factor 0.18215 is already present. Dividing by it before denoising would change the scale the diffusion prior sees.
+
+The residual in $o=su+s(eu+\sqrt{N}\xi)/a$ is signal dependent. Under the circular unit-power approximation its per-real-coordinate variance is $v_j=s^2/(2\gamma_b)$. Thus
+\begin{equation}
+ c_j=(1+2v_j/s^2)^{-1}=\gamma_b/(1+\gamma_b).
+\end{equation}
+We clip $c$ to $[10^{-4},0.999]$ and pick the scheduler index nearest its imagewise 20th percentile, restricted to $80\leq t_0\leq680$. All blocks share this time. We use local variance to initialize their states differently.
+
+Write $A=\bar\alpha_{t_0}$. Where $c_j>A$, the observation component $\sqrt A\,o_j$ carries nominal noise variance $A v_j$. To reach diffusion noise power $1-A$, independent innovation $\epsilon_j$ of unit variance must contribute the nonnegative remainder. With $w_j=c_jo_j$ before clipping, our implementation initializes
+\begin{equation}
+ x_{t_0,j}=\begin{cases}
+ \sqrt A\,w_j/c_j+\sqrt{(1-A-Av_j)_+}\,\epsilon_j,&c_j>A,\\
+ \sqrt{c_j}\,o_j,&c_j\leq A.
+ \end{cases}
+\end{equation}
+The variance calculation is exact for the independent second-moment model when the remainder is positive and clipping is inactive. It does not Gaussianize a shared block error. For weaker observations we avoid attempting to subtract unknown noise.
+
+\lead{Four consistent updates}
+We use the frozen empty-prompt predictor and a deterministic DDIM direction \cite{ddim}. At $t=\mathrm{round}(t_0(4-k)/4)$ for $k=0,\ldots,3$, put $A_t=\bar\alpha_t$. After forming clean estimate $p$ from predicted noise, we compute
+\begin{align}
+p'&=p+\frac{\tau^2}{\tau^2+v}(o-p),\\
+\epsilon'&=(x_t-\sqrt{A_t}p')/\sqrt{1-A_t}.
+\end{align}
+We set $\tau^2=(1-A_t)/A_t$ at the first three projections and use 0.35 times this value at the last. Recomputing $\epsilon'$ keeps the estimate and direction consistent with the same state. The next state combines $p'$ and $\epsilon'$ with the next scheduler coefficients.
+
+The final interpolation between $w$ and the last $p'$ defines $z_g$. On 240 fitting images we minimize patch LPIPS separately in deep, weak and clean regions, constraining clean MSE to be no higher than that of LMMSE. The selected strengths at $-6,3,12$ dB are $0.50,0.50,0.35$. We interpolate in dB, saturate outside that range and upsample bilinearly. The result is $g=D(z_g)$. The Fixed35 control selects its entry from the spatial mean of $1/(1+v)$, keeps the original DDIM direction after projection and decodes $0.65w+0.35p_{\rm raw}$.
+
+\section{Steering between shared endpoints}
+\subsection{Two paths, identical extremes}
+Let $\alpha$ denote a spatial field in $[0,1]$ broadcast over channels. The two paths are
+\begin{align}
+ \hat X_P&=\mu+\alpha_P\odot(g-\mu),\\
+ \hat X_L&=D\big(z_f+\alpha_L\odot(z_g-z_f)\big).
+\end{align}
+Constant zero and one fields yield identical images across paths. For each such image we reuse the exact endpoint scores to avoid batch-dependent FP16 rounding. A latent policy needs one final VAE decode. Evaluation also decodes both endpoints for diagnostics, so its timing cannot establish deployment latency.
+
+For one pixel let $d=g-\mu$ and $r=\mu-X$. Squared error is $\|r\|^2+2\alpha r^\top d+\alpha^2\|d\|^2$. Its curvature is observable from the endpoints alone. The optimum additionally depends on an unobserved correlation with the source. Along a latent interpolation the decoder Jacobian varies with the mixture and neighboring latent sites influence the same pixel. Neither observation implies LPIPS optimality.
+
+\subsection{Information sets and spatial context}
+The two feature extractors each yield 20 endpoint channels. Pixel features are $4\times4$ averages of $\mu,g,g-\mu,(g-\mu)^2$, three pooled Sobel magnitudes, three local standard deviations and two Laplacian energies. Latent features comprise $z_f,z_g,z_g-z_f,(z_g-z_f)^2$, two gradient magnitudes and the local standard deviations of $z_f$ and the difference. Four replicated block features complete the input:
+\[
+ (\log|a|^2,\ \log N,\ \log q,\ \log\gamma).
+\]
+We standardize on training pairs, then set excluded channels to exactly zero. \img{} sees endpoints, Channel sees the four CSI maps, \eff{} combines endpoints with $\log\gamma$, and \full{} sees all inputs. No skip bypasses the mask. Image-only gating can still infer corruption from the endpoint features.
+
+We use 61,091 trainable parameters in each neural gate. The five ConvNeXt-style blocks \cite{convnext} span widths 32, 48, 64, 48 and 32, using depthwise $5\times5$ filters, channel normalization, a twofold feed-forward expansion and additive U-Net skips. FiLM \cite{film} applies scale and shift from $\log(1+\lambda)$ in every block. A learned affine bias starts with positive slope, without enforcing monotonicity. The sigmoid follows bilinear logit upsampling in the pixel path. Its $H/4$ by $W/4$ logit field has four times as many sites as the latent field.
+
+\subsection{Training and controls}
+We draw two independent OFDM realizations per image, giving 1,600 pairs from 800 COCO images. The fitting and gate subsets use disjoint slices of one seed-42 permutation of train2017, starting at offsets 4000 and 4240. Training uses $256^2$ images. We stratify the seven weights $\lambda$ (0.02, 0.05, 0.15, 0.35, 0.75, 1.5 and 3) and minimize the batch mean of
+\begin{equation}
+\ell_\lambda=\frac{\mse(X,\hat X)+\lambda\,\LP_{\rm Alex}(X,\hat X)}
+{0.05+0.35\lambda}.
+\end{equation}
+The denominator balances gradients across preferences. LPIPS \cite{lpips} sees the entire reconstruction, including transitions between blocks. Only gate parameters change. For each seed (101, 202, 303), all four gates share initialization and draws. AdamW uses weight decay $10^{-4}$ and cosine decay from 0.002 to 0.0002. Pixel training uses 900 batches of eight. Latent training accumulates two batches of four per step for 450 updates through the frozen decoder.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{../../figures/trackC_fig1.pdf}
+\caption{\textbf{Restoration and spatial steering.} A compares weak and clean block LPIPS. Labels give clean PSNR gains over Fixed35. B includes both endpoint fallbacks and marks the pixel budget. C uses a separate global baseline in each domain. The 5\% guide has a different denominator from the earlier best-comparator screen. D recomputes a joint budget for the two full gates. Intervals in C and D resample images with all methods paired.}
+\label{fig:first}
+\end{figure*}
+
+\gl{} minimizes the full-image objective on a uniform 41-point grid separately by domain and weight. The Wave 2 control \W{} fits a $1\times1$ patch MLP to costs at 21 constant weights and uses nearest replication over 32 pixels or four latent sites per axis. The diagnostic \orac{} uses the true image to minimize each block's MSE plus weighted spatial LPIPS on the same 21-point grid and upsamples bilinearly. Both are scored after spatial composition and excluded from budget selection.
+
+\section{Evaluation and statistical estimands}
+\lead{Transfer}
+Study C1 evaluates COCO val2017 (120), held-out ImageNet (150), Kodak (24 center crops) and OpenImages (60 square crops resized bicubically). The latter two use $512^2$ images. The first two use $256^2$ and also test IID fading. OpenImages uses the first eligible RGB images of minimum side 512 in a seed-20261227 permutation of sorted filenames. We average image PSNR in dB, LPIPS and cosine similarity of normalized DINOv2 features \cite{dino}. DINOv2 is withheld from training. C2 reuses the COCO, ImageNet and Kodak images and all fitted parameters. Channel seeds are disjoint across roles. Calibration uses 450--686, fidelity training 1032--1531, gate data 3000--3796 and 5000--5796, C1 OFDM 8000--8148, IID 8500--8648 and C2 10000--10148. Seeds advance by four per batch, except for unit increments per fidelity step. Splits share draws within a channel family.
+
+\lead{Constrained fronts}
+Use $(x,y)=(\mathrm{PSNR},-\LP)$ and its reverse, maximizing both. Each policy has seven operating points plus the two endpoints. On the nondominated front let $u_m$ be maximum $x$, and $l_m$ the $x$ at maximum $y$, preferring larger $x$ in a tie. For the five deployable policies $\mathcal M$ define
+\begin{align}
+U&=\min_{m\in\mathcal M}u_m,\quad B=\max_{m\in\mathcal M}l_m,\\
+t&=\tfrac12\{U+\min(B,U)\}.
+\end{align}
+These are the first five policy columns after the two endpoint rows are removed. A paired domain or regime comparison includes both sets of five. Linear interpolation joins neighboring nondominated points. If the best objective already exceeds the constraint, we retain it and flag slack. An infeasible diagnostic stops at its strongest constraint point. We never extrapolate. Interpolation describes mean scores without promising an imagewise operating point.
+
+\lead{Inference}
+We average scores for each image over training seeds, then fit the front to the sample mean. Each of 2,000 paired bootstrap draws resamples images (seed 42), including all methods and conditions together, and refits the front and target. Intervals are percentile limits at 2.5 and 97.5\%. Separately we fit each seed's front and report the sample standard deviation across seeds. The two centers can differ. Seeds share endpoints and channel draws. Intervals describe image sampling conditional on these fits. Cell counts are descriptive, with no multiplicity adjustment.
+
+\section{C1. Transfer across fading patterns}
+\subsection{Restoration improves both ends of the link}
+Figure~\ref{fig:first} and Table~\ref{tab:end} distinguish calibration from transfer. We pool squared errors and spatial LPIPS over eligible blocks, defining weak as $\gamma_{\rm dB}\leq3$ and clean as $\gamma_{\rm dB}\geq12$. Regional PSNR converts pooled MSE to dB. The new endpoint clears the 0.07 weak-region improvement target over fidelity on both held-out splits. It still increases weak MSE relative to fidelity, leaving a genuine reason to steer.
+
+\begin{table}[!t]
+\centering
+\caption{C1-A. Regional error by endpoint. MSE is multiplied by 1,000. F denotes fidelity, B Fixed35 and N NoiseMatched.}
+\label{tab:end}
+\footnotesize\setlength{\tabcolsep}{3pt}
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}llrrrrr@{}}
+\toprule
+& & \multicolumn{2}{c}{Weak} & \multicolumn{3}{c}{Clean}\\
+Set & & MSE & LPIPS & MSE & LPIPS & dB\\\midrule
+Fit & F & 22.68 & 0.5698 & 6.41 & 0.3203 & 21.934\\
+ & B & 40.36 & 0.4929 & 8.67 & 0.2217 & 20.622\\
+ & N & 35.62 & 0.4651 & 8.15 & 0.1972 & 20.887\\
+COCO & F & 22.32 & 0.5608 & 6.21 & 0.3149 & 22.071\\
+ & B & 38.58 & 0.4891 & 8.18 & 0.2206 & 20.871\\
+ & N & 33.77 & 0.4609 & 7.70 & 0.1972 & 21.136\\
+IN & F & 20.75 & 0.5832 & 6.62 & 0.3423 & 21.790\\
+ & B & 38.55 & 0.5079 & 9.37 & 0.2257 & 20.283\\
+ & N & 33.76 & 0.4753 & 8.74 & 0.1997 & 20.582\\
+\bottomrule
+\end{tabular*}
+\end{table}
+On COCO and ImageNet, clean PSNR improves over Fixed35 by 0.265 and 0.299 dB. The constant-weight RGB curves give LPIPS reductions of 0.02335 at 18.489 dB and 0.02542 at 18.721 dB. These contrasts isolate the restoration recipe from gating while combining the effects of entry time, innovation, projection and strength.
+
+\begin{table*}[!t]
+\centering
+\caption{\textbf{C1-B.} LPIPS at each domain's own minimum PSNR. G, I, C, E and F denote Global, Image, Channel, EffSINR and Full. IN denotes ImageNet, Open denotes OpenImages and suffix -I denotes IID. Bold marks the smallest deployable LPIPS before rounding. W and O denote the patch control and smooth reference. $\Delta$ is G minus F with paired 95\% CI. SD is the sample deviation of that contrast across seed-specific fronts. Gain is F minus G in dB at a common LPIPS ceiling.}
+\label{tab:main}
+\scriptsize\setlength{\tabcolsep}{2.5pt}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}llrrrrrrrrlrr@{}}
+\toprule
+Domain & Test & dB & G & I & C & E & F & W & O & $\Delta$ [95\% CI] & SD & Gain\\\midrule
+Pixel & COCO & 18.741 & 0.3479 & 0.3183 & 0.3376 & 0.3162 & \textbf{0.3155} & 0.3488 & 0.3162 & 0.0324 [0.0284, 0.0383] & 0.00057 & 0.004\\
+Pixel & IN & 18.981 & 0.3652 & 0.3289 & 0.3504 & 0.3268 & \textbf{0.3266} & 0.3619 & 0.3245 & 0.0386 [0.0324, 0.0441] & 0.00122 & 0.031\\
+Pixel & Kodak & 20.492 & 0.3651 & \textbf{0.3354} & 0.3566 & 0.3374 & 0.3381 & 0.3736 & 0.3284 & 0.0270 [0.0049, 0.0378] & 0.00285 & 0.183\\
+Pixel & Open & 20.100 & 0.4276 & \textbf{0.3247} & 0.3419 & 0.3247 & 0.3255 & 0.3430 & 0.3111 & 0.1021 [0.0385, 0.1152] & 0.01144 & 0.621\\
+Pixel & COCO-I & 18.528 & 0.3825 & 0.3462 & 0.3700 & \textbf{0.3435} & 0.3440 & 0.3808 & 0.3463 & 0.0385 [0.0329, 0.0438] & 0.00102 & 0.038\\
+Pixel & IN-I & 18.730 & 0.3918 & 0.3548 & 0.3787 & \textbf{0.3532} & 0.3536 & 0.3912 & 0.3515 & 0.0382 [0.0334, 0.0429] & 0.00100 & 0.053\\
+\midrule
+Latent & COCO & 18.631 & 0.3506 & 0.3271 & 0.3397 & 0.3264 & \textbf{0.3262} & 0.3477 & 0.3173 & 0.0244 [0.0210, 0.0278] & 0.00073 & -0.030\\
+Latent & IN & 18.849 & 0.3699 & 0.3395 & 0.3564 & 0.3388 & \textbf{0.3384} & 0.3610 & 0.3288 & 0.0315 [0.0275, 0.0381] & 0.00109 & -0.002\\
+Latent & Kodak & 20.066 & 0.3472 & 0.3362 & 0.3427 & \textbf{0.3362} & 0.3371 & 0.3478 & 0.3247 & 0.0101 [0.0049, 0.0289] & 0.00891 & 0.095\\
+Latent & Open & 20.067 & 0.4001 & 0.3280 & 0.3418 & \textbf{0.3272} & 0.3290 & 0.3375 & 0.3123 & 0.0712 [0.0413, 0.1045] & 0.02365 & 0.521\\
+Latent & COCO-I & 18.404 & 0.3824 & 0.3561 & 0.3713 & \textbf{0.3549} & 0.3551 & 0.3789 & 0.3466 & 0.0273 [0.0226, 0.0329] & 0.00114 & 0.006\\
+Latent & IN-I & 18.583 & 0.3981 & 0.3678 & 0.3844 & 0.3669 & \textbf{0.3667} & 0.3903 & 0.3572 & 0.0314 [0.0263, 0.0364] & 0.00084 & 0.012\\
+\bottomrule
+\end{tabular*}
+\end{table*}
+
+\subsection{What closes the patch gap?}
+Under the six C1 PSNR constraints, pixel \full{} improves over \gl{} by 0.02697--0.10211 LPIPS (7.39--23.88\%). All six intervals exclude zero. With latent mixing the gain is 0.01009--0.07119 (2.91--17.79\%). Against \W{}, mean reductions are 0.03268 and 0.01845. The patch control receives the same upgraded endpoints, so restoration alone cannot account for this difference.
+
+For LPIPS $L_m$ at the selected PSNR, gap recovery is $100(L_G-L_F)/\max(10^{-12},L_G-L_O)$. Pixel recovery ranges from 73.52\% to 106.38\%. A patchwise minimum can lose after smoothing and rescoring across receptive fields. Exceeding 100\% exposes the limitations of this diagnostic as an upper bound.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{../../figures/trackC_fig2.pdf}
+\caption{\textbf{Value of receiver information.} A and B share a horizontal scale and show image-bootstrap 95\% intervals. C compares pixel Full with each alternative. Symbols show equal-cell means and bars show interquartile ranges across six C1 or 45 C2 cells. Counts are strict wins. D evaluates DINOv2 at fixed weights, without PSNR matching.}
+\label{fig:info}
+\end{figure*}
+
+\subsection{Domain and information are distinct comparisons}
+Table~\ref{tab:main} uses separate budgets. We rematch both domains before comparing them. For the full policies, latent minus pixel LPIPS is positive in every transfer cell (Table~\ref{tab:cross}). Mean excess is 0.01719. In the reverse comparison the mean pixel advantage is 0.07467 dB. Both constraints bind on both sides in all six comparisons. All twelve intervals exclude zero.
+
+\begin{table}[!t]
+\centering\footnotesize
+\caption{Joint domain budgets. $\Delta L=L_L-L_P$ with 95\% CI and $\Delta P=P_P-P_L$ in dB. Both positive signs favor pixel. Last two columns give domain-specific patch gap recovery in percent.}
+\label{tab:cross}
+\setlength{\tabcolsep}{2pt}
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}llrrr@{}}
+\toprule
+Test & $\Delta L$ [95\% CI] & $\Delta P$ & Pixel & Latent\\\midrule
+COCO & 0.0160 [0.0136, 0.0189] & 0.049 & 102.18 & 73.28\\
+IN & 0.0199 [0.0165, 0.0238] & 0.063 & 94.91 & 76.62\\
+Kodak & 0.0222 [0.0047, 0.0289] & 0.141 & 73.52 & 44.81\\
+Open & 0.0054 [0.0014, 0.0091] & 0.063 & 87.61 & 81.07\\
+COCO-I & 0.0180 [0.0147, 0.0251] & 0.059 & 106.38 & 76.22\\
+IN-I & 0.0216 [0.0182, 0.0316] & 0.074 & 94.79 & 76.63\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+One plausible explanation combines the observable RGB curvature with the finer logit grid. Different features and optimization schedules also vary by domain. Resolution-matched and update-matched ablations are needed for causal attribution. The single-decode option recovers 44.81--81.07\% of the patch gap across the six cells.
+
+\lead{What the masks reveal}
+Figure~\ref{fig:info} shows that losing image features costs 0.02200 LPIPS on average in the pixel domain, whereas removing all explicit CSI costs 0.00084. This is consistent with the endpoint images revealing much of the useful reliability variation. It does not establish statistical sufficiency of $\|g-\mu\|$ alone. The image gate sees texture and local structure as well.
+
+On COCO OFDM, adding explicit CSI to \eff{} reduces LPIPS by 0.000700 $[0.000106,0.001359]$. The other five intervals include zero. Across C1, pixel \full{} beats \eff{} twice in six comparisons and trails by 0.000230 on average. Relative to the best of the four other deployable policies, the largest gain is 0.221\%. No C1 cell clears the earlier 5\% best-comparator screen.
+
+DINOv2 offers an independent check. On ImageNet OFDM at $\lambda=0.75$, pixel \full{} achieves 0.53391 cosine similarity, compared with 0.51205 for \gl{} and 0.53747 for \eff{}. The two metrics need not agree on the ordering of policies.
+
+\section{C2. Thermal noise and CSI error}
+\subsection{Unconditional equal-SINR pairs}
+For target mean $\bar\gamma$ in linear units draw $\zeta,\eta\sim\CN(0,1)$ independently. Share both draws and the unit thermal noise across regimes. For each value of $q$, set
+\begin{align}
+ a&=\sqrt{1-q}\,\zeta,\quad h=a+\sqrt q\,\eta,\\
+ N&=(1-q)/\bar\gamma-q>0.
+\end{align}
+The new channel has unit power, Rayleigh amplitude and uniform phase for either error variance. Its effective SINR simplifies to $\bar\gamma|\zeta|^2$ pointwise. We use that common expression directly, avoiding roundoff from separate divisions. The shared estimate direction and variable magnitude preserve the unconditional marginal law. Conditioning on a particular estimate magnitude would lose this property.
+
+Regime T uses $q=-28$ dB in logarithmic units. Regime C uses $-5$ dB at 0, 1.5 and 3 dB and $-7$ dB at 5 dB to maintain positive thermal variance. All twelve pairs have empirical Kolmogorov--Smirnov distance zero and maximum absolute block SINR difference zero. This is a check of the coupling. The analytic construction establishes the identity.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{../../figures/trackC_fig3.pdf}
+\caption{\textbf{A change of uncertainty and a change of orientation.} A shows paired shifts at fixed preference with 95\% intervals for two test sets. B averages datasets equally at 3 dB. $\bar Q_N$ and $\bar R_N$ are empirical ZF mismatch averages before regularization. C varies only the applied phase dispersion. D averages COCO and ImageNet equally. The latent curves cross, while the pixel gate remains below its own reference through $50^\circ$.}
+\label{fig:phase}
+\end{figure*}
+
+\lead{Preference held fixed}
+At $\lambda=0.75$, both patch references increase their mean weights in every pair. Both \eff{} policies decrease them in every pair, with negative upper confidence limits. Their input still contains changed endpoints. The pixel \full{} estimate is positive in eleven pairs and its interval lies above zero in ten. ImageNet at 0 dB is the lone negative estimate. Latent \full{} is positive throughout. Even where the sign agrees, the response can be small. At ImageNet 3 dB the pixel reference moves by 0.248 and the learned policy by only 0.057.
+
+\begin{table*}[!t]
+\centering\footnotesize
+\caption{\textbf{Natural pairs at fixed preference and common distortion constraints.} Changes are C minus T. First five numerical columns after mean SINR give mean gate changes at $\lambda=0.75$ (P pixel, L latent). Brackets give paired 95\% intervals for pixel Full. Last columns give Full LPIPS differences under each domain's joint PSNR floor. The flags in T,C order indicate a binding constraint (B) or slack (S).}
+\label{tab:nat}
+\setlength{\tabcolsep}{2pt}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrrrrrrrrll@{}}
+\toprule
+Set & dB & P Eff & P Full [95\% CI] & P Oracle & L Full & L Oracle & P $\Delta L$ & L $\Delta L$ & P & L\\\midrule
+COCO & 0.0 & -0.0360 & 0.0029 [-0.0032, 0.0096] & 0.2049 & 0.0836 & 0.1589 & 0.0902 & 0.0842 & SB & SB\\
+COCO & 1.5 & -0.0411 & 0.0122 [0.0043, 0.0207] & 0.2801 & 0.0793 & 0.2191 & 0.1085 & 0.1018 & SB & SB\\
+COCO & 3.0 & -0.0441 & 0.0588 [0.0489, 0.0694] & 0.2878 & 0.1095 & 0.2259 & 0.1320 & 0.1236 & SB & SB\\
+COCO & 5.0 & -0.0216 & 0.0449 [0.0362, 0.0539] & 0.2413 & 0.0880 & 0.1960 & 0.1367 & 0.1270 & SB & BB\\
+IN & 0.0 & -0.0359 & -0.0020 [-0.0078, 0.0036] & 0.1672 & 0.0703 & 0.1365 & 0.0914 & 0.0848 & SB & BB\\
+IN & 1.5 & -0.0407 & 0.0080 [0.0013, 0.0149] & 0.2294 & 0.0661 & 0.1864 & 0.1111 & 0.1040 & SB & BB\\
+IN & 3.0 & -0.0427 & 0.0568 [0.0486, 0.0653] & 0.2479 & 0.0981 & 0.1900 & 0.1381 & 0.1298 & SB & SB\\
+IN & 5.0 & -0.0202 & 0.0430 [0.0358, 0.0503] & 0.2045 & 0.0790 & 0.1590 & 0.1467 & 0.1374 & SB & BB\\
+Kodak & 0.0 & -0.0436 & 0.0631 [0.0502, 0.0771] & 0.2112 & 0.1000 & 0.1568 & 0.1153 & 0.0768 & SB & BB\\
+Kodak & 1.5 & -0.0487 & 0.0654 [0.0530, 0.0793] & 0.1920 & 0.0935 & 0.1316 & 0.1380 & 0.1216 & SB & SB\\
+Kodak & 3.0 & -0.0562 & 0.1113 [0.0963, 0.1272] & 0.1241 & 0.1322 & 0.0625 & 0.1598 & 0.1468 & SB & SB\\
+Kodak & 5.0 & -0.0335 & 0.0793 [0.0671, 0.0924] & 0.0879 & 0.0961 & 0.0453 & 0.1735 & 0.1645 & SB & SB\\
+\bottomrule
+\end{tabular*}
+\end{table*}
+
+\lead{PSNR held above a common floor}
+The last columns of Table~\ref{tab:nat} answer a separate question. The pixel thermal front has slack in all twelve pairs and the latent thermal front in seven. Regime C uses the fidelity endpoint in twelve pixel and eleven latent comparisons. All 24 LPIPS differences favor T under this constraint. Calling these differences a penalty at identical attained PSNR would misstate the comparison. For example, at a fixed preference of 0.75 on COCO at 3 dB, pixel \full{} moves from 16.905 to 16.447 dB and LPIPS from 0.45003 to 0.44815. The sign of a fixed-weight change need not survive a distortion constraint.
+
+\lead{Transfer across controlled cells}
+Each dataset contributes eight natural cells, two additional component interventions and five phase doses. The 3 dB natural pair also serves as the two surgical controls. Across these 45 cells, pixel \full{} improves on \img{} in 39 and on \eff{} in 35, with equal-cell mean LPIPS reductions of 0.00673 and 0.00512. This contrasts with the small and mixed C1 effects. Shared images and reused controls preclude interpreting these counts as independent replications.
+
+Under joint domain budgets, pixel \full{} wins all 45 LPIPS comparisons by 0.02405 on average. In 41 the lower confidence limit exceeds zero. The pixel floor binds in 41 and the latent floor in 45. In reverse, pixel wins 43 of 45 PSNR comparisons, averaging 0.08597 dB gain. Thus the 51 of 51 result combines C1 and C2 point estimates in the LPIPS direction only.
+
+\subsection{Isolating rotation from scale}
+At 3 dB, keep $a_C,N_C,q_C$ fixed and manipulate only the simulated coefficient in the received signal:
+\begin{align}
+ h_{\rm amp}&=|h_C|\exp(i\arg a_C),\\
+ h_{\rm phase}&=|a_C|\exp(i\arg h_C).
+\end{align}
+The first preserves the amplitude ratio of C and removes rotation. The second keeps the angular mismatch and sets the ratio to one. These are interventions on a coupled draw. Their true powers and actual error distributions can differ, even though the receiver applies the same equalizer.
+
+Replacing amplitude error with rotation degrades both generative LPIPS and semantic similarity. The paired estimates below use phase minus amplitude. Brackets give 95\% intervals for the LPIPS increase.
+\begin{center}
+\footnotesize
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lrrr@{}}
+\toprule
+Set & LPIPS change [95\% CI] & dB & DINOv2\\\midrule
+COCO & 0.13314 [0.12364, 0.14232] & $-2.838$ & $-0.275$\\
+ImageNet & 0.14792 [0.13993, 0.15628] & $-2.806$ & $-0.302$\\
+Kodak & 0.13842 [0.12420, 0.15219] & $-2.756$ & $-0.155$\\
+\bottomrule
+\end{tabular*}
+\end{center}
+The amplitude-only and full $\bar R_N$ values in Fig.~\ref{fig:phase}B reflect heavy-tailed samples. In the phase-only and jitter tests $\rho_b=1$, so $\bar R_N=0$ up to rounding and $0\leq\bar Q_N\leq\|u\|_\infty^2$. Rotation alone suffices to degrade synthesis. The interventions neither match perturbation energies nor assign additive shares of the full error.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{../../figures/trackC_fig4.pdf}
+\caption{\textbf{Spatial diagnostics at $512^2$ and $\lambda=0.75$.} Kodak hats under inhomogeneous OFDM and an OpenImages portrait under $35^\circ$ jitter. Maps use a shared gate scale. Only the diagnostic oracle uses the reference. Detail windows maximize mean absolute endpoint disagreement on a 32-pixel grid. Scores evaluate the displayed images after averaging learned gate fields over seeds. The two pixel reconstructions score 23.78 dB / 0.278 LPIPS and 21.51 dB / 0.438 LPIPS, respectively. These illustrative selections are separate from population estimates that average scores.}
+\label{fig:plate}
+\end{figure*}
+
+\subsection{A phase-jitter crossover}
+A second test fixes the receiver's 3 dB C inputs and replaces the true channel by $a_C\exp(i\sigma_\phi Z)$, with common $Z\sim\mathcal N(0,1)$ and $\sigma_\phi$ converted to radians. We use $0,10,20,35,50$ degrees. Holding the estimated amplitude and thermal power fixed removes radial variation across doses. The phase law here differs from the phase induced by additive estimation error.
+
+Figure~\ref{fig:phase} shows strictly increasing generative LPIPS and decreasing DINOv2 similarity at each successive dose on every dataset. On COCO the former rises from 0.33690 to 0.55015 and the latter falls from 0.58781 to 0.15508. Both learned gates give progressively more weight to this endpoint. Both references move toward fidelity. Averaging COCO and ImageNet equally, the pixel reference drops from 0.832 to 0.578 and the latent reference from 0.862 to 0.632. The learned weights increase from 0.494 to 0.525 and from 0.695 to 0.740, respectively. This behavior is consistent with endpoint features that normally indicate a need for synthesis becoming unreliable under a change in the error law.
+
+The latent gate first exceeds its reference at the sampled $35^\circ$ point on COCO and $50^\circ$ on ImageNet and Kodak. At $50^\circ$ the mean excesses are 0.11954 $[0.10135,0.13939]$, 0.09653 $[0.07348,0.11957]$ and 0.04532 $[0.00924,0.08011]$. Pixel \full{} moves in the same wrong direction yet stays below its reference on all three sets. These are sampled crossings. The data cannot identify a continuous critical angle. The component and overshoot intervals are additional paired image bootstraps from the archived seed-averaged scores using the same resampling rule.
+
+\section{Interpretation and design limits}
+\lead{What a receiver can observe}
+The OFDM plate in Fig.~\ref{fig:plate} illustrates why neighboring blocks can warrant different weights. The nearest-neighbor policy keeps square boundaries even when they cut through one object. Context gating permits transitions within a block. On the phase plate the reference and learned maps disagree over local detail. We use phase hallucination to describe generated texture or color unsupported by the reference under this perturbation. Neither the examples nor a cosine score establish a rate of object invention.
+
+\lead{Implications for a 6G receiver}
+At a fixed symbol budget, it is useful to test phase tracking against further amplitude refinement. A phase-tracking reference signal could provide residual phase innovations. A receiver could expose a calibrated estimate of $\sigma_\phi^2$ alongside $q$, include phase interventions in training and measure whether the gate retreats when synthesis becomes unsafe. The appropriate test would charge pilots against payload and compare residual phase, source distortion and perception jointly. Our simulation establishes motivation for this experiment. It does not measure the benefit of a particular pilot pattern.
+
+When both decodes are affordable, the paired results support a pixel gate. A receiver with a one-decode budget can compute the latent policy before RGB conversion. Four prior evaluations remain common to both. End-to-end energy, memory traffic and latency require measurements on the deployment hardware.
+
+\lead{Scope}
+The transmitter has fixed packing and fixed bandwidth. The simulation abstracts away multipath waveform synthesis, carrier synchronization, coding overhead and intercarrier interference. A different pairing of real coordinates could change the rotation sensitivity. The SD1.5 prior remains frozen. A channel-trained denoiser might change the ordering. AlexNet LPIPS is both an optimization term and an evaluation measure. DINOv2 supplies a second reference comparison, while distributional FID or KID and human preference remain unmeasured. Small Kodak samples, one fitted prior pipeline and the limited family of channel draws constrain external validity.
+
+\lead{Reproducibility}
+The two production manifests preserve operating rows, per-seed summaries, common targets and feasibility flags. An independent verifier orders the fronts by lexicographic sorting and resamples by direct image indexing. It also replays every C1 transfer draw and each jitter dose on the original CUDA random stream, checking wrapped angles and per-image diagnostics. It reproduced the archived statistics across 51 cells with maximum absolute discrepancy zero at tolerance $10^{-11}$. Peak reserved GPU memory was 8.053 GB in C1 and 5.960 GB in C2. The accompanying report indexes the scripts and data and distinguishes derived contrasts from audited fields.
+
+\section{Conclusion}
+Spatial steering recovers most of the available patch gain on heterogeneous links. Explicit CSI contributes more consistently when the source of uncertainty changes at fixed effective SINR. Yet a receiver that distinguishes thermal noise from estimation error can still mistake a rotation for missing detail. A useful next test is whether phase-aware uncertainty can reverse that response without sacrificing the transfer gains.
+
+\begin{thebibliography}{99}
+\small
+\bibitem{blau} Y. Blau and T. Michaeli, \href{https://ieeexplore.ieee.org/abstract/document/8578750/}{The perception-distortion tradeoff}, CVPR, 2018.
+\bibitem{rdp} Y. Blau and T. Michaeli, \href{https://proceedings.mlr.press/v97/blau19a.html}{Rethinking lossy compression: The rate-distortion-perception tradeoff}, ICML, 2019.
+\bibitem{yan} Z. Yan et al., \href{https://proceedings.mlr.press/v139/yan21d.html}{On perceptual lossy compression: The cost of perceptual reconstruction and an optimal training framework}, ICML, 2021.
+\bibitem{yan2} Z. Yan, F. Wen and P. Liu, \href{https://proceedings.mlr.press/v162/yan22b.html}{Optimally controllable perceptual lossy compression}, ICML, 2022.
+\bibitem{deep} E. Bourtsoulatze, D. Burth Kurka and D. G\"und\"uz, \href{https://arxiv.org/abs/1809.01733}{Deep joint source-channel coding for wireless image transmission}, IEEE TCCN, 2019.
+\bibitem{ofdm} M. Yang, C. Bian and H. S. Kim, \href{https://arxiv.org/abs/2109.05194}{OFDM-guided deep joint source channel coding for wireless multipath fading channels}, arXiv:2109.05194, 2021.
+\bibitem{ldm} R. Rombach et al., \href{https://arxiv.org/abs/2112.10752}{High-resolution image synthesis with latent diffusion models}, CVPR, 2022.
+\bibitem{ddim} J. Song, C. Meng and S. Ermon, \href{https://arxiv.org/abs/2010.02502}{Denoising diffusion implicit models}, ICLR, 2021.
+\bibitem{convnext} Z. Liu et al., \href{https://arxiv.org/abs/2201.03545}{A ConvNet for the 2020s}, CVPR, 2022.
+\bibitem{film} E. Perez et al., \href{https://arxiv.org/abs/1709.07871}{FiLM: Visual reasoning with a general conditioning layer}, AAAI, 2018.
+\bibitem{lpips} R. Zhang et al., \href{https://arxiv.org/abs/1801.03924}{The unreasonable effectiveness of deep features as a perceptual metric}, CVPR, 2018.
+\bibitem{dino} M. Oquab et al., \href{https://arxiv.org/abs/2304.07193}{DINOv2: Learning robust visual features without supervision}, arXiv:2304.07193, 2023.
+\end{thebibliography}
+\end{document}
