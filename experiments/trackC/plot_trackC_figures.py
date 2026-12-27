@@ -5,6 +5,7 @@ training, GPU access, or intermediate figure files. Plate LPIPS is computed
 directly on the displayed RGB arrays with the local AlexNet weights.
 """
 import json
+import warnings
 from pathlib import Path
 
 import matplotlib as mpl
@@ -384,7 +385,13 @@ def figure4(z):
     import lpips
     import torch
     torch.set_num_threads(4)
-    net = lpips.LPIPS(net="alex",verbose=False).eval().requires_grad_(False)
+    # This pinned LPIPS version calls torchvision with pretrained=True. Limit
+    # the compatibility filter to those two notices during construction.
+    with warnings.catch_warnings():
+        for message in ("The parameter 'pretrained' is deprecated",
+                        "Arguments other than a weight enum or `None` for 'weights' are deprecated"):
+            warnings.filterwarnings("ignore", message, UserWarning, r"torchvision\.models\._utils$")
+        net = lpips.LPIPS(net="alex",verbose=False).eval().requires_grad_(False)
     f = plt.figure(figsize=(16,10.65))
     f.text(.022,.956,"Where the receiver uses generated detail",weight="bold",fontsize=23)
     f.text(.023,.918,f"Each strip uses the same crop in all columns. Numbers under RGB images give PSNR (dB) / AlexNet LPIPS.  "

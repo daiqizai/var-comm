@@ -148,7 +148,7 @@ Let $\alpha$ denote a spatial field in $[0,1]$ broadcast over channels. The two 
  \hat X_P&=\mu+\alpha_P\odot(g-\mu),\\
  \hat X_L&=D\big(z_f+\alpha_L\odot(z_g-z_f)\big).
 \end{align}
-The constant fields zero and one give identical images across paths. A latent policy can operate on the two codes and make one final VAE decode. Evaluation additionally decodes both endpoints for diagnostics. Its running time cannot establish deployment latency.
+Constant zero and one fields yield identical images across paths. For each such image we reuse the exact endpoint scores to avoid batch-dependent FP16 rounding. A latent policy needs one final VAE decode. Evaluation also decodes both endpoints for diagnostics, so its timing cannot establish deployment latency.
 
 For one pixel let $d=g-\mu$ and $r=\mu-X$. Squared error is $\|r\|^2+2\alpha r^\top d+\alpha^2\|d\|^2$. Its curvature is observable from the endpoints alone. The optimum additionally depends on an unobserved correlation with the source. Along a latent interpolation the decoder Jacobian varies with the mixture and neighboring latent sites influence the same pixel. Neither observation implies LPIPS optimality.
 

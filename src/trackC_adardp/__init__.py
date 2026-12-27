@@ -26,6 +26,7 @@ def setup():
     torch.cuda.set_per_process_memory_fraction(
         13_000_000_000 / torch.cuda.get_device_properties(0).total_memory
     )
+    torch.cuda.reset_peak_memory_stats()
     torch.set_num_threads(4)
     torch.manual_seed(2107)
     torch.backends.cuda.matmul.allow_tf32 = True
