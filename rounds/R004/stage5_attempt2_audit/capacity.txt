@@ -1,0 +1,147 @@
+import os,sys,math,json,csv,hashlib,re,itertools,collections
+from pathlib import Path
+import numpy as np
+assert sys.dont_write_bytecode and os.environ['CUDA_VISIBLE_DEVICES']==''
+F,X,Y,V,A,B,S,O=[Path(os.environ[k]) for k in 'F X Y V A B S O'.split()]
+def read(p):return json.loads(p.read_bytes())
+def sha(p):return hashlib.sha256(p.read_bytes()).hexdigest()
+def save(name,obj):
+ (F/name).write_text(json.dumps(obj,indent=2,allow_nan=False,default=lambda v:v.tolist())+'\n')
+def weights(n,seed=41804):
+ return np.r_[np.ones((1,n)),np.random.default_rng(seed).multinomial(n,[1/n]*n,10000)]
+def ci(x,lower=True):
+ x=np.asarray(x)
+ if not np.isfinite(x[0]):return None
+ a,b,c=np.percentile(x[1:][np.isfinite(x[1:])],[2.5,5,97.5])
+ return dict(estimate=x[0],ci95=[a,c],**({'lcb95':b} if lower else {}))
+def audit(name,new,old):
+ save(name+'.json',new)
+ errors=[]
+ def check(a,b,key):
+  if isinstance(a,dict):
+   assert set(a)==set(b),(key,set(a)^set(b))
+   for k in a:check(a[k],b[k],key+'/'+k)
+  elif isinstance(a,list):
+   for j,(i,l) in enumerate(zip(a,b,strict=True)):check(i,l,key+'/'+str(j))
+  elif type(a) in (bool,str,type(None)):
+   assert type(b)==type(a) and a==b,(key,a,b)
+  else:
+   e=abs(a-b)
+   assert math.isfinite(e),(key,a,b)
+   errors.append((key,a,b,e))
+ check(read(F/(name+'.json')),old,'')
+ with (F/(name+'_checks.csv')).open('w') as h:
+  w=csv.writer(h);w.writerow(['field','independent','reference','abs_error']);w.writerows(errors)
+ worst=max(errors,key=lambda r:r[3])
+ print(name,len(errors),worst,flush=True)
+ assert worst[-1]<1e-12
+ return dict(count=len(errors),E_max=worst[3],field=worst[0])
+dev=read(S/'dev_only/exp4_ud_ewt_dev_manifest.json')
+hm=read(S/'holdout_locked/exp4_ud_ewt_holdout_manifest.json')
+rows=[json.loads(line) for line in (B/'holdout_per_doc.jsonl').read_bytes().splitlines()]
+def source(obj,k):
+ p=Path(obj[k+'_conllu_path'])
+ assert sha(p)==obj[k+'_conllu_sha256']
+ return dict(section.split('\n',1) for section in p.read_text().split('# newdoc id = ')[1:])
+def forms(s):
+ for line in s.splitlines():
+  t=line.split('\t')
+  if t[0].isdecimal():yield t
+def norm(w):return w.casefold().replace('’',"'")
+train=source(dev,'train')
+freq=collections.Counter(norm(t[1]) for rec in dev['lm_train_docs'] for t in forms(train[rec['doc_id']]))
+test=source(hm,'test')
+cats=['NUM','PROPN','NEG']
+neg=set("not n't no never neither nor none nothing nobody nowhere".split())
+tags=['all','R','OOV','low',*cats]+[c+'_'+g for c in cats for g in ('R','OOV','low')]
+pools=collections.defaultdict(set)
+index={g:[] for g in tags}
+wire=bytearray(); n=0
+for row,rec in zip(rows,hm['holdout_docs'],strict=True):
+ doc=test[row['doc_id']]
+ chunk='\n'.join(x[9:] for x in doc.splitlines() if x.startswith('# text = ')).encode()
+ assert hashlib.sha256(chunk).hexdigest()==rec['text_sha256'] and len(chunk.split())==row['words']
+ pos=len(wire)
+ wire.extend(chunk+b'\n')
+ count=collections.Counter()
+ for t in forms(doc):
+  n+=1
+  raw=t[1].encode()
+  a=wire.index(raw,pos)
+  assert not wire[pos:a].decode().strip()
+  pos=a+len(raw)
+  labels=[t[3]] if t[3] in cats[:2] else []
+  w=norm(t[1])
+  if w in neg or 'Polarity=Neg' in t[5]:labels.append('NEG')
+  if not labels:continue
+  f=freq[w]
+  tag='OOV' if f==0 else 'R' if f<=2 else 'C' if f>=20 else 'mid'
+  for c in labels:pools[c,tag].add(w)
+  fields=['all']+labels
+  if f<=2:
+   fields.extend([tag,'low'])
+   fields.extend(c+'_'+g for c in labels for g in (tag,'low'))
+  count.update(fields)
+  for g in fields:index[g].append((a,pos))
+ assert row['targets']==[count[g] for g in tags]
+assert n==25094
+meta=read(B/'holdout_meta.json')
+assert {c:{g:len(pools[c,g]) for g in ('R','C','mid','OOV')} for c in cats}==meta['pool_types']
+N=(len(wire)+59)//60
+ks=[min(N-i,104) for i in range(0,N,104)]
+inc={};stats={}
+for g,sp in index.items():
+ touch=collections.defaultdict(list)
+ for a,b in sp:
+  for i in range(a//60,(b-1)//60+1):touch[i].append((a,b))
+ stats[g]=dict(tokens=len(sp),packets=len(touch),bytes=sum(b-a for a,b in sp),packet_fraction=len(touch)/N)
+ inc[g]=touch
+text=wire.decode()
+offset=np.r_[0,np.cumsum([len(c.encode()) for c in text])]
+items=collections.defaultdict(list)
+for token in re.finditer(r"\w+(?:['’]\w+)*|[^\s\w]",text):
+ a,b=map(int,offset[list(token.span())])
+ while a<b:
+  i=a//60
+  stop=min(60*i+60,a+57,b)
+  for g in tags[:4]:
+   hits=sum(a<y and x<stop for x,y in inc[g].get(i,[]))
+   if hits:items[g,i//104].append((i%104,stop-a+3,hits))
+  a=stop
+bounds={}
+triples={k:np.array(list(itertools.combinations(range(k),3))).T for k in set(ks)}
+for c,(p,L) in meta['channels'].items():
+ # transition tables indexed by separation and the initial/final erasure state
+ lam=0 if L==1 else 1-1/(L*(1-p))
+ decay=lam**np.arange(110)
+ prob=np.array([[1-p+p*decay,p*(1-decay)],[(1-p)*(1-decay),p+(1-p)*decay]])
+ for budget in (1,2):
+  gains={g:[0.,0.] for g in tags[:4]}
+  for block,k in enumerate(ks):
+   r=k*budget//100
+   if not r:continue
+   i,j,h=triples[k]
+   if L>1:
+    terms=[]
+    for pattern in [(1,0,0),(0,1,0),(0,0,1)]:
+     u,v,z=pattern
+     head=(p if u else 1-p)*prob[u,v,j-i]*prob[v,z,h-j]
+     terms.append([head*prob[z,0,k+q-h] for q in range(r)])
+   for g,(rs,cp) in gains.items():
+    w=np.array([len(inc[g].get(block*104+a,[])) for a in range(k)])
+    if not w.any():continue
+    if L==1:rs+=float(np.sort(w)[-3*r:].sum())*p*(1-p)**3
+    else:
+     for q in range(r):
+      rs+=float(np.max(w[i]*terms[0][q]+w[j]*terms[1][q]+w[h]*terms[2][q]))
+    value=[0.]*61
+    for slot,cost,hits in items[g,block]:
+     benefit=hits*p*(1-prob[1,1,k-slot]*prob[1,1,1]**(r-1))
+     for j0 in range(60,cost-1,-1):value[j0]=max(value[j0],value[j0-cost]+benefit)
+    gains[g]=[rs,cp+value[60]]
+  for g,(rs,cp) in gains.items():
+   total=sum(1-(1-p)*prob[0,0,1]**((b-1)//60-a//60) for a,b in index[g])
+   bounds[f'{c}/{budget}/{g}']=dict(expected_touched=total,compact_credit=cp,packet_credit=rs,compact_Q_upper=min(1,cp/total),packet_Q_upper=min(1,rs/total))
+result=dict(padding=N*60-len(wire),source_packets=N,source_bytes=64*N,utf8_bytes=len(wire),targets=stats,transport_bounds=bounds)
+save('capacity_checks.json',audit('EXP4_capacity',result,read(B/'holdout_capacity.json')))
+

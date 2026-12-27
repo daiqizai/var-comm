@@ -1,0 +1,137 @@
+import os,sys,math,json,csv,hashlib,re,itertools,collections
+from pathlib import Path
+import numpy as np
+assert sys.dont_write_bytecode and os.environ['CUDA_VISIBLE_DEVICES']==''
+F,X,Y,V,A,B,S,O=[Path(os.environ[k]) for k in 'F X Y V A B S O'.split()]
+def read(p):return json.loads(p.read_bytes())
+def sha(p):return hashlib.sha256(p.read_bytes()).hexdigest()
+def save(name,obj):
+ (F/name).write_text(json.dumps(obj,indent=2,allow_nan=False,default=lambda v:v.tolist())+'\n')
+def weights(n,seed=41804):
+ return np.r_[np.ones((1,n)),np.random.default_rng(seed).multinomial(n,[1/n]*n,10000)]
+def ci(x,lower=True):
+ x=np.asarray(x)
+ if not np.isfinite(x[0]):return None
+ a,b,c=np.percentile(x[1:][np.isfinite(x[1:])],[2.5,5,97.5])
+ return dict(estimate=x[0],ci95=[a,c],**({'lcb95':b} if lower else {}))
+def audit(name,new,old):
+ save(name+'.json',new)
+ errors=[]
+ def check(a,b,key):
+  if isinstance(a,dict):
+   assert set(a)==set(b),(key,set(a)^set(b))
+   for k in a:check(a[k],b[k],key+'/'+k)
+  elif isinstance(a,list):
+   for j,(i,l) in enumerate(zip(a,b,strict=True)):check(i,l,key+'/'+str(j))
+  elif type(a) in (bool,str,type(None)):
+   assert type(b)==type(a) and a==b,(key,a,b)
+  else:
+   e=abs(a-b)
+   assert math.isfinite(e),(key,a,b)
+   errors.append((key,a,b,e))
+ check(read(F/(name+'.json')),old,'')
+ with (F/(name+'_checks.csv')).open('w') as h:
+  w=csv.writer(h);w.writerow(['field','independent','reference','abs_error']);w.writerows(errors)
+ worst=max(errors,key=lambda r:r[3])
+ print(name,len(errors),worst,flush=True)
+ assert worst[-1]<1e-12
+ return dict(count=len(errors),E_max=worst[3],field=worst[0])
+rows=[json.loads(line) for line in (B/'holdout_per_doc.jsonl').read_bytes().splitlines()]
+dev=read(S/'dev_only/exp4_ud_ewt_dev_manifest.json')
+hm=read(S/'holdout_locked/exp4_ud_ewt_holdout_manifest.json')
+refids={r['doc_id'] for k in ('lm_train_docs','dev_cal_docs','dev_eval_docs') for r in dev[k]}
+ids=[r['doc_id'] for r in rows]
+assert len(refids)==858 and len(rows)==len(set(ids))==316 and not refids.intersection(ids)
+assert ids==[d['doc_id'] for d in hm['holdout_docs']]
+assert sum(d['n_tokens'] for d in hm['holdout_docs'])==25094
+pos=0
+for r,d in zip(rows,hm['holdout_docs']):
+ end=pos+d['utf8_bytes']+1
+ assert r['span']==[pos,end]
+ pos=end
+packets=(pos+59)//60
+ks=[min(packets-i,104) for i in range(0,packets,104)]
+meta=read(B/'holdout_meta.json')
+masks=read(B/'holdout_masks.json')
+assert meta['raw_sha256']==sha(B/'holdout_per_doc.jsonl') and meta['mask_sha256']==sha(B/'holdout_masks.json')
+assert meta['eval_sha256']==hm['test_conllu_sha256']
+channels={}; observed={}
+for i,(l,pct) in enumerate(itertools.product([1,3,2,4],[5,10])):
+ c=('iid' if l==1 else 'GE'+str(l))+'_'+str(pct)
+ p=pct/100
+ channels[c]=[p,l]
+ lost=0
+ for j,(k,log) in enumerate(zip(ks,masks[c],strict=True)):
+  assert k==log['k']
+  u=np.random.default_rng([20261228,j,i]).random((k+5)*8).reshape(8,-1)
+  t=u<p
+  if l>1:
+   for col in range(1,k+5):
+    t[:,col]=u[:,col]<np.where(t[:,col-1],(l-1)/l,p/l/(1-p))
+  assert [z.tobytes().hex() for z in np.packbits(t,axis=1)]==log['draws']
+  lost+=int(t[:,:k].sum())
+ observed[c]=lost/(8*packets)
+assert channels==meta['channels']
+W=weights(316,20261228)
+def ratio(a,b):
+ with np.errstate(divide='ignore',invalid='ignore'):
+  return ci(a/b,False)
+cats=['NUM','PROPN','NEG']
+priors=['A0_Uniform','A1_Unigram','A2_Context5gram','A3_ShuffledContext']
+stagea={}
+for group in ['pooled',*cats,*['OOV_'+k for k in cats],'NEG_vs_affirmative']:
+ t=np.array([r['A'].get(group,np.zeros((4,4))) for r in rows])
+ pairs=2*t[:,0,0]
+ assert np.max(abs(t[:,:,::2]+t[:,:,1::2]-pairs[:,None,None]))<1e-10
+ den=W@pairs
+ if not den[0]:
+  stagea[group]=None
+  continue
+ out=stagea[group]=dict(pairs=int(pairs.sum()),clusters=int((pairs>0).sum()))
+ for j,kind in [(0,'posterior'),(2,'MAP')]:
+  g=t[:,:,j]-t[:,:,j+1]
+  stat=out[kind]=dict(D_ctx=ratio(W@(g[:,2]-g[:,1]),den))
+  for h,prior in enumerate(priors):
+   f,r=t[:,h,j:j+2].sum(axis=0)/den[0]
+   stat[prior]=dict(forward=f,reverse=r,D_text=ratio(W@g[:,h],den))
+gates={}
+for kind in ['posterior','MAP']:
+ vals=stagea['pooled'][kind]
+ lo,hi=vals[priors[2]]['D_text']['ci95']
+ a,b=vals['D_ctx']['ci95']
+ good=[k for k in cats if stagea[k] and stagea[k][kind][priors[2]]['D_text']['estimate']>0]
+ gates[kind]=dict(positive=good,D_pass=lo>=.05,excess_pass=a>=.03,joint_pass=min(lo-.05,a-.03)>=0 and len(good)>=2,D_equivalent=max(abs(lo),abs(hi))<=.02,excess_equivalent=max(abs(a),abs(b))<=.02)
+groups=['all','R','OOV','low',*cats]+[c+'_'+t for c in cats for t in ['R','OOV','low']]
+assert groups==meta['group_order']
+D=np.array([r['targets']+[r['words']] for r in rows])
+den=W@(D*8)
+m=len(groups)
+stageb={};contrasts={}
+lock=read(Y/'calibration_lock.json')
+cases=[(0,0)]+list(itertools.product([1,2,5],range(1,10)))
+for c in channels:
+ keys=[f'{c}/{b}/{a}' for b,a in cases]
+ t=np.asarray([[r['B'][k] for k in keys] for r in rows])
+ assert t.shape==(316,28,2*m+1) and np.all(t>=0) and np.all(t[:,:,:m]<=8*D[:,None,:m]) and np.all(t[:,:,m:2*m]<=t[:,:,:m])
+ word=W@t[:,:,-1]
+ for j,(b,a) in enumerate(cases):
+  k=keys[j]; bill=meta['wire'][f'{b}/{a}']
+  extra=sum(z*b//100 for z in ks)
+  assert bill['extra_packets']==extra and bill['codec']==(1 if a==7 else lock['weights'][str(b)]['best'] if a==8 else a)
+  stageb[k]=dict(WER_general=ratio(word[:,j],den[:,-1]),wire_overhead=extra/packets,encode_cpu_ms=bill['encode_ns']/1000000,decode_cpu_ms=meta['decode_ns_8'][k]/8000000)
+ for u,g in enumerate(groups):
+  err=W@t[:,:,u]; active=W@t[:,:,m+u]
+  for j,k in enumerate(keys):
+   stageb[k][g]=dict(FER=ratio(err[:,j],den[:,u]),active=ratio(active[:,j],den[:,u]),Q=ratio(err[:,0]-err[:,j],err[:,0]))
+  if u<4:
+   for b,(a,z) in itertools.product([1,2,5],[(3,1),(5,1),(6,1),(5,3),(6,3),(8,7)]):
+    q=ratio(W@(t[:,cases.index((b,z)),u]-t[:,cases.index((b,a)),u]),err[:,0])
+    if q:contrasts[f'{c}/{b}/{g}/T{a}-T{z}']=dict(delta_Q=q['estimate'],ci95=q['ci95'])
+summary=read(Y/'holdout_summary.json')
+assert meta==summary['meta'] and summary['capacity']==read(B/'holdout_capacity.json')
+new=dict(stage_A=stagea,stage_B=stageb,gates=gates)
+checks=audit('EXP4',new,{k:summary[k] for k in new})
+paired=audit('EXP4_paired',contrasts,read(Y/'holdout_paired.json'))
+assert observed==read(Y/'holdout_verification.json')['observed_source_loss']
+save('text_checks.json',dict(derived=checks,paired=paired,words=int(D[:,-1].sum()),packets=packets,observed=observed))
+

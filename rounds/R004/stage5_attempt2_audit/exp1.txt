@@ -1,0 +1,252 @@
+import os,sys,math,json,csv,hashlib,re,itertools,collections
+from pathlib import Path
+import numpy as np
+assert sys.dont_write_bytecode and os.environ['CUDA_VISIBLE_DEVICES']==''
+F,X,Y,V,A,B,S,O=[Path(os.environ[k]) for k in 'F X Y V A B S O'.split()]
+def read(p):return json.loads(p.read_bytes())
+def sha(p):return hashlib.sha256(p.read_bytes()).hexdigest()
+def save(name,obj):
+ (F/name).write_text(json.dumps(obj,indent=2,allow_nan=False,default=lambda v:v.tolist())+'\n')
+def weights(n,seed=41804):
+ return np.r_[np.ones((1,n)),np.random.default_rng(seed).multinomial(n,[1/n]*n,10000)]
+def ci(x,lower=True):
+ x=np.asarray(x)
+ if not np.isfinite(x[0]):return None
+ a,b,c=np.percentile(x[1:][np.isfinite(x[1:])],[2.5,5,97.5])
+ return dict(estimate=x[0],ci95=[a,c],**({'lcb95':b} if lower else {}))
+def audit(name,new,old):
+ save(name+'.json',new)
+ errors=[]
+ def check(a,b,key):
+  if isinstance(a,dict):
+   assert set(a)==set(b),(key,set(a)^set(b))
+   for k in a:check(a[k],b[k],key+'/'+k)
+  elif isinstance(a,list):
+   for j,(i,l) in enumerate(zip(a,b,strict=True)):check(i,l,key+'/'+str(j))
+  elif type(a) in (bool,str,type(None)):
+   assert type(b)==type(a) and a==b,(key,a,b)
+  else:
+   e=abs(a-b)
+   assert math.isfinite(e),(key,a,b)
+   errors.append((key,a,b,e))
+ check(read(F/(name+'.json')),old,'')
+ with (F/(name+'_checks.csv')).open('w') as h:
+  w=csv.writer(h);w.writerow(['field','independent','reference','abs_error']);w.writerows(errors)
+ worst=max(errors,key=lambda r:r[3])
+ print(name,len(errors),worst,flush=True)
+ assert worst[-1]<1e-12
+ return dict(count=len(errors),E_max=worst[3],field=worst[0])
+import scipy.io
+def load_npz(p):
+ with np.load(p,allow_pickle=False) as z:return dict(z)
+src=load_npz(V/'confirm_D0.npz')
+assert sha(F/'attempt1_D0.npz')==sha(V/'confirm_D0.npz')
+labels=src['digit']; pairs=src['pairs']
+assert np.array_equal(np.sort(pairs.ravel()),np.arange(1800)) and pairs.shape==(900,2)
+dev=read(S/'dev_only/exp1_visual_dev_manifest.json')
+hold=read(S/'holdout_locked/exp1_visual_holdout_manifest.json')['svhn_new_holdout']
+hashes={r['rgb_sha256'] for r in hold}
+assert len(hashes)==1800 and not hashes.intersection(r['rgb_sha256'] for k in ['svhn_new_dev_cal','svhn_new_dev_eval'] for r in dev[k])
+assert labels.tolist()==[r['digit'] for r in hold] and src['ids'].tolist()==[r['mat_index'] for r in hold]
+mats=Path(os.environ['LOCAL_DIR'])/'datasets/svhn'
+test=scipy.io.loadmat(mats/'test_32x32.mat',variable_names=['X'])['X']
+assert test.shape[-1]==26032 and not hashes.intersection(hashlib.sha256(t.tobytes()).hexdigest() for t in np.moveaxis(test,3,0))
+del test
+rng=np.random.default_rng(41704)
+bins=[rng.permutation(np.where(labels==i)[0])[::-1] for i in range(10)]
+order=np.zeros(10,int);p=[]
+for a,b in itertools.combinations(range(10),2):
+ p.extend(zip(bins[a][order[a]:order[a]+20],bins[b][order[b]:order[b]+20]))
+ order[[a,b]]+=20
+assert np.array_equal(rng.permutation(p),pairs)
+W=weights(900)
+info={'images':1800};health={}
+for key,field in [('clean','A_x'),('codec','A_DE')]:
+ scores=src[key]
+ ok=scores.argmax(1)==labels
+ twin=np.empty_like(labels);twin[pairs]=pairs[:,::-1]
+ diff=scores[np.arange(1800),labels]-scores[np.arange(1800),labels[twin]]
+ for name,val in [(field,ok),(field+'_binary',diff>0)]:
+  info[name]=val.sum()/1800
+  health[name]=ci(W@val[pairs].mean(1)/900)
+lock=read(A/'dev/calibration_lock.json')
+direct='Direct_Y';g2='CFG_gamma2';g0='CFG_gamma0';vm='VarMatched_gamma1'
+gamma={f'CFG_gamma{g}':g for g in [0,.5,1,1.5,2]}
+arms=[direct,'Wiener_Sharpen_0NFE',*gamma,vm,'VarMatched_gamma0','Stepwise_Proj']
+def cost(k):
+ if k in arms[:2]:return 0,0
+ return 12,24 if k in ('CFG_gamma0.5','CFG_gamma1.5',g2,'R001_fixed_sigma_gamma2') else 12
+def gains(rng,n,c):
+ if c==0:return np.ones((n,16)),np.full(n,-1)
+ g=rng.exponential(size=(n,8))**.5
+ s=rng.integers(0,8,n)
+ g[(np.arange(8)[None,:]-s[:,None])%8<2]=0
+ return np.repeat(g,2,axis=1),s
+def close(a,b,tol=1e-12):
+ e=float(np.max(np.abs(a-b)))
+ assert e<tol,e
+ return e
+
+def matched(c,key,par):
+ d=load_npz(V/('confirm_'+key+'.npz'))
+ N=86400
+ assert np.array_equal(d['pair'],np.repeat(np.arange(900),96))
+ s,l,sig=d['S'],d['L'],d['sigma']
+ assert np.array_equal(np.stack([s,l,sig],1),np.tile(list(itertools.product([0,1.2,2.4,3.6],[-1,0,1,2],[.65,1.05,1.55])),(1800,1)))
+ a,b=np.repeat(np.stack([pairs,pairs[:,::-1]],1).reshape(-1,2),48,axis=0).T
+ assert np.array_equal(labels[a],d['minus']) and np.array_equal(labels[b],d['plus'])
+ rng=np.random.default_rng(42004+c)
+ rare=rng.random(N)<1/(1+np.exp(-l))
+ assert np.array_equal(np.where(rare,1,-1),d['X']) and np.array_equal(np.where(rare,b,a),d['truth'])
+ h,burst=gains(rng,N,c)
+ close(h,d['H']);close(burst,d['burst'])
+ u,v=h*src['z'][a],h*src['z'][b]
+ diff=(v-u)/sig[:,None]
+ norm=np.sqrt((diff*diff).sum(axis=1))
+ close(norm,d['norm'])
+ unit=diff/norm[:,None];z=rng.normal(size=h.shape)
+ obs=(u+v)*.5+sig[:,None]*(z+(((l+s)/norm)-(z*unit).sum(1))[:,None]*unit)
+ close(obs,d['Y']);close(rng.random(N),d['coin'])
+ llr=((d['Y']-u)**2-(d['Y']-v)**2).sum(1)/(2*sig**2)
+ close(llr,d['Lambda'])
+ hi=rare&(s==3.6)&(l==2)
+ neutral=(s==0)&(l==2)
+ assert np.array_equal(np.flatnonzero(hi),d['hi_idx'])
+ def cluster(x):return x.reshape(900,96).sum(axis=1)
+ n=W@cluster(hi)
+ def high(x):return W@cluster(x*hi)/n
+ methods={};acc={};feat={};nc={}
+ for k in arms+(['R001_fixed_sigma_gamma2'] if c==0 else []):
+  gap,dist=d[k][:,:2].T
+  hit=(gap>=0)==rare
+  raw=np.stack([cluster(x) for x in (hi&hit,dist,hit&neutral,dist*hi,hit,gap*(s-1.8),gap*(l-.5))],1)
+  aa,ff,nn,fh,overall,bs,bl=(W@raw).T
+  acc[k]=aa/n;feat[k]=ff/N;nc[k]=nn/neutral.sum()
+  slope=bs/(N*1.8)
+  steps,calls=cost(k)
+  methods[k]=dict(rare_high=ci(acc[k]),accuracy=ci(overall/N),feature_distance=ci(feat[k]),feature_rare_high=ci(fh/n),non_conflict=ci(nc[k]),beta_S=ci(slope),beta_L=ci(bl/(N*1.25)),steps=steps,branch_nfe=calls)
+  if k in gamma:
+   theory=1-gamma[k]
+   methods[k].update(prediction=theory,slope_residual=ci(slope-theory))
+ def before(k):
+  t=src[k]
+  return high(t[b,labels[b]]>=t[b,labels[a]])
+ values=[before('clean'),before('codec'),acc[direct],acc[g0],acc[g2]]
+ layers={k:ci(q) for k,q in zip(['A_x','A_DE','A_Y','A_gamma0','A_gamma2'],values)}
+ losses=-np.diff(values,axis=0)
+ for k,z in zip(['render','channel','uncond','cond'],losses):layers['Delta_'+k]=ci(z)
+ layers['total']=ci(losses.sum(0))
+ close(losses.sum(0),values[0]-values[-1])
+ gates={};extra={}
+ span=feat[direct]-feat[g2]
+ assert span.min()>0
+ for k in arms:
+  rho=(feat[direct]-feat[k])/span
+  valid=(rho>=0)&(rho<=1)
+  adv=acc[k]-acc[direct]+rho*(acc[direct]-acc[g2])
+  scored=np.where(valid,adv,-1.)
+  lower=np.percentile(scored[1:],5)
+  loss=nc[g2]-nc[k]
+  tests=dict(rare=ci(acc[k])['lcb95']>=.55,perceptual=ci(rho)['lcb95']>=.5,hull=valid[0] and lower>=.03,non_conflict=loss[0]<=.01,compute=cost(k)[0]<=12 and cost(k)[1]<=24,zero_extra_symbols=d[k].shape==(N,12))
+  gates[k]=dict(tests=tests,rho_P=ci(rho),in_segment=valid[0],delta_acc_vs_hull=adv[0] if valid[0] else None,delta_lcb95=lower if valid[0] else None,non_conflict_loss=ci(loss),passed=all(tests.values()))
+  extra[k]=dict(valid_fraction=valid[1:].mean(),hull=ci(scored) if valid[0] else None)
+ def high_only(x):
+  arr=np.zeros(N)
+  arr[hi]=x
+  return high(arr)
+ fixed=dict(psnr_direct_hi=ci(high_only(d['psnr_direct_hi'])))
+ for k in [g0,'CFG_gamma1',g2,vm]:
+  x=d['fixedY_gap_S0_'+k]; y=d['fixedY_gap_S36_'+k]
+  if k==g0:assert np.array_equal(x,y)
+  fixed[k]=dict(fixedY_slope=ci(high_only(y-x)/3.6),psnr_hi=ci(high_only(d['psnr_'+k+'_hi'])),fixedY_rare_acc_drop_S0_to_S36=ci(high_only((x>=0)*1-(y>=0)*1)))
+ best=par['best']
+ return dict(pairs=len(pairs),rows=N,identifiable_fraction=(norm>1e-4).mean(),max_Lambda_error=np.abs(d['Lambda']-s-l).max(),rare_high_n=hi.sum(),methods=methods,layers=layers,gates=gates,fixed_Y_causal=fixed,calibrated_rescue=best,calibrated_pass=gates[best]['passed'],any_arm_passed_all_6_gates=any(i['passed'] for i in gates.values())),extra
+
+def deployment(c,key,par):
+ t=load_npz(V/('confirm_'+key+'_frames.npz'))
+ n=112; m=1792
+ w=weights(n)
+ rng=np.random.default_rng(42504+c)
+ idx=rng.permutation(1800)[:m]
+ assert np.array_equal(idx,t['truth']) and len(set(idx))==m
+ y=labels[idx]
+ s=np.array([0.,1.2,2.4,3.6])[rng.integers(4,size=m)]
+ sig=np.array([.65,1.05,1.55])[rng.integers(3,size=m)]
+ other=(y+rng.integers(1,10,m))%10
+ rare=rng.random(m)<1/(1+np.exp(s))
+ h,burst=gains(rng,m,c)
+ noise=rng.normal(size=h.shape)*sig[:,None]
+ coin=rng.random(m)
+ shuffle=np.array([rng.permutation(16) for _ in range(n)])
+ latent=src['z'][idx]
+ tx=latent*(4/np.linalg.norm(latent,axis=1)[:,None])
+ sender=src['clean'][idx].argmax(1)
+ for name,arr in dict(X=2*rare-1,S=s,sigma=sig,minus=np.where(rare,other,y),plus=np.where(rare,y,other),H=h,burst=burst,tx=tx,noise=noise,Y=h*tx+noise,sender=sender,coin=coin,shuffle=shuffle).items():close(t[name],arr)
+ # Explicit generator matrix with even parity
+ a,b,r,d=(np.arange(10)[:,None]>>np.arange(4)&1).T
+ bits=np.array([a^b^d,a^r^d,a,b^r^d,b,r,d,a^b^r]).T
+ book=1-2*bits
+ pc=par['pca']
+ proj=(latent-np.array(pc['center']))@pc['axes']
+ dig=np.column_stack([book[sender],proj*np.sqrt(8)/np.linalg.norm(proj,axis=1)[:,None]])
+ close(t['digital_tx'],dig)
+ dy=dig*h+noise
+ close(t['digital_y'],dy)
+ pred=(dy[:,:8]*h[:,:8])@book.T/(sig[:,None]**2)
+ close(t['decoded'],pred.argmax(1))
+ D='Deploy_Direct_256';O='Deploy_OrigGen_gamma2_256';best='Deploy_ZeroRetrainBest_256'
+ full='Digital_64bit_All16_256';half='Killer_Digital_32bit_SideChannel_256'
+ local='Deploy_LocalCSI_4of16_Gate';random='Fixed_Random_4of16_Hull'
+ close(pred,t[full][:,2:])
+ close(t[full][:,1],t['digital_render'][:,1])
+ assert np.array_equal(t[half][::2],t[full][::2]) and np.array_equal(t[half][1::2],t[D][1::2])
+ gap=t[D][:,0]
+ conflict=1/(1+np.abs(gap))+(gap>=0)*s/3.6
+ q=np.mean(1/(1+(h/sig[:,None])**2),axis=1)
+ perm=np.take_along_axis(q.reshape(n,16),shuffle,axis=1).ravel()
+ weight=par['weight']
+ routes={local:conflict+weight*q,random:coin,'Shuffled_CSI_4of16_Gate':conflict+weight*perm,'NoCSI_Conflict_4of16_Gate':conflict,'CSI_Only_4of16_Gate':np.sign(weight)*q}
+ for arm,score in routes.items():
+  rank=np.argsort(np.argsort(-score.reshape(n,16),kind='stable'),axis=1)
+  use=(rank<4).ravel()
+  assert np.array_equal(t[arm+'_mask'],use) and np.all(use.reshape(n,16).sum(1)==4)
+  assert np.array_equal(t[arm],np.where(use[:,None],t[best],t[D]))
+ def count(x):return w@x.reshape(n,16).sum(axis=1)
+ total=count(rare)
+ results={};top={};feat={};rt={}
+ for k in [D,O,best,*routes,half,full]:
+  logits=t[k][:,2:]
+  ok=logits.argmax(1)==y
+  top[k]=count(ok)/m
+  feat[k]=count(t[k][:,1])/m
+  rt[k]=count(rare&ok)/total
+  generated=4 if k in routes else 16 if k in [O,best] else 0
+  steps,calls=cost(g2 if k==O else par['best'])
+  slots=np.ones(m,bool) if k==full else np.arange(m)%2==0 if k==half else np.zeros(m,bool)
+  frame=np.where(slots[:,None],t['digital_tx'],t['tx']).reshape(n,-1)
+  err=np.max(np.abs((frame*frame).sum(axis=1)-256))
+  assert err<1e-12
+  results[k]=dict(top1=ci(top[k]),binary=ci(count((t[k][:,0]>=0)==rare)/m),rare_top1=ci(rt[k]),feature_distance=ci(feat[k]),uses=frame.shape[1],energy=256,max_energy_error=err,info_bits=int(slots.sum()*4/n),index_bits=0,generated=generated,steps_per_block=steps*generated/16,branch_nfe_per_block=calls*generated/16)
+ lm={k:dict(top1=ci(top[local]-top[k]),feature=ci(feat[local]-feat[k])) for k in top if k!=local}
+ extra=dict(rare=int(rare.sum()),digital64_top1=ci(top[full]-top[O]),local_rare=ci(rt[local]-rt[random]))
+ return dict(frames=n,blocks=m,methods=results,local_minus=lm,digital32_minus_gamma2_rare=ci(rt[half]-rt[O]),digital64_minus_gamma2_rare=ci(rt[full]-rt[O]),generated_arm=par['best'],selected_digital=par['digital_choice'],routing_weight=weight,context_favored_only_top1=ci(1-total/m)),extra
+
+rv=dict(bootstrap_replicates=10000,health_D0=info,matched={},deployment={})
+ext=dict(health=health)
+for c in (0,1):
+ key='D0_C'+str(c)
+ par=lock['params'][key]
+ rv['matched'][key],hull=matched(c,key,par)
+ rv['deployment'][key],ex=deployment(c,key,par)
+ ext[key]=dict(hull=hull,frame=ex)
+ print(key,rv['matched'][key]['layers']['Delta_cond'],flush=True)
+save('EXP1_extra.json',ext)
+f=X/'holdout_svhn_confirm_summary.json'
+assert sha(f)==sha(V/'confirm_svhn_summary.json')
+orig=read(f)
+assert orig['mnist_holdout_touched'] is False and orig['execution_device']=='cpu' and orig['mode']=='confirm_svhn_only'
+assert orig['lock_sha256']==sha(A/'dev/calibration_lock.json') and orig['confirm_runner_sha256']==sha(X/'confirm_svhn_only.py') and orig['holdout_manifest_sha256']==sha(S/'holdout_locked/exp1_visual_holdout_manifest.json')
+assert orig['checkpoint_sha256']==lock['checkpoint'] and orig['receiver_ref_sha256']==lock['receiver'] and orig['frozen_dev_code_sha256']==lock['code']
+assert 0<orig['elapsed_seconds'] and round(orig['elapsed_seconds'],2)==float((F/'exp1.log').read_text().split()[-1])
+save('visual_checks.json',audit('EXP1',rv,{k:orig[k] for k in rv}))
+
