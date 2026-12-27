@@ -1,0 +1,21 @@
+{
+  "split": "dev",
+  "seed": 50032026,
+  "prefix_frames": 12,
+  "H": 12,
+  "epsilon": 0.2,
+  "L": [1.25, 2, 4, 8, 16],
+  "candidate_pairs_per_unit": 4096,
+  "accepted_cap": 48,
+  "min_acceleration_ratio": 1.75,
+  "fixed_acceleration_weights": [0, 0.25, 0.5, 1, 2, 4, 8, 16, 64],
+  "calibration": {"L": 8, "t": 23, "H": 12, "min_B": 6, "trials_per_unit": 96, "sigma_multipliers": [0.5, 1, 2, 4]},
+  "bootstrap": 10000,
+  "UJI": {"dimension": 2, "dt": 1, "scale": 2048, "position_limit": 2, "velocity_limit": 0.0625, "sigma": 2, "acceleration_cut": 10, "cv_sd": 10, "ca_sd": 5, "speed_sd": 35},
+  "CULM": {"dimension": 3, "dt": 0.008333333333333333, "scale": 1, "position_limit": 2, "velocity_limit": 0.01, "sigma": 0.0001, "acceleration_cut": 0.00022, "cv_sd": 0.0002, "ca_sd": 0.00008, "speed_sd": 0.002},
+  "window": "t0 through t0+H-1 inclusive, sum of mean squared normalized coordinates over both tracks",
+  "setup": "12 received round-robin Pos8B pilot frames before stationary GE intervention. One choice at t0, then independent public fair starting phase and round robin. Exact marginalization.",
+  "stratum": "A has larger noisy innovation under every receiver. RMS of three recent second differences below cut for A and above cut for B, ratio >= 1.75.",
+  "selection": "Freeze each family's best dev configuration at L=16 across all L. Fixed envelope includes all weights, receivers and formats. Delta on winning fixed stack. Shuffled uses learned stack with permuted L.",
+  "inference": "Equal unit means, paired percentile bootstrap with frozen dev choices. Descriptive dev only."
+}
