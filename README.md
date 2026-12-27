@@ -54,3 +54,18 @@ PY="/mnt/pfs/pfs-yc2F4O/modelTeam/code/liulu/var_comm_runtime_20261010/envs/froz
 MPLCONFIGDIR="/mnt/pfs/pfs-yc2F4O/modelTeam/code/liulu/code/var-comm-tier12-lab/runtime/tmp" \
   "$PY" scripts/plot_tier12_flagship_figures.py
 ```
+
+---
+
+## Full Chinese Good-Story Research Plan & Visual Summary
+
+- **Full Report (Chinese)**: [docs/REPORT_TIER12_GOOD_STORY_zh.md](docs/REPORT_TIER12_GOOD_STORY_zh.md)
+
+### Figure 1 — `VecFlow-JSCC` (Anisotropic Vector-Time Fading-Boundary Rectified Flow)
+![VecFlow-JSCC](figures/fig1_vecflow_fading_and_rdp.png)
+
+### Figure 2 — `Codec-as-Pilot` (Zero-Training Autoencoder Manifold Synchronization & OOD Repair)
+![Codec-as-Pilot](figures/fig2_codecpilot_blind_sync_and_ood.png)
+
+### Figure 3 — No-Mercy Falsification Audit (`MomentMAC` vs `TDMA`, `AliasBit` vs Continuous Latent JSCC)
+![Falsification Audit](figures/fig3_falsification_audit_mac_and_aliasbit.png)
