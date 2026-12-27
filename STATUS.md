@@ -1,34 +1,35 @@
 # 语义通信科研持续探索总台账（STATUS.md）
 
-- **当前时间**：2026-12-27 23:25 (+08:00)
-- **探索分支**：`explore/semcom-scientific-loop-20261227`（独立工作树 `var-comm-sci-explore`，仅本地提交，不推送远端）
-- **当前轮次与阶段**：**第 1 轮已完整闭环归档（0 项晋级，留出集完好封存） → 第 2 轮（通信之外新机制迁移与全新模态）阶段 1 盲态独立提案（`R2_A..D`）运行中**
-- **停止哨兵与磁盘安全**：项目根目录无 `STOP` 文件；根分区 `/` 新增占用 `0 MB`，全部日志、环境、数据与产物均在 PFS 存储卷。
-- **滚动 GPU 预算账本**：6.0 GPU 小时复盘窗口内累计消耗 **`0.22` GPU 小时**（剩余 `5.78` GPU 小时）。
+- **当前时间**：2026-12-28 00:26 (+08:00)
+- **探索分支**：`explore/semcom-scientific-loop-20261227`（第一轮 commit `9a5bcdb47`，第二轮即将本地归档提交）
+- **当前轮次与阶段**：**第 2 轮（通信之外新机制迁移与全新模态）六阶段全闭环完成 → 第 3 轮（推翻常见直觉、寻找严格反例与异常专场）阶段 1 盲态发散（`R3_A..D`）启动**
+- **停止哨兵与磁盘安全**：项目根目录无 `STOP` 文件；根分区 `/` 新增占用 `0 MB`（全程 100% 运行于 PFS 存储卷）。
+- **滚动 GPU 预算账本**：6.0 GPU 小时复盘窗口内累计消耗 **`0.22` GPU 小时**（第二轮全部在 CPU 上高速完成，消耗 `0.00` GPU 小时；剩余 **`5.78` GPU 小时**）。
 
 ---
 
-## 一、第一轮（全面发散）闭环总结与核心方法论收获
+## 一、第一轮与第二轮累计闭环结论与方法论进化
 
-1. **完整走通六阶段严格闭环**：
-   - **阶段 1–3**：4 个物理隔离盲态提案室（`shell_exec=0`）产出 16 项问题 → 59 个探针完成全历史数据污染法医审计（查获 `Clean300 ⊂ Ext400`、`resized640` 衍生泄漏等）→ 全文/摘要精读近两年与经典文献去重收敛为 6 项 → 盲态反方审查用闭合数学反例直接淘汰 3 项（含公共 BSC 二元翻转不可能定理）。
-   - **阶段 4–5**：4 项预注册真实实验（`EXP-R1-01..04`）在 `ETHZ DAVIS-2017`（人工多实例像素真值）、`2WikiMultiHopQA`、`CORD-v2` 的 `dev` 集上完成评测；独立 Codex 审查员使用纯 Python 自写 PCG64 Bootstrap 对 4 份原始逐源 CSV 的 **802 个数值字段**完成机器精度独立复算（最大误差 $\le 4.93\times 10^{-13}$，详见 `rounds/round1/confirmation/R1_S5_independent_audit_dev.md`）。
-   - **阶段 5–6 裁决**：**正式候选晋级留出集 = 0 项**（`EXP-R1-01` 短期冲激 $S=-6.78$ pp·帧全负且退化为不写；`EXP-R1-02` 黑盒伪答案自探测 `45.43%` 惨败于零成本 `Shared-Bridge-Entity` 启发式 `89.62%`；`EXP-R1-03` 在 `30/30` 视频上被 `Equal-Split Strict` 半算力均摊击败，包括单次先知上界；`EXP-R1-04` 在真实票据上实证支持淘汰 `#2/#5` 原主张）。全部 `*_confirm_holdout.json` 保持 `NOT_RUN` 原封不动！
-2. **立即落实的工程合规加固（回应阶段 5 独立审计 P0/P1）**：
-   - 已修复 `experiments/common_stats.py` 中的 `load_locked_manifest`：当 `--split dev` 运行时**物理禁止打开或读取任何 `*_confirm_holdout*.json` 文件**；
-   - 第二轮阶段 4 所有实验脚本强制增加：① 完整子事件/窗口/候选级明细日志落盘（确保所有相关系数与翻转率 100% 可由离线审计脚本重算）；② 模型权重文件 SHA-256 写入 `summary_dev.json`；③ 定长比特包真实填充与侧信息/算力显式计费。
-3. **第一轮一页中文组会摘要与四联诊断图**：
-   - 摘要：`rounds/round1/reports/R1_ONE_PAGE_SUMMARY_zh.md`
-   - 诊断图：`rounds/round1/reports/fig_r1_diagnostic_mechanism.pdf` / `.png`
+1. **第一轮（全面发散，`9a5bcdb47`）**：16 项盲提案 → 59 探针历史污染审计 → 6 项文献去重 → 盲审淘汰 3 项 → 4 项 `dev` 实验 → 独立审查员复算 **802/802 字段**（误差 $\le 4.93\times 10^{-13}$），**`0/4` 晋级**（全部 `*_confirm_holdout.json` 保持 `SEALED_NOT_RUN`）。确立凹收益均摊压制定点停止、锚点先验压制带噪写回、零成本桥接实体击败自探测、风险校准门限消除候选暴雷四条基线法则。
+2. **第二轮（跨领域机制迁移与语音/可穿戴/跨平台文本新模态）**：
+   - 引入并零交集锁定三个外部公开权威数据集：`Google Speech Commands v0.02`（119 vs 120 说话人）、`UCI HAPT-341 Raw 50Hz`（15 vs 15 受试者）、`UCI Sentiment-331`（493 vs 493 去重三域组）。
+   - 12 项盲提案 → 5 篇 arXiv 全文 PDF 精读去重为 6 项 → 盲审独立穷举 $256^2=65,536$ 对布尔编码器，当场淘汰 4 项，有条件放行 `EXP-R2-01` 与 `EXP-R2-02`。
+   - 阶段 4 与阶段 5 独立法医审查（`rounds/round2/confirmation/R2_S5_independent_audit_dev.md`，1,170 行，**569/569 字段**复算误差 $\le 2.84\times 10^{-14}$）：
+     - **`EXP-R2-01`（淘汰）**：在 48-bit/包严格预算下，`Split_5_3`（30 bit 当前状态 + 18 bit 因果 50 Hz 局部运动新息）在 $\mathcal{C}_A$ 上击败 `B8_0_AgeAR4`（`+2.00%`，`CI [+0.0019, +0.0089]`），且双信道交互项 $\Delta_A-\Delta_B=+0.00438$（`CI [+0.00327, +0.00539]`，$P(>0)=100\%$）；**但因 5 bit 已满足当前状态量化精度，`Split_5_3` 在 $\mathcal{C}_B$ 上仍微优（`+0.41%`），形成一致占优而非决策翻转（$V_{\mathrm{adapt}}=0\%$）**；同时独立审计从 543 万丢包时隙揭示多步接收端 `AR(4)` 连续性仅占 `12.6%`（而非无记忆更新假定的 `50%`），导致静态年龄插值理论公式符号预测错误（`-0.00191` vs `+0.00438`）。
+     - **`EXP-R2-02`（淘汰）**：`HardLookup_65536` 在语音（$V_H=-0.25\text{ pp}$）与文本（$V_H=+0.59\text{ pp}$，`CI [-0.17, +1.41]` 跨零）均未过第一道门槛 `02-K1`；连续后验四选一 `Continuous_4Choice_VQ` 虽平均优于硬查表（语音 `+1.21 pp`、文本 `+1.36 pp`），但最差 10% 尾部 `CVaR10` 退化高达 `-14.19 / -24.52 pp`，且独立审计查获人工拼接语音三元组导致说话人重复计权、文本在交叉验证外构建 1,200 词表存在约 12.5% 跨折词项泄漏。
+   - **裁决**：**`0/2` 晋级**，三个新数据集的 `*_confirm_holdout.json` 继续保持 **100% 未打开封存（`SEALED_NOT_RUN`）**！
+3. **第三轮强制切换与法医加固（严格执行总指令第三节“连续两轮同质化时，主动换研究对象或决策变量”与阶段 5 审计整改）**：
+   - **研究对象与决策变量切换**：彻底告别“光滑连续 MSE 均方误差”和“人工拼接多源三元组”，转向**单个天然物理/工程/多视图对象上的非凹决策悬崖、非对称错误代价与理性贝叶斯信息/波动反常现象**；
+   - **四条硬性工程铁律**：① CSV 每一行严格对应 **1 个天然独立源单位**（严禁跨行共享说话人或人工拼接）；② 词表、IDF、标准化、校准温度 100% 在每个训练折内部独立拟合（且内层校准按源单位分组）；③ `summary_*.json` 实时写入脚本、清单、`common_stats.py` 及 `frozen_dev_params.json` 的完整 SHA-256（彻底闭环 `P1`）；④ 预注册协议与实现代码逐参数零偏差。
 
 ---
 
-## 二、第二轮（通信之外新机制迁移）活跃任务快照（与 `QUEUE.json` 同步）
+## 二、第三轮（推翻常见直觉、寻找反例与异常专场）活跃任务快照（与 `QUEUE.json` 同步）
 
 | 任务 ID | 阶段 | 负责人 / 隔离模式 | 状态 | 输出路径 |
 | :--- | :---: | :--- | :---: | :--- |
-| `R2-A-PROPOSE` | R2-S1 | Codex `gpt-6.3-astra` (Blind Room `R2_A`) | 派发运行中 | `rounds/round2/proposals/R2_A_sender_mechanisms.md` |
-| `R2-B-PROPOSE` | R2-S1 | Codex `gpt-6.3-astra` (Blind Room `R2_B`) | 派发运行中 | `rounds/round2/proposals/R2_B_receiver_mechanisms.md` |
-| `R2-C-PROPOSE` | R2-S1 | Codex `gpt-6.3-astra` (Blind Room `R2_C`) | 派发运行中 | `rounds/round2/proposals/R2_C_channel_control_mechanisms.md` |
-| `R2-D-PROPOSE` | R2-S1 | Codex `gpt-6.3-astra` (Blind Room `R2_D`, 新模态专场) | 派发运行中 | `rounds/round2/proposals/R2_D_new_modality_mechanisms.md` |
-| `R2-S2..S6` | R2-S2..6 | PI + 盲审反方 + 独立复核员 | 已入队 | `rounds/round2/` |
+| `R3-A-PROPOSE` | R3-S1 | Codex `gpt-6.3-astra` (Blind Room `R3_A`) | 即将启动 | `rounds/round3/proposals/R3_A_sender_counterexamples.md` |
+| `R3-B-PROPOSE` | R3-S1 | Codex `gpt-6.3-astra` (Blind Room `R3_B`) | 即将启动 | `rounds/round3/proposals/R3_B_receiver_counterexamples.md` |
+| `R3-C-PROPOSE` | R3-S1 | Codex `gpt-6.3-astra` (Blind Room `R3_C`) | 即将启动 | `rounds/round3/proposals/R3_C_channel_paradoxes.md` |
+| `R3-D-PROPOSE` | R3-S1 | Codex `gpt-6.3-astra` (Blind Room `R3_D`) | 即将启动 | `rounds/round3/proposals/R3_D_multimodal_cliff_anomalies.md` |
+| `R3-S2..S6` | R3-S2..6 | PI + 盲审反方 + 独立复核员 | 已入队 | `rounds/round3/` |
