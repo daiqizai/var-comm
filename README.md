@@ -1,65 +1,51 @@
-# Image coding over fading channels
+# Level-1 × Level-2 Generative & Channel-Adaptive Semantic Communication Lab
 
-This repository tests how learned and frozen image representations interact with channel uncertainty, MIMO rank and transmission power. It uses PyTorch complex channels, controlled singular spectra, frozen Stable Diffusion 1.5 components and small ConvNeXt JSCC codecs.
+This clean repository branch (`feat/l1-l2-generative-channel-adaptive`) investigates **how learned and frozen generative visual representations interact with wireless channel structure, MIMO singular spectra, power allocation, and CSI uncertainty**—strictly within PyTorch-native **Level 1 (Source / Generative / Rate–Distortion–Perception)** $\times$ **Level 2 (Block Fading / Imperfect CSI / Multi-Antenna SVD-MIMO)** models, without Level-3 physical-layer non-convex optimization bloat.
 
-## Experiments
+Every reported statistic across all **3,188+ experimental cells** (Waves 1–3 screening + Flagship Tracks A, B, and C) is backed by automated direct-index 2,000-resample paired bootstrap audit scripts verifying $< 5 \times 10^{-14}$ maximum discrepancy.
 
-| Study | Question | Evidence |
-|---|---|---|
-| 1 · ShellCSI | Can a known block norm replace extra pilot information? | Channel-power estimation improved, but none of the 99 noisy settings cleared the PSNR screen. [Results](results/exp1_shell_csi.json) |
-| 2 · CommonFade | Does sharing a fading coefficient protect correlated latent differences? | The predicted sign effect appeared before equalization. Covariance-aware interleaving won on LPIPS. [Results](results/exp2_common_fade.json) |
-| 3 · AdaRDP | Does separating thermal and CSI error help local fidelity–perception steering? | Gate responses changed under matched effective SINR. Mixed-channel gains fell below the 5% screen. [Results](results/exp3_ada_rdp.json) |
-| 4 · Spectral prefix | Can ordered packets preserve quality under rank collapse? | Strong correlation and Rician fading favored spectral training, with a balanced-channel cost. [Results](results/exp4_matryoshka_mimo.json) |
-| 4B · Matched dropout and telescoping | Does ordering help given identical training spectra? | Equal prefix weights beat spectrum-matched random subsets. Capacity-gap weighting did not restore balanced quality. [Results](results/exp4b_tele_matryoshka_mimo.json) |
-| 5 · Subband diffusion | Which gains come from routing and which come from iterative precision updates? | Routing improved both Wiener and unanchored DDIM. The extra precision projection hurt the strongest DDIM receiver. [Results](results/exp5_subband_mimo_diff.json) |
-| 5B · OrthoRoute | How do basis, assignment and power change Wiener and DDIM reconstructions? | Equal-power DDIM led on LPIPS even with calibrated receiver scales. Spatial Haar with band-aware Wiener shrinkage led on PSNR. [Results](results/exp5b_orthoroute_dissection.json) |
+---
 
-Read the [Wave 1 findings](docs/wave1_empirical_summary.md), [Wave 2 findings](docs/wave2_empirical_summary.md) and [Wave 3 findings](docs/wave3_empirical_summary.md) for full comparisons and limitations.
+## 1. Three Complete Flagship Papers & Deep-Dive Packages (`papers/`)
 
-## Repository layout
+| Track | Flagship Study & Core Discovery | Audited Scope | Manuscript & Report |
+| :--- | :--- | :--- | :--- |
+| **Track A**<br>`OrthoRoute-DiffMIMO` | **Receiver Power-Policy Duality & Zero-Overhead Spatio-Channel Routing**: Separable spatio-channel routing (`2×2 Haar ⊗ 4-ch PCA` / `4×4 DCT ⊗ PCA`) matches unrestricted KLT within `0.034 dB` (`+4.17 dB` over raw SD1.5 routing; **`+5.71 dB`** on 32-ch `VQVAE`). While MMSE waterfilling maximizes linear Wiener PSNR (`20.35 dB`), shutting off weak modes causes severe diffusion texture hallucination; **zero-metadata calibration pre-whitening (`EqCal, β=0`)** compresses post-equalization noise anisotropy by `8.09×`, allowing **2-step `EqCal` DDIM (`0.3335` LPIPS) to beat 12-step MMSE (`0.4148` LPIPS)** across $2\times 2, 4\times 4, 8\times 8$ MIMO and `-10 dB` imperfect CSI. | **1,263 cells**, 154 macro tables (`SD1.5` + `32-ch VQVAE`; `Kodak512`, `OpenImages512`, `ImageNet`, `COCO`), max audit diff $2.84\times 10^{-14}$ | [main.pdf (10 pp.)](papers/trackA_orthoroute_diffmimo/main.pdf)<br>[main.tex](papers/trackA_orthoroute_diffmimo/main.tex)<br>[REPORT_zh.md](papers/trackA_orthoroute_diffmimo/REPORT_zh.md) |
+| **Track B**<br>`2Bit-Kappa-Matryoshka` | **2-Bit Spectral-Entropy Conditioning for Nested MIMO-JSCC**: Adding `+0.977%` encoder-only parameters driven by a 2-bit quantized singular-spectrum entropy $\hat{h} \in [0,1]$ (zero receiver metadata) recovers **`74.8%`** of the balanced-channel successive-refinement gap (`+0.303 dB`, within `0.102 dB` of specialist `Standard-MIMO`) while retaining **`+0.908 dB`** collapsed-MIMO gain (`+1.409 dB` Keyhole), ranking #1 across all 3 training seeds, `15%` feedback BER, KKT waterfilling (`3.3×` synergy), and `CBR = 1/24, 1/12, 1/6`. | **888 cells**, 45 3-seed checkpoints, 392,507 audited quantities across 4 datasets & 11 MIMO channels, max audit diff $4.92\times 10^{-14}$ | [main.pdf (11 pp.)](papers/trackB_kappa_matryoshka_mimo/main.pdf)<br>[main.tex](papers/trackB_kappa_matryoshka_mimo/main.tex)<br>[REPORT_zh.md](papers/trackB_kappa_matryoshka_mimo/REPORT_zh.md) |
+| **Track C**<br>`Context-AdaRDP` | **Multi-Scale Spatial Distortion–Perception Steering & Phase-Induced Hallucination**: Upgrading to noise-matched DDIM endpoints and end-to-end `MSE + λ·LPIPS`-trained multi-scale spatial context gates cuts matched-PSNR LPIPS by **`7.39%–23.88%`** over global scalar blending across 6 zero-shot transfer benchmarks (recovering **`73.5%–106.4%`** of the smoothed patch-oracle gap; pixel-domain blending beats latent blending in `51/51` conditions), while isolating how pure phase rotation synthesizes structured cross-channel generative artifacts (`+0.133` to `+0.148` LPIPS penalty over amplitude error). | **51 3-seed frontier conditions** across 4 datasets (`COCO`, `ImageNet`, `Kodak512`, `OpenImages512`) + natural KS=0 Rayleigh pairs, max audit diff `0.0` | [main.pdf (9 pp.)](papers/trackC_context_adardp/main.pdf)<br>[main.tex](papers/trackC_context_adardp/main.tex)<br>[REPORT_zh.md](papers/trackC_context_adardp/REPORT_zh.md) |
 
-- [src/l1l2_core](src/l1l2_core) contains dataset loaders, physical channels, transforms, image codecs, DDIM, metrics and experiment utilities.
-- [experiments](experiments) contains training, evaluation, statistical verification and plotting scripts. [tests](tests) checks mathematical and implementation invariants.
-- [results](results) contains the aggregate JSON files. The ignored `results/cache/` holds per-image scores, logs and visual plates. The ignored `results/checkpoints/` holds trained weights. Both are regenerated by the experiments.
-- [figures](figures) contains PDF and 300 DPI PNG versions of [Wave 1 controls](figures/fig1_wave1_falsification_laws.pdf), [AdaRDP](figures/fig2_exp3_adardp_pareto_and_isosinr.pdf), [MIMO collapse](figures/fig3_exp4_matryoshka_mimo_collapse.pdf), [subband diffusion](figures/fig4_exp5_subband_mimo_diff_and_visuals.pdf) and [Wave 3](figures/fig5_wave3_clinchers.pdf).
+---
 
-## Reproduce the local runs
+## 2. Phase-1 Screening & Honest Falsification Benchmarks (Waves 1–3)
 
-The drivers target the original offline environment and physical GPU 2. They select the frozen Python 3.10 interpreter, set `HF_HUB_OFFLINE=1` and use the local dependency directory. [datasets.py](src/l1l2_core/datasets.py) defines the read-only data and model locations. Required assets include COCO 2017 train and validation, ImageNet-Clean300, Kodak24, SD1.5 FP16, DINOv2 with registers and cached LPIPS AlexNet weights. No data or pretrained weights are distributed here.
+| Study | Scientific Question | Audited Verdict |
+| :--- | :--- | :--- |
+| **1 · ShellCSI** | Can constant-energy latent blocks ($\|Z_b\|^2 = LP$) replace explicit pilots? | **Falsified (`0/99` passed)**: Achieved `865×` lower power NMSE (`0.000314` vs `0.2717`), but blind shells cannot observe complex residual phase rotation, losing by `1.85 dB` to an orthogonal pilot at `-5 dB` CSI NMSE. [Results](results/exp1_shell_csi.json) |
+| **2 · CommonFade** | Does co-fading positively correlated coordinates protect differential semantics? | **Falsified (`0/240` passed)**: Confirmed closed-form sign-reversal law (`+0.316 / -0.315` vs `±0.314`), but lost `240/240` settings against **interleaved diversity + source-covariance-aware LMMSE**. [Results](results/exp2_common_fade.json) |
+| **3–5B · Waves 2 & 3** | Initial `AdaRDP`, `Matryoshka-MIMO`, `TeleMatryoshka`, and `OrthoRoute` screening | **599 cells audited** ($2.08\times 10^{-14}$ max diff), motivating Flagship Tracks A, B, and C. See [Wave 1](docs/wave1_empirical_summary.md), [Wave 2](docs/wave2_empirical_summary.md), [Wave 3](docs/wave3_empirical_summary.md), and [Synthesis Report (中文)](docs/FINAL_GOOD_STORY_SYNTHESIS_zh.md). |
 
-From the repository root, run the waves in order. For a clean replication, start with an empty `results/` directory in a separate working copy. Wave 1 resumes from any existing JSON rows, which require the matching ignored caches for verification. Later training runs can overwrite local checkpoints and results.
+---
 
-```bash
-bash experiments/run_wave1.sh
-bash experiments/run_wave2.sh
-bash experiments/run_wave3.sh
-```
+## 3. Repository Structure & Verification Commands
 
-If Wave 2 is already complete locally, run just the third command. Wave 3 needs the four original MIMO checkpoints, their training traces, Wave 2 per-image MIMO and diffusion scores, and the original diffusion JSON. The [Wave 3 driver](experiments/run_wave3.sh) runs the mathematical tests, trains the two new codecs, evaluates both studies, computes stratified estimates, verifies them independently and rebuilds Figure 5.
+- `src/l1l2_core/`, `src/trackA_orthoroute/`, `src/trackB_matryoshka/`, `src/trackC_adardp/`: Modular PyTorch libraries for datasets, channels, transforms, codecs, DDIM restoration, spatial gates, and paired bootstrap statistics.
+- `experiments/` (`trackA/`, `trackB/`, `trackC/`, plus `run_exp1..5b.py` and `verify_*.py`): Reproducible training, evaluation, auditing, and figure-plotting scripts.
+- `figures/`: 17 publication-ready multi-panel figures (`.pdf` + 300-DPI `.png`): `fig1..5`, `trackA_fig1..4`, `trackB_fig1..4`, and `trackC_fig1..4`.
+- `results/`: 14 tracked aggregate JSON files (`exp1..5b`, `trackA_a1..a3`, `trackB_b1..b2`, `trackC_c1..c2`). Per-image `.npz` caches and `.pt` checkpoints reside in gitignored `results/cache/` and `results/checkpoints/`.
+- `papers/`: Three compiled two-column LaTeX manuscripts (`main.tex` + `main.pdf`) and Chinese technical reports (`REPORT_zh.md`).
 
-For an audit or figure rebuild without retraining, use the environment defined by the Wave 3 driver. The statistical audit needs the ignored per-image caches. Figure 4 needs the cached Kodak plate.
+### Run Unit Tests & Statistical Verifiers
 
 ```bash
 source experiments/wave3_env.sh
+"$PY" -m unittest discover -s tests -v
+"$PY" -u tests/test_trackC.py
+
+# Statistical bootstrap audits (when local per-image caches are present):
 "$PY" -u experiments/verify_wave1.py --audit-cache
 "$PY" -u experiments/verify_wave2.py
 "$PY" -u experiments/verify_wave3.py
-"$PY" -u experiments/plot_all_figures.py
-"$PY" -u experiments/plot_wave3.py
+"$PY" -u experiments/trackA/verify_trackA.py
+"$PY" -u experiments/trackB/verify_trackB.py
+"$PY" -u experiments/trackC/verify_trackC.py
 ```
-
-For an interrupted 5B sweep with unchanged code, data and seeds, resume from the last completed condition.
-
-```bash
-source experiments/wave3_env.sh
-"$PY" -u experiments/run_exp5b_orthoroute_dissection.py --resume
-"$PY" -u experiments/summarize_wave3.py
-"$PY" -u experiments/verify_wave3.py
-"$PY" -u experiments/plot_wave3.py
-```
-
-## Reading the results
-
-Higher PSNR, SSIM, MS-SSIM and DINOv2 cosine are better. Lower LPIPS, gradient RMSE and NMSE are better. Channel use means one complex symbol. The frozen VAE sends 1/32 symbol per pixel. Learned rates include padding or puncturing as described in each report.
-
-Wave 3 stores one row per paired condition in `cells`. The `paired_95` direction is the row's target minus comparator. In `macro`, triples contain the estimate and lower and upper percentile bounds. Resampling preserves repeated draws for each image and weights datasets equally. The intervals describe image sampling variability conditional on these training seeds and channel draws. They do not account for retraining variability or multiple comparisons.
