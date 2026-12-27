@@ -1,0 +1,468 @@
+\documentclass[10pt,twocolumn]{article}
+\usepackage[letterpaper,top=0.82in,bottom=0.77in,left=0.74in,right=0.74in,headheight=13pt,headsep=13pt]{geometry}
+\usepackage{amsmath,amssymb,amsthm,booktabs,graphicx,xcolor,caption,microtype}
+\usepackage{fancyhdr,titlesec}
+\usepackage[no-math]{fontspec}
+\setsansfont{texgyreheros-regular.otf}[BoldFont=texgyreheros-bold.otf,Scale=0.94]
+\usepackage[colorlinks=true,linkcolor=navy,citecolor=navy,urlcolor=navy]{hyperref}
+\definecolor{navy}{HTML}{0F4D92}
+\definecolor{ink}{HTML}{172B3A}
+\definecolor{accent}{HTML}{106E65}
+\hypersetup{pdftitle={OrthoRoute-DiffMIMO: Zero-Overhead Spatio-Channel Routing and Power-Policy Duality in Generative MIMO Semantic Communication}}
+\setlength{\columnsep}{0.245in}
+\setlength{\parindent}{1em}
+\setlength{\emergencystretch}{1em}
+\setlength{\dbltextfloatsep}{12pt plus 2pt minus 2pt}
+\setlength{\textfloatsep}{10pt plus 2pt minus 2pt}
+\setlength{\intextsep}{9pt plus 1pt minus 1pt}
+\renewcommand{\dbltopfraction}{.86}
+\renewcommand{\topfraction}{.85}
+\renewcommand{\textfraction}{.08}
+\renewcommand{\arraystretch}{1.09}
+\setlength{\tabcolsep}{3.3pt}
+\captionsetup{font=small,labelfont={bf,sf,color=navy},labelsep=period,skip=5pt}
+\captionsetup[table]{position=above}
+\titleformat{\section}{\sffamily\large\bfseries\color{navy}}{\thesection}{.6em}{}
+\titleformat{\subsection}{\sffamily\normalsize\bfseries\color{ink}}{\thesubsection}{.55em}{}
+\titlespacing*{\section}{0pt}{9pt plus 2pt}{4pt}
+\titlespacing*{\subsection}{0pt}{7pt plus 2pt}{3pt}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\sffamily\small\bfseries\color{navy}OrthoRoute-DiffMIMO}
+\fancyhead[R]{\sffamily\small\color{ink}Source routing and receiver-dependent power allocation\quad\textbf{\thepage}}
+\renewcommand{\headrulewidth}{.3pt}
+\newtheorem{prop}{Proposition}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\CN}{\mathcal{CN}}
+\newcommand{\HH}{\widehat H}
+\newcommand{\UU}{\widehat U}
+\newcommand{\VV}{\widehat V}
+\newcommand{\ssv}{\widehat s}
+\newcommand{\N}{N_{\mathrm{eff}}}
+\newcommand{\para}[1]{\par\noindent\textbf{#1.}\enspace}
+\newcommand{\arx}[1]{\href{https://arxiv.org/abs/#1}{arXiv:#1}}
+\newcommand{\fig}[3]{\begin{figure*}[!t]\centering
+\includegraphics[width=\textwidth]{../../figures/trackA_#1.pdf}
+\caption{#2}\label{#3}\end{figure*}}
+\raggedbottom
+\begin{document}
+\twocolumn[{
+\centering
+{\sffamily\bfseries\color{navy}\fontsize{24}{27}\selectfont OrthoRoute-DiffMIMO\par}
+\vspace{4pt}
+{\sffamily\bfseries\color{ink}\fontsize{15.2}{18.5}\selectfont
+Zero-Overhead Spatio-Channel Routing and Power-Policy Duality\\
+in Generative MIMO Semantic Communication\par}
+\vspace{10pt}
+\begin{minipage}{.96\textwidth}
+\small
+\textbf{\sffamily\color{navy}Abstract.}
+Should a transmitter protect the largest latent coefficients or compensate for the receiver's unequal noise? We hold a physical multiple-input multiple-output (MIMO) link fixed and vary the reconstruction rule. OrthoRoute orders orthogonal latent coordinates by calibration energy and uses symmetric, deterministic stream gains. It sends no image-specific scale or routing bits. For the frozen Stable Diffusion (SD) 1.5 prior, equal calibration power compresses the weak-to-strong endpoint noise ratio by a factor of 8.09 relative to natural power. Across Kodak, OpenImages, ImageNet and COCO, this change costs a Wiener receiver 0.174 dB but gains a four-step diffusion receiver 0.578 dB and reduces LPIPS by 0.0428. The paired interaction is 0.752 dB (95\% interval 0.692 to 0.805). The diffusion advantage persists from $2\times2$ to $8\times8$ arrays and down to $-10$ dB normalized channel estimation error (NMSE) in the $4\times4$ test. Removing Wiener shrinkage before the same multiscale quantizer on a frozen 32-channel vector-quantized autoencoder (VQVAE) produces a second reversal. Minimum-MSE allocation often leads in PSNR yet loses perceptual detail under diffusion. We derive the conditions behind the linear and noise-shape arguments and audit 1,263 evaluation cells by independent image resampling.\par
+\smallskip
+\textbf{\sffamily\color{accent}Index terms.} Semantic communication, analog joint source--channel coding, orthogonal transforms, latent diffusion.
+\end{minipage}
+\vspace{10pt}\par
+}]
+\thispagestyle{plain}
+\section{Introduction}
+
+A transmitter can spend its power on the coefficients that contain most of the image, or it can protect detail carried by weak singular modes. A linear receiver can suppress a noisy mode with a small Wiener gain. A pretrained diffusion model sees a spatial latent and a single time index. Even when its input is normalized separately on every mode, that one index cannot describe four different noise levels. This difference motivates a testable question. If the signal, the channel draw and the symbol budget stay fixed, can a change of receiver reverse the preferred power allocation?
+
+Consider the shutters in Fig.~\ref{fig:basis}. A transmitter designed for small latent squared error can discard weak dimensions, leaving the decoder a plausible wall with much of the brick texture missing. Preserving a noisy measurement of that texture gives the decoder different evidence. The sharper picture can have higher pixel error. A useful allocation rule must say which receiver consumes the evidence and which measure defines success.
+
+Deep joint source--channel coding (JSCC) learns a continuous image representation directly for a noisy link~\cite{deep}. Bandwidth-agile JSCC trains progressive or independently retrievable layers~\cite{kurka}. DeepJSCC-MIMO learns channel-dependent feature mapping and power allocation with attention~\cite{wu}. These systems can change the representation as well as the channel interface. We fix the encoder, decoder and number of complex symbols. This lets us separate source order, power and reconstruction in paired experiments.
+
+\para{What changes at a generative receiver}
+DM-MIMO trains a signal-space diffusion module for unequal SVD subchannels and adapts sampling across them~\cite{duan}. OSD-JSCC learns an SNR-conditioned diffusion state and guidance tokens for one-step reconstruction~\cite{osd}. FlowSem conditions a flow on a coarse reconstruction and channel quality~\cite{flow}. Here the denoiser receives only an empty prompt, a time index and the initialized latent. We examine how much the transmitter can do when the receiver cannot learn the channel. The experiments are controlled comparisons within this regime. They provide no performance ranking against those trained systems.
+
+\para{Why change the transmitter}
+In an earlier controlled experiment with the same frozen prior, a channel-precision update projected each predicted clean latent toward the observations. Recomputing the deterministic diffusion direction after projection gave mean LPIPS 0.571. Weighting by local energy improved it to 0.542, but initializing once and omitting subsequent projections gave 0.386. The latter beat local projection in all 12 paired settings. Those results used two datasets and four steps (repository Wave~2, experiment~5, consistent update). Wave~3 then showed that a separable basis and the calibration used to invert stream gains both matter. Repeated projection may reintroduce measurement noise or disturb the denoiser's trajectory. These comparisons motivated the present entry-only design and leave the precise cause open.
+
+\para{Contributions}
+First, we construct a transform and power interface with no image-specific metadata. We distinguish a common residual scale from relative stream errors and quantify the gap to an unrestricted Karhunen--Lo\`eve transform (KLT). Second, we derive the linear assignment criterion, the endpoint variance ratio and the scope of power-invariant CSI residuals. Third, we estimate a paired receiver-by-policy interaction. A second experiment switches shrinkage on and off before an identical quantizer, isolating a change that the diffusion comparison alone cannot isolate.
+
+\clearpage
+\section{Source and physical link}
+\subsection{Representation and symbol accounting}
+An encoder maps an RGB image of $P$ pixels to $z\in\mathbb R^{C\times h\times w}$. Unshuffle non-overlapping $b\times b$ tiles in channel-major order. Apply an orthogonal matrix $Q$ of dimension $d=Cb^2$ to each tile. Place consecutive groups of $d/M$ rows on $M$ streams, keeping the same raster order in each row. Pair successive real coordinates into complex symbols. Write $u_m\in\mathbb R^{2L}$ for stream $m$, where
+\begin{equation}
+ L=\frac{Chw}{2M},\qquad \mathrm{CBR}=\frac{ML}{P}.
+\end{equation}
+The inverse uses $Q^\top$ and pixel shuffle. Identity on a $2\times2\times4$ tile at $M=4$ puts one original latent channel on each mode. The scaled posterior mean of the SD~1.5 autoencoder~\cite{ldm} gives $C=4$ and $hw=P/64$, hence $1/32$ complex symbols per pixel across antennas. The continuous input to the VAR tokenizer~\cite{var} gives $C=32$ and $hw=P/256$, hence $1/16$. Comparisons between backbones concern the direction of a contrast at fixed within-backbone rate.
+
+\subsection{Physical channel and shared information}
+One block covers one image. The true channel is $H=H_{\rm raw}/\sqrt M$ with $\E\|H\|_F^2=M$. Rayleigh entries of $H_{\rm raw}$ are independent $\CN(0,1)$. The Kronecker case uses receive and transmit correlation $R_{ij}=0.85^{|i-j|}$, applying $R^{1/2}$ on each side of the diffuse matrix. The Rician case adds an all-ones specular matrix scaled by $\sqrt{10}$ to that diffuse matrix without correlation and divides by $\sqrt{11}$.
+
+Both endpoints share channel state information (CSI) via $\HH=H+E$, with independent entries $E_{ij}\sim\CN(0,\eta/M)$ independent of $H$. Thus the ratio of expected squared Frobenius norms is $\eta$. Perfect CSI sets $\eta=0$. With $\HH=\UU\operatorname{diag}(\ssv)\VV^H$ in descending order, transmit $\VV X$ and project the received antenna samples according to
+\begin{align}
+ Y&=\UU^H(H\VV X+W), \label{eq:physical}\\
+ \UU^H H\VV&=\operatorname{diag}(\ssv)-\UU^HE\VV. \label{eq:mix}
+\end{align}
+Here $W_{m\ell}\sim\CN(0,N_0)$ with $N_0=10^{-\mathrm{SNR}_{\rm dB}/10}$. We propagate~\eqref{eq:physical} explicitly, including all cross-mode terms. The receiver uses the design proxy $\N=N_0+\eta$. Section~\ref{sec:csi} specifies what this proxy omits.
+
+\para{Zero overhead}
+Both terminals have the same transform, calibration table, policy, CSI estimate, noise level and singular-vector convention. The protocol transmits no image-dependent gain, permutation, prompt, importance map or mode mask. Acquiring CSI, agreeing on a policy and distributing the fixed weights remain system costs. The link assumes these resources are available before the packet.
+
+\subsection{Ordering the source spectrum}
+Let $t$ denote a calibration tile, $A=\E[tt^\top]$ its empirical second moment and $a_1\ge\cdots\ge a_d$ its eigenvalues. Use uncentered moments because transmitting a nonzero mean costs energy. For a channel PCA factor alone we reproduce the centered four-channel eigensystem and subsequently rank the products by uncentered energy.
+
+\begin{prop}[Compaction and linear assignment]\label{prop:ky}
+The diagonal $q=\operatorname{diag}(QAQ^\top)$ is majorized by $a$. For equal-sized groups, sorted eigenvectors maximize energy in every prefix of streams. In a decoupled, unit-power normalized scalar LMMSE model with fixed descending received SNRs, this ordering minimizes summed reconstruction risk over all orthogonal bases and assignments.
+\end{prop}
+\begin{proof}
+In the eigenbasis, $q_i=\sum_j B_{ij}a_j$ where $B$ is the entrywise square of an orthogonal matrix and thus doubly stochastic. For any $k$ rows the column weights sum to $k$ and lie in $[0,1]$. Their weighted energy cannot exceed $\sum_{i=1}^k a_i$, with equality on the leading eigenvectors. This is the Ky Fan prefix bound~\cite{fan}. Taking $k$ at each group boundary proves the stream claim.
+
+Let $\rho_i$ be the received SNR after normalizing coordinate $i$ to unit power, repeated within each stream. The scalar error is $q_i w_i$ with $w_i=(1+\rho_i)^{-1}$. Write $Q_k=\sum_{i\le k}q_i$. Because $w_i$ is nondecreasing,
+\begin{equation}
+ \sum_i w_i q_i=w_d\,\mathrm{tr}(A)
+ -\sum_{k<d}(w_{k+1}-w_k)Q_k.
+\end{equation}
+The sorted KLT attains every required prefix maximum simultaneously. Equal transmit powers make the assumed SNR order exactly the singular-value order.
+\end{proof}
+
+The result concerns a separable risk. When powers differ it is the order of $\ssv_m^2p_m$ that matters for fixed received reliabilities. With packet normalization, correlated coordinates, nonlinear decoding or an image-domain loss, the proposition alone cannot rank the tested methods.
+
+\para{Near-separability}
+For SD we form the Kronecker product of the four PCA axes with an orthonormal two-dimensional Haar basis, then sort rows by the empirical second moment of their outputs. The largest four span exactly the spatial low-pass subspace. Their projector differs from the spatial Haar projector by $5.22\times10^{-16}$ in Frobenius norm. They capture 60.29\% of pooled energy against 60.57\% for the unrestricted 16D KLT. The largest principal angle to that KLT is $29.24^\circ$. Near equality of captured energy therefore coexists with a measurable subspace difference.
+
+With a $4\times4$ spatial DCT-II and the same channel PCA, the top 16 of 64 coordinates capture 66.32\% against 67.44\% for a full KLT. For the second backbone we also apply a $16\times16$ spatial DCT to the full grid and a 32-channel KLT, rank the resulting 8,192 coefficients and store only the factors and permutation. No per-image ordering is required.
+
+\clearpage
+\section{Power allocation and the receiver}
+\subsection{Symmetric pre-whitening}
+Let $e_m(z)=\|u_m\|^2/(2L)$, $\bar e=M^{-1}\sum_m e_m$, and $\widehat e_m=e_m/\bar e$. For a fixed calibration set $\mathcal C$, write $\lambda_m=\E_{\mathcal C}\widehat e_m$. The $\lambda_m$ sum to $M$. This convention weights images equally. Figure~\ref{fig:basis}A instead pools energy before taking a ratio, as required by Proposition~\ref{prop:ky}. Keeping these two statistics distinct is essential for a numerical prediction about gains.
+
+Choose target powers and symmetric gains
+\begin{equation}
+ p_m(\beta)=\frac{M\lambda_m^\beta}{\sum_j\lambda_j^\beta},
+ \qquad \gamma_m=\sqrt{p_m/\lambda_m},\quad 0\le\beta\le1.
+ \label{eq:policy}
+\end{equation}
+Natural power ($\beta=1$) leaves the source unchanged. EqCal ($\beta=0$) whitens relative calibration energies. Define
+\begin{equation}
+ r(z,\gamma)=\left(\frac{2}{M}\sum_m e_m(z)\gamma_m^2\right)^{1/2},
+ \qquad x_m=\frac{\gamma_m u_m}{r(z,\gamma)} .
+\end{equation}
+Pair the entries of $x_m$ to obtain row $X_m$ in~\eqref{eq:physical}. For every nonzero transmitted packet,
+\begin{equation}
+ p^{\rm tx}_m=\frac{\|X_m\|^2}{L}
+ =\frac{2\gamma_m^2 e_m}{r^2},\qquad
+ \sum_m p^{\rm tx}_m=M. \label{eq:budget}
+\end{equation}
+Unitary precoding preserves the sum. The constraint is averaged over the packet, without a peak or per-antenna guarantee. Actual stream powers fluctuate around the design and need not equal $p_m$ on an individual image.
+
+The receiver computes $r_c=\E_{\mathcal C}r(z,\gamma)$ by multiplying a $240\times M$ table of calibration energies by the squared gains, taking a square root per calibration image and averaging. Channel-dependent powers use precisely this same calculation with the shared $\gamma(\HH)$. Neither end sends $r$. At perfect CSI, multiplying the real unpacking of $Y_m$ by $r_c/(\ssv_m\gamma_m)$ gives
+\begin{equation}
+ o_m=\frac{r_c}{r}u_m+\epsilon_m,\quad
+ v_m=\frac{N_0r_c^2}{2\ssv_m^2\gamma_m^2}. \label{eq:obs}
+\end{equation}
+The signal scale is common to all active modes. For comparison, a transmitter enforcing exactly unit stream powers uses $\widehat e_m^{-1/2}$ on each normalized image. Blindly inverting with $\lambda_m^{1/2}$ leaves an additional $\sqrt{\lambda_m/\widehat e_m}$ on the signal. Symmetric gains cancel this relative distortion, retaining a common scale uncertainty.
+
+\subsection{Linear risk and mode shutoff}
+The matched Wiener receiver multiplies $o_m$ by
+\begin{equation}
+ w_m=\frac{\ssv_m^2p_m}{\ssv_m^2p_m+\N}.
+\end{equation}
+This rule matches the nominal band model. It ignores fluctuations in~\eqref{eq:budget} and treats the residual in~\eqref{eq:mix} as additive noise. For the corresponding scalar model the linear risk, up to a common scale, is
+\begin{equation}
+ R(p)=\sum_m\frac{\lambda_m\N}{\N+\ssv_m^2p_m}.
+ \label{eq:risk}
+\end{equation}
+Each summand is convex. With multiplier $\mu$ for the total power, equating negative derivatives to $\mu$ on active modes and applying the inequality at zero gives
+\begin{equation}
+ p_m=[t a_m-b_m]_+,\quad a_m=\frac{\sqrt{\lambda_m}}{\ssv_m},
+ \quad b_m=\frac{\N}{\ssv_m^2}.
+\end{equation}
+Here $t=\sqrt{\N/\mu}$. Sort the breakpoints $b_m/a_m$. The smallest prefix level $(M+\sum b_m)/\sum a_m$ yields the unique water level for positive gains. This follows since the sum of positive parts is the maximum of the prefix sums and zero. Zero-gain modes receive no power when a usable mode exists. We call this comparator MMSE waterfilling. It optimizes~\eqref{eq:risk}, without a theorem for decoded RGB error or perceptual similarity.
+
+\subsection{What a single diffusion time can represent}
+Replace $N_0$ in~\eqref{eq:obs} by $\N$ for the receiver's design variance. For a dropped mode we set $o_m=0$ and $v_m=10^8$. On the remaining modes the reliability is $\alpha_m=(1+v_m)^{-1}$. After scaling each band, apply the inverse transform to initialize the diffusion latent:
+\begin{align}
+ x_{t_0}&=Q^{-1}\{\sqrt{\alpha_m}\,o_m\}_{m=1}^M,\\
+ t_0&=\max\left\{4,S,\arg\min_t
+ \left|\bar\alpha_t-M^{-1}\sum_m\alpha_m\right|\right\}.
+ \label{eq:time}
+\end{align}
+Here $Q^{-1}$ includes reassembly and $\bar\alpha_t$ is the frozen scheduler's cumulative signal power. We use the SD~1.5 UNet in FP16, without fine-tuning. A single denoiser time cannot encode the full vector of reliabilities.
+
+\begin{prop}[Endpoint noise compression]\label{prop:noise}
+With positive gains and energies on modes 1 and $M$, the ratio of their noise variances under~\eqref{eq:policy} obeys
+\begin{equation}
+ \kappa_v(\beta)=\frac{v_M}{v_1}=
+ \frac{\ssv_1^2}{\ssv_M^2}
+ \left(\frac{\lambda_M}{\lambda_1}\right)^{1-\beta}.
+ \label{eq:kappa}
+\end{equation}
+This is exact for thermal noise at perfect CSI and for the stated variance proxy at imperfect CSI.
+\end{prop}
+\begin{proof}
+The common calibration scale, total-power normalization and noise factor cancel in the ratio. Substituting $\gamma_m^2\propto\lambda_m^{\beta-1}$ gives~\eqref{eq:kappa}. The derivative of $\log\kappa_v$ in $\beta$ is $\log(\lambda_1/\lambda_M)$.
+\end{proof}
+
+Haar--PCA uses $(2.345,0.852,0.513,0.290)$. Moving from natural power to EqCal divides the endpoint ratio by 8.09 (9.08 dB). Pooled shares give 8.72 (9.41 dB). Compensation can overshoot on nearly flat channels. The ratio describes endpoints only and does not bound score error.
+
+Under the diagonal Gaussian approximation, the normalized additive noise has eigenvalues $d_m=1-\alpha_m$, repeated equally often. Orthogonal inversion preserves them. Ignoring scheduler rounding, the scalar step uses variance $\bar d=M^{-1}\sum_m d_m$. The per-coordinate Kullback--Leibler divergence to the spherical Gaussian with this variance is
+\begin{equation}
+ \frac12\left(\log\bar d-\frac1M\sum_m\log d_m\right)\ge0.
+\end{equation}
+It vanishes only when all $d_m$ coincide. This calculation addresses the noise component alone. It explains why balancing observation quality can matter to a scalar-time model, without implying a monotonic ordering of its reconstruction loss.
+
+\para{Deterministic trajectory}
+For $i=0,\ldots,S-1$, use $t_i=\mathrm{round}(t_0(S-i)/S)$. With $a=\bar\alpha_{t_i}$ and empty-prompt noise prediction $\epsilon_\theta(x_{t_i},t_i)$, form the clean estimate
+\begin{equation}
+ \widehat x_0=(x_{t_i}-\sqrt{1-a}\,\epsilon_\theta)/\sqrt a.
+\end{equation}
+Use $\sqrt{a'}\widehat x_0+\sqrt{1-a'}\,\epsilon_\theta$ at the next scheduled $a'$ and return the final clean estimate~\cite{ddim}. The model sees no new measurement after entry. A dropped mode therefore starts with zero observation rather than a sample from the missing high-frequency component. This distinction is relevant to waterfilling.
+
+\subsection{Which CSI residual is invariant?}\label{sec:csi}
+\begin{prop}[Total innovation and off-diagonal leakage]\label{prop:leak}
+For independent Rayleigh entries and the additive estimate in Section 2, condition on $\HH$ and a packet $X$ independent of the channel innovation given $\HH$. The projected innovation has expected packet-average power $\eta/(1+\eta)$ on each output for every allocation satisfying~\eqref{eq:budget}. Its strictly off-diagonal contribution has expected power
+\begin{equation}
+ \frac{\eta}{1+\eta}\left(1-\frac{p^{\rm tx}_m}{M}\right).
+ \label{eq:leak}
+\end{equation}
+\end{prop}
+\begin{proof}
+Gaussian regression gives $H=\HH/(1+\eta)+Z$ with $Z$ independent of $\HH$ and iid entries of variance $\eta/[M(1+\eta)]$. Conditional unitary rotation preserves this law. In row $m$ of $\UU^HZ\VV X$, independent zero-mean multipliers eliminate cross terms in the expected squared norm. Sum their common variance times $\|X_j\|^2/L$ over $j$ and apply~\eqref{eq:budget}. Omitting $j=m$ yields~\eqref{eq:leak}.
+\end{proof}
+
+There are two qualifications. First, relative to $\operatorname{diag}(\ssv)$, the conditional mean gain also differs by $-\eta\ssv_m/(1+\eta)$. Its squared contribution depends on the allocated power. An independent isotropic error in a fixed basis gives total residual power $\eta$, a useful first-order model. Neither that independence nor the iid regression formula holds generally for the estimated singular vectors of correlated or specular channels. Second, total innovation power is invariant, while cross-mode leakage alone changes. Increasing the weak stream's power reduces its off-diagonal term in~\eqref{eq:leak}.
+
+For a fixed estimated channel, the nominal last-mode signal power increases by $1/\lambda_M=3.45$ ($5.38$ dB) under EqCal relative to natural power. This is also the signal-to-total-innovation gain in the nominal Rayleigh model. Image-specific powers and conditioning can change the realized gain. We test the complete matrix link rather than replacing it with this approximation.
+
+\section{Experimental protocol}
+\subsection{Data and calibration}
+Use 240 disjoint COCO train2017 images for both backbones. Sort JPEG names and take entries 4000--4239 of a seed-42 permutation. Fit every basis in CPU FP64. Sort coefficients once by empirical square magnitude, retaining fixed signs and fixed ordering at inference. No test statistic sets the gains. The four evaluation sources are as follows.
+
+\para{Native 512-pixel crops}
+Use all 24 Kodak photographs and the first 100 sorted JPEG files in the local OpenImages positive set. Convert to RGB and take the central $512\times512$ square without resizing. The OpenImages selection is deterministic and need not represent the population.
+
+\para{256-pixel inputs}
+Use the final 150 images of the fixed ImageNet-Clean300 split and 120 COCO val2017 images selected with seed 42. COCO images use a maximal centered square followed by bicubic resizing. The VQVAE study uses a native central $256\times256$ Kodak crop. The two Kodak views have different fields of view.
+
+\fig{fig1_mechanism_and_basis}{\textbf{Basis choice and paired reconstructions.} A pools second moments before taking energy shares. B and C share the seven row labels. Horizontal intervals represent uncertainty of individual means. D shows the same Kodak crop and channel realization for every method. MMSE with DDIM scores 19.61 dB yet removes much of the masonry texture. EqCal retains detail and reduces LPIPS. The reference is uncoded.}{fig:basis}
+
+\subsection{Study design}
+\para{A1: 394 paired images}
+Use $4\times4$ links, all three channels and 0, 6 and 12 dB. Compare seven basis--power pairs and seven policies on Haar--PCA for Wiener and four-step DDIM. Separately compare six policies at $S=2,4,8,12$ and Wiener on Rayleigh and Kronecker channels. Overlapping methods share reconstructions. Different step counts share the first UNet prediction only when the unclamped start times permit exact reuse.
+
+\para{A2: 294 paired images}
+Exclude OpenImages and repeat the other datasets with three seeds. Vary $M=2,4,8$ under perfect CSI at all SNRs. For $M=4$ and 6 or 12 dB, compare perfect CSI with $-20,-15,-10$ dB NMSE. Reuse the perfect-CSI intersection. For dataset index $j$ and seed $s$, the channel and antenna noise seeds are $600+1000s+j$ and $321+1000s+j$. Estimate errors add 100,000 to the channel seed. Kodak, ImageNet, COCO and OpenImages use indices 0 through 3 in A1/A2. This pairing fixes the underlying channel as estimation quality varies.
+
+\para{A3: 294 paired images}
+Use the frozen 4,096-entry VAR tokenizer, 32 continuous channels and ten residual quantization scales from 1 to 16. Transmit the continuous encoder output after the quantization convolution. Decode the Wiener estimate either continuously or after multiscale vector quantization (MSVQ). For the third receiver, apply the identical MSVQ operation directly to the unshrunk equalized observation. This comparison changes a single receiver operation. Use $M=4$, perfect CSI, all three channels and SNRs, and one draw with ImageNet, COCO and Kodak indexed 0, 1 and 2. A fixed random QR rotation uses seed 31415.
+
+\fig{fig2_power_duality_and_steps}{\textbf{A receiver-by-power interaction.} A and B show the five tested exponents and two discrete controls in the shaded region. Markers there are offset for readability. C divides each signed effect and its interval by the displayed positive unit, reversing the LPIPS sign. D holds the two-channel grid fixed. The sixfold difference between two and twelve calls concerns denoiser evaluations only.}{fig:power}
+
+\subsection{Outcomes and paired inference}
+Report image PSNR in dB on RGB in $[0,1]$, five-scale MS-SSIM~\cite{ms}, AlexNet LPIPS~\cite{lpips}, and cosine similarity of normalized DINOv2 class tokens~\cite{dino}. The latter two measure reference-relative feature agreement. Neither establishes human preference or factual accuracy. We distinguish these metrics from the distributional perception criteria of Blau and Michaeli~\cite{blau} and the squared Wasserstein formulation of Yan et al.~\cite{yan}.
+
+Average repeated channel, SNR and seed scores within each image for the relevant group. Resample images independently inside each dataset, preserving every method and paired observation of a sampled image. Average dataset means with equal weights, so Kodak and ImageNet each contribute one dataset vote. Use 2,000 replicates and percentile endpoints at 2.5\% and 97.5\%. Cell intervals use seed 42. Macro draws use $180+j$ in lexicographic dataset order. A2 also reports the sample standard deviation across three dataset-balanced seed means.
+
+\begin{table}[t]
+\caption{Independent statistical audit. Error is the largest absolute discrepancy in reported statistics. GB denotes $10^9$ bytes.}
+\label{tab:audit}\centering\small
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\toprule
+Study & Cells & Groups & Error & Peak GB\\
+\midrule
+A1 &264&52&$2.84\times10^{-14}$&9.624\\
+A2 &918&90&$2.84\times10^{-14}$&9.601\\
+A3 &81&12&$1.78\times10^{-14}$&8.321\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+A cell is one reported condition and receiver with all its methods. Shared entries count in each rectangular table. The 1,263 cells therefore do not constitute 1,263 independent experiments. An independent implementation indexes sampled image rows directly, bypassing the production multiplicity matrices. It checks all means, paired intervals, 154 macro groups, power sums, orthogonality and grid coverage (Table~\ref{tab:audit}). The largest packet power discrepancy was $2.15\times10^{-6}$. Four additional paired contrasts below use the same resampling unit and stored per-image data. These post-hoc analyses are separate from the tabulated audit.
+
+\section{A1: When the preferred policy reverses}
+\subsection{Routing accounts for the largest gain}
+At natural power, replacing raw channel slices with Haar--PCA increases Wiener PSNR from 15.989 to 20.155 dB, a paired gain of 4.166 dB [3.942, 4.404]. Under DDIM the gain is 1.967 dB [1.807, 2.138]. Using EqCal as well increases the DDIM advantage over raw routing to 2.545 dB [2.391, 2.712]. This comparison combines rotation, assignment and stream powers. The fixed-basis sweep below isolates the power change.
+
+The small compaction gap in Fig.~\ref{fig:basis}A does not predict the sign of the decoded difference. With EqCal, the full 16D KLT is 0.030 dB below Haar--PCA under DDIM [0.002, 0.057 in favor of Haar--PCA]. Its LPIPS difference is $-0.0012$ [$-0.0028,0.0003$]. This interval includes zero and does not establish equivalence. On the larger tile, DCT--PCA with EqCal gains 0.240 dB [0.210, 0.271] and reduces LPIPS by 0.0118 [0.0101, 0.0135] relative to Haar--PCA EqCal. Full KLT64 is a calibration bound only.
+
+\subsection{Separate the receiver effect from the metric}
+Let $\Delta_R$ be the mean score under EqCal minus natural power for receiver $R$. Positive values favor EqCal for PSNR, MS-SSIM and cosine. Negative values favor it for LPIPS. A comparison of Wiener PSNR with DDIM LPIPS alone would change both the receiver and the outcome. Table~\ref{tab:reversal} instead holds each outcome fixed.
+
+\begin{table}[t]
+\caption{A1 paired effects of EqCal relative to natural power. Brackets give pointwise 95\% image bootstrap intervals.}
+\centering\label{tab:reversal}\footnotesize
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llrr@{}}
+\toprule
+Receiver & Measure & Difference & 95\% interval\\
+\midrule
+Wiener & PSNR & $-0.174$ & $[-0.224,-0.122]$\\
+ & MS-SSIM & $-0.0230$ & $[-0.0246,-0.0213]$\\
+ & LPIPS & $+0.0030$ & $[0.0009,0.0053]$\\
+ & DINOv2 & $-0.0050$ & $[-0.0101,0.0003]$\\
+\midrule
+DDIM-4 & PSNR & $+0.578$ & $[0.529,0.631]$\\
+ & MS-SSIM & $+0.0247$ & $[0.0233,0.0262]$\\
+ & LPIPS & $-0.0428$ & $[-0.0449,-0.0409]$\\
+ & DINOv2 & $+0.0545$ & $[0.0488,0.0603]$\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+Subtracting the Wiener effect from the DDIM effect gives a paired interaction of 0.752 dB [0.692, 0.805]. For LPIPS the change is $-0.0458$ with a 95\% interval from $-0.0483$ to $-0.0436$. We compute both differences on the same sampled images. The sign change survives comparison on a common metric. The Wiener cosine contrast alone remains uncertain.
+
+\subsection{Which policy wins depends on SNR}
+At 0, 6 and 12 dB, the best tested fixed exponents for Wiener PSNR are 1, 0.5 and 0 respectively. The corresponding DDIM exponents are 0.25, 0 and 0. At 0 dB, modestly protecting the leading mode can preserve coarse structure when all modes are unreliable. The DDIM PSNR edge for 0.25 over zero is just 0.044 dB. For LPIPS, zero attains the lowest mean at every tested SNR, with only 0.0002 separating the first two exponents at 0 dB. These grid winners are descriptive, without a claim of a continuous optimum.
+
+The DDIM PSNR advantage of EqCal over natural power increases from 0.131 dB [0.080, 0.179] at 0 dB to 1.015 dB [0.948, 1.086] at 12 dB. The intermediate gain is 0.589 dB [0.537, 0.643]. The same advantage averaged over SNR is 0.909 dB for Rayleigh, 0.289 for Kronecker and 0.536 for Rician. A strongly attenuated last mode can remain unreliable even after pre-whitening.
+
+\para{The blind control}
+Symmetric EqCal increases PSNR over blind per-image equalization by 0.740 dB [0.618, 0.875] for Wiener and 0.352 dB [0.237, 0.480] for DDIM. DDIM LPIPS improves from 0.3688 to 0.3575. These are two implementations with the same metadata budget. The comparison includes both the change in packet powers and the removal of relative gain errors.
+
+\fig{fig3_wireless_robustness_and_scaling}{\textbf{Robustness to channel error and array size.} A and B use physical $4\times4$ propagation with noisy CSI. C and D use perfect CSI and keep the aggregate symbol count fixed as $M$ changes. Markers at each condition are horizontally displaced. Intervals resample images after averaging the three draws. The reported seed SD refers specifically to DDIM-4 EqCal PSNR across array sizes.}{fig:robust}
+
+\para{Waterfilling}
+MMSE allocation uses 2.753 [2.734, 2.771] active modes on average. Its Wiener PSNR reaches 20.353 dB. Under DDIM it also leads Haar--PCA in PSNR, beating EqCal by 0.931 dB [0.871, 0.990]. Yet LPIPS increases from 0.3575 to 0.4423 and cosine falls from 0.5339 to 0.4414. LPIPS reaches 0.5779 at 0 dB. Sacrificing weak modes can concentrate resources on coarse structure while denying the generative receiver measurements of fine detail.
+
+\subsection{Depth changes quality more than the contrast}
+Restrict both receivers to the same two channels in Fig.~\ref{fig:power}D. EqCal's DDIM PSNR gain over natural power is 0.596, 0.599, 0.601 and 0.602 dB at 2, 4, 8 and 12 steps. The corresponding LPIPS reductions are 0.0404, 0.0430, 0.0446 and 0.0453. The effect is stable in sign and similar in magnitude.
+
+For EqCal, two steps yield 19.709 dB and LPIPS 0.3335. At twelve steps these become 18.883 dB and 0.3555. In a post-hoc comparison to twelve-step MMSE, two-step EqCal lowers LPIPS by 0.0813 [0.0757, 0.0867] but loses 0.445 dB [0.387, 0.503]. This changes both policy and depth. It uses one sixth as many UNet calls. End-to-end latency also includes the codec, link and hardware scheduling.
+
+\section{A2: Does the reversal survive the link?}
+\subsection{Array scaling}
+The transmitter partitions the same 16 coordinates into groups of 8, 4 or 2 real coordinates per tile. The aggregate number of complex symbols and SNR per symbol stay fixed. Increasing $M$ shortens the number of channel uses and changes the distribution of the weakest singular modes. This experiment measures the interaction between grouping and channel dimension. A capacity comparison at fixed channel uses would require a different design.
+
+\begin{table}[t]
+\caption{A2 array scaling. Means in dB and paired PSNR contrast $\Delta$ (EqCal minus natural) across all three SNRs.}
+\label{tab:array}\centering\footnotesize
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\toprule
+$M$ & Raw & Natural & EqCal & $\Delta$ [95\% CI]\\
+\midrule
+\multicolumn{5}{@{}l}{\textit{Wiener}}\\
+2 &16.61&18.96&18.77&$-.187\ [-.220,-.153]$\\
+4 &15.74&19.45&19.19&$-.253\ [-.295,-.210]$\\
+8 &15.51&19.43&19.16&$-.267\ [-.312,-.217]$\\
+\midrule
+\multicolumn{5}{@{}l}{\textit{DDIM-4}}\\
+2 &16.81&17.62&18.29&$+.667\ [.623,.710]$\\
+4 &15.48&17.13&17.76&$+.638\ [.588,.688]$\\
+8 &15.15&16.83&17.40&$+.573\ [.520,.628]$\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+For every $M$, natural power leads EqCal in Wiener PSNR and trails it in DDIM PSNR (Table~\ref{tab:array}). MMSE leads Wiener PSNR at 19.179, 19.569 and 19.547 dB. For DDIM, EqCal yields LPIPS 0.3540, 0.3873 and 0.4144 against natural power's 0.3968, 0.4312 and 0.4535. The EqCal seed-to-seed PSNR standard deviations are 0.026, 0.043 and 0.016 dB. Three seeds give a limited check on random-channel sensitivity.
+
+\fig{fig4_cross_backbone_vqvae}{\textbf{Transfer to a frozen VQVAE.} A reports pooled calibration shares in percent. B and C use natural power unless MMSE is indicated. Reversal flips the four joint KLT groups. D holds each backbone's basis fixed. W.\ denotes Wiener shrinkage. The two MSVQ rows use the same quantizer and image decoder. Negative differences favor natural power.}{fig:vq}
+
+\subsection{Imperfect CSI}
+The CSI table excludes 0 dB SNR. Its perfect-CSI figures consequently differ from the full scaling average. At estimated-channel NMSE levels of perfect, $-20$, $-15$ and $-10$ dB, the respective EqCal DDIM PSNR gains over natural power are 0.851, 0.840, 0.882 and 0.987 dB. At the largest error, this last interval is [0.910, 1.071] dB. The raw-routing deficit reaches 3.747 dB [3.503, 4.014]. EqCal improves LPIPS by 0.0936 [0.0878, 0.0991] over MMSE and 0.1873 [0.1771, 0.1977] over raw routing.
+
+\begin{table}[t]
+\caption{A2 DDIM-4 with EqCal, averaged over 6 and 12 dB. The four quality measures disagree as estimation errors grow.}
+\label{tab:csi}\centering\small
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\toprule
+NMSE & PSNR & MS-SSIM & LPIPS & DINOv2\\
+\midrule
+Perfect &18.621&.6848&.3380&.5332\\
+$-20$ dB &18.711&.6818&.3400&.5091\\
+$-15$ dB &18.856&.6755&.3545&.4687\\
+$-10$ dB &18.923&.6459&.4290&.3611\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+The direction of a relative gain should be separated from the absolute deterioration in Fig.~\ref{fig:robust}. For EqCal, moving from perfect CSI to $-10$ dB raises DDIM PSNR by 0.302 dB [0.181, 0.429]. The same paired images lose 0.0389 MS-SSIM and 0.1721 cosine, while LPIPS worsens by 0.0910 [0.0814, 0.1003]. These cross-level estimates use the post-hoc paired calculation. Wiener EqCal PSNR falls from 19.925 to 19.324 dB.
+
+\para{A possible explanation}
+At fixed estimated gain, raising $\N$ lowers the entry reliability. Equation~\eqref{eq:time} then moves the start toward a larger forward index, earlier in the reverse trajectory. More aggressive denoising can suppress both erroneous and correct texture. Smoother, conditional-mean-like predictions may reduce pixel error on some images even as reference features diverge. Estimation error also changes singular vectors, singular values and mixing. A controlled intervention holding the observation fixed and varying only $t_0$ would be needed to identify smoothing as the cause. The observed PSNR increase alone does not show better semantic recovery.
+
+\section{A3: Is diffusion necessary for reversal?}
+Figure~\ref{fig:vq} tests shrinkage with a frozen tokenizer. Its continuous features have a much flatter spectrum. The raw first group captures 23.84\% of energy. A channel KLT captures 33.11\%, a joint $2\times2\times32$ KLT captures 36.09\%, and the global DCT--KLT captures 38.66\%. Even the joint KLT places 18.51\% on its last stream. The grouping challenge therefore differs from that of SD.
+
+\para{Ordering control}
+For continuous Wiener decoding, joint KLT at natural power raises PSNR over the raw slicing baseline by 5.708 dB [5.390, 6.061]. LPIPS falls from 0.3944 to 0.1968 and DINOv2 cosine increases from 0.4444 to 0.7777. The global transform reaches 20.844 dB, 0.1801 LPIPS and 0.8086 cosine. Reversing the same joint KLT groups costs 6.972 dB [6.621, 7.346] relative to descending order. The control keeps the basis and total energy fixed. Since natural power follows source energy, the intervention changes both assignment and the per-mode transmitted powers. It falsifies an order-insensitive account without isolating a pure permutation effect at fixed powers.
+
+\begin{table}[t]
+\caption{A3 joint KLT. Mean PSNR in dB and the paired EqCal minus natural contrast. All rows use the same source and channel draws.}
+\label{tab:vq}\centering\footnotesize
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrr@{}}
+\toprule
+Decoder & Natural & EqCal & $\Delta$ [95\% CI]\\
+\midrule
+Continuous W. &20.614&20.417&$-.197\ [-.216,-.178]$\\
+MSVQ W. &19.469&19.331&$-.138\ [-.163,-.110]$\\
+MSVQ direct &14.584&14.907&$+.324\ [.303,.345]$\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\para{Keep the quantizer, switch the shrinkage}
+Both Wiener variants favor natural power in Table~\ref{tab:vq}. Removing the Wiener multiplier before the same residual quantizer changes the EqCal effect by $+0.462$ dB [0.430, 0.491]. The corresponding paired interaction for LPIPS is $-0.0270$ [$-0.0282,-0.0257$]. This control reproduces the sign change without a score network or a diffusion timestep. Sensitivity to an unshrunk, unevenly corrupted input is a broader explanation than timestep mismatch alone.
+
+The direct MSVQ receiver also has the lowest absolute PSNR among these receivers. MMSE allocation increases its PSNR over natural power by 3.610 dB [3.414, 3.810], compared with 0.222 dB [0.193, 0.252] after Wiener shrinkage. Its direct MSVQ LPIPS improves from 0.5146 to 0.3052. A preference for EqCal over natural power therefore does not imply a preference over every channel-dependent allocation.
+
+\section{Discussion and limits}
+\para{Why extra steps can hurt}
+With a fixed observation, an empty prompt and no later anchoring, further steps can refine features suggested by the prior without adding information from the sender. This could account for the drift beyond two to four steps for EqCal. The direction need not hold for MMSE, whose LPIPS improves as the step count increases. These sweeps change the discretization of a deterministic trajectory. They neither measure posterior sample diversity nor test trained measurement guidance.
+
+\para{Deployment implications}
+When a matched linear receiver and good channel estimates are available, MMSE waterfilling is a strong baseline. If the objective is perceptual agreement under a fixed scalar-time decoder, retaining weak observations through a symmetric gain can be more useful than maximizing energy concentration. The optimal exponent can change with SNR. EqCal is a simple fixed operating point with clear limits. We use \emph{duality} to describe this empirical change in preference, without asserting convex duality between the two decoders.
+
+\para{Scope of evidence}
+The intervals condition on the pretrained weights, one calibration split, the selected images as empirical sampling populations and the simulated channel trajectories. They omit model training variance and multiplicity correction. We average a limited number of channel draws, use ideal shared estimates and assume block fading without pilot cost, quantized feedback, nonlinear amplifiers or synchronization errors. The Rician line of sight is rank one. Measured channels and tuned denoisers require separate tests. Feature scores cannot exclude hallucinations.
+
+\section{Conclusion}
+With the same physical link and the same orthogonal routing, a gain schedule useful for Wiener reconstruction can be inferior at the input of a frozen generative receiver. The most informative control is the second reversal with a fixed quantizer. It shows why the receiver's treatment of weak observations belongs in the transmitter design. Energy compaction, noise balance and end-task quality answer distinct questions, and all three can be measured without sending a per-image gain vector.
+
+\section*{Appendix. Interpreting the endpoint ratio}
+For positive powers define $A_s=\log(\ssv_1^2/\ssv_M^2)$ and $B_s=\log(\lambda_1/\lambda_M)>0$. Minimizing the absolute log ratio in~\eqref{eq:kappa} on $[0,1]$ gives
+\begin{equation}
+ \beta_{\rm end}=\max\{0,1-A_s/B_s\}.
+\end{equation}
+Indeed $|\log\kappa_v|=|A_s-B_s+\beta B_s|$ is piecewise linear. The smallest achievable discrepancy is $\max(0,A_s-B_s)$. For a flat link this criterion selects natural power. For a squared singular-value ratio above 8.09 on the canonical route it selects EqCal. Intermediate modes can still have very different variances. This is a diagnostic for a given channel, not an additional tested adaptive policy. It ignores the absolute noise floor and therefore cannot predict the SNR-dependent winner by itself.
+
+\para{How the interaction was computed}
+For each image let $s(R,p)$ be a score under receiver $R$ and policy $p$, averaged over the shared settings. Form the within-image contrast
+\begin{align*}
+ D={}&[s(R_1,0)-s(R_1,1)]\\
+     &-[s(R_2,0)-s(R_2,1)].
+\end{align*}
+The numbers denote $\beta$. In A1, $(R_1,R_2)$ is (DDIM-4, Wiener). In A3 the pair is (direct MSVQ, Wiener MSVQ). Resampling $D$ within dataset retains both method and receiver covariances. The interaction intervals are computed directly, without subtracting the endpoints of two separately computed intervals.
+
+\begin{center}
+\small
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llrr@{}}
+\toprule
+Study & Metric & $D$ & 95\% interval\\
+\midrule
+A1 & PSNR & $+.752$ & $[.692,.805]$\\
+   & MS-SSIM & $+.0476$ & $[.0460,.0492]$\\
+   & LPIPS & $-.0458$ & $[-.0483,-.0436]$\\
+   & DINOv2 & $+.0594$ & $[.0539,.0652]$\\
+\midrule
+A3 & PSNR & $+.462$ & $[.430,.491]$\\
+   & MS-SSIM & $+.0376$ & $[.0359,.0392]$\\
+   & LPIPS & $-.0270$ & $[-.0282,-.0257]$\\
+   & DINOv2 & $+.0509$ & $[.0444,.0573]$\\
+\bottomrule
+\end{tabular*}
+\end{center}
+\newpage
+\begin{thebibliography}{99}\small\raggedright
+\setlength{\itemsep}{2pt}
+\bibitem{deep} E. Bourtsoulatze, D. B. Kurka, and D. G\"und\"uz, “Deep joint source-channel coding for wireless image transmission,” \emph{IEEE Trans. Cogn. Commun. Netw.}, 2019. \arx{1809.01733}.
+\bibitem{kurka} D. B. Kurka and D. G\"und\"uz, “Bandwidth-agile image transmission with deep joint source-channel coding,” \emph{IEEE Trans. Wireless Commun.}, 2021. \arx{2009.12480}.
+\bibitem{wu} H. Wu, Y. Shao, C. Bian, K. Mikolajczyk, and D. G\"und\"uz, “Deep joint source-channel coding for adaptive image transmission over MIMO channels,” \arx{2309.00470}, 2023.
+\bibitem{duan} Y. Duan, T. Wu, Z. Chen, and M. Tao, “DM-MIMO: Diffusion models for robust semantic communications over MIMO channels,” \arx{2407.05289}, 2024.
+\bibitem{osd} S. Tang and Q. Yang, “OSD-JSCC: Neural joint source-channel coding with one-step diffusion,” \arx{2611.06437}, 2026.
+\bibitem{flow} A. Emon and E. Eldeeb, “FlowSem: Flow matching for adaptive wireless image transmission in semantic communication,” \arx{2608.21651}, 2026.
+\bibitem{ldm} R. Rombach et al., “High-resolution image synthesis with latent diffusion models,” \emph{CVPR}, 2022. \arx{2112.10752}.
+\bibitem{var} K. Tian et al., “Visual autoregressive modeling: Scalable image generation via next-scale prediction,” \emph{NeurIPS}, 2024. \arx{2404.02905}.
+\bibitem{fan} K. Fan, “On a theorem of Weyl concerning eigenvalues of linear transformations I,” \emph{Proc. Natl. Acad. Sci. USA}, vol. 35, pp. 652--655, 1949.
+\bibitem{ddim} J. Song, C. Meng, and S. Ermon, “Denoising diffusion implicit models,” \emph{ICLR}, 2021. \arx{2010.02502}.
+\bibitem{ms} Z. Wang, E. P. Simoncelli, and A. C. Bovik, “Multiscale structural similarity for image quality assessment,” \emph{Asilomar Conf. Signals, Systems and Computers}, 2003.
+\bibitem{lpips} R. Zhang et al., “The unreasonable effectiveness of deep features as a perceptual metric,” \emph{CVPR}, 2018. \arx{1801.03924}.
+\bibitem{dino} M. Oquab et al., “DINOv2: Learning robust visual features without supervision,” \arx{2304.07193}, 2023.
+\bibitem{blau} Y. Blau and T. Michaeli, “The perception-distortion tradeoff,” \emph{CVPR}, pp. 6228--6237, 2018.
+\bibitem{yan} Z. Yan, F. Wen, and P. Liu, “Optimally controllable perceptual lossy compression,” \href{https://proceedings.mlr.press/v162/yan22b.html}{\emph{ICML}, PMLR 162}, pp. 24911--24928, 2022.
+\end{thebibliography}
+\end{document}
