@@ -1,8 +1,8 @@
 # 语义通信科研持续探索总台账（STATUS.md）
 
-- **当前时间**：2026-12-28 05:49 (+08:00)
-- **探索分支**：`explore/semcom-scientific-loop-20261227`（R1 `9a5bcdb47` $\to$ R2 `424109dc2` $\to$ R3 预解封锁定 `d8f801aa9` $\to$ R3/R4 第一周期收官与导师总报告 `ab1cfe069` $\to$ R5 收官 `9db9401ee` $\to$ R6 阶段 4 事前锁定 `96624c28e` $\to$ R6 收官提交）
-- **当前轮次与阶段**：**第 6 轮（第二周期第二轮：跨学科机制迁移）阶段 1–6 已 100% 闭环（阶段 5 独立只读审计 `R6_S5_independent_audit_dev.md` 核验事前 Git 锁定 `0` 字节偏差、`14/14` 指纹全匹配、独立枚举 `4,247,991` 组编码三元组并复算 `13,616` 个 CSV 数据单元格，签发 `0/2` 解封，两份留出集保持 `100% SEALED_NOT_RUN`，交付 `R6_ONE_PAGE_SUMMARY_zh.md` 与 `fig_r6_diagnostic_mechanism.{pdf,png}`）；第 7 轮（第二周期第三轮：推翻常见直觉与严格反例专场）已完成阶段 1（4 间物理隔离盲室产出 12 项精确有限枚举反例共 `4,675` 行，全部 `cmd_exec=0`），正在执行阶段 2 跨七轮查重、全文文献精读与新公开数据获取**
+- **当前时间**：2026-12-28 06:36 (+08:00)
+- **探索分支**：`explore/semcom-scientific-loop-20261227`（R1 `9a5bcdb47` $\to$ R2 `424109dc2` $\to$ R3 预解封锁定 `d8f801aa9` $\to$ R3/R4 第一周期收官与导师总报告 `ab1cfe069` $\to$ R5 收官 `9db9401ee` $\to$ R6 阶段 4 事前锁定 `96624c28e` $\to$ R6 收官 `1a0718358` $\to$ R7 阶段 4 事前锁定提交）
+- **当前轮次与阶段**：**第 7 轮（第二周期第三轮：推翻常见直觉、寻找严格反例与异常专场）已完成阶段 1（12 项精确有限枚举反例）、阶段 2（跨七轮 89 项提案查重、11 篇 2022–2026 预印本与期刊全文 PDF 精读、4 个非图像公开数据集去重切分与留出集 SHA-256 事前锚定）及阶段 3（匿名盲态反方审查 `R7_adversarial_review.md` 1,910 行，解析淘汰 4 项、放行 `#5 -> EXP-R7-01` 与 `#6 -> EXP-R7-02`），已完成 `experiments/r7_exact_stats.py`（彻底根治 `F6-01..08`）与阶段 4 事前注册协议/代码锁定，即将启动阶段 4 `--mode dev` 实测**
 - **停止哨兵与磁盘安全**：项目根目录无 `STOP` 文件；根分区 `/` 新增占用 `0 MB`（全程 100% 运行于 PFS 存储卷）。
 - **滚动 GPU 预算账本**：6.0 GPU 小时复盘窗口内累计消耗 **`3.211` / `6.00` GPU 小时**（R1 `0.22h` + R2 `0.00h` + R3 `1.68h` + R4 `1.15h` + R5 `0.16h` + R6 `0.001h`；剩余 **`2.789` GPU 小时**）。
 
@@ -35,6 +35,6 @@
 | `R7-B-PROPOSE` | R7-S1 | Codex `gpt-6.3-astra` (`R7_B`, `cmd_exec=0`, 1,377 行) | 已完成 | `rounds/round7/proposals/R7_B_receiver_counterexamples.md` |
 | `R7-C-PROPOSE` | R7-S1 | Codex `gpt-6.3-astra` (`R7_C`, `cmd_exec=0`, 978 行) | 已完成 | `rounds/round7/proposals/R7_C_channel_counterexamples.md` |
 | `R7-D-PROPOSE` | R7-S1 | Codex `gpt-6.3-astra` (`R7_D`, `cmd_exec=0`, 948 行) | 已完成 | `rounds/round7/proposals/R7_D_nonimage_counterexamples.md` |
-| `R7-S2-DEDUP-LIT-DATA` | R7-S2 | PI + `literature-search-arxiv` / `openalex` + 外部新数据集获取 | 进行中 | `rounds/round7/literature/R7_dedup_and_literature_matrix.md` |
-| `R7-S3-BLIND-REVIEW` | R7-S3 | Independent Blind Codex Reviewer (`R7_S3_REVIEW`) | 已入队 | `rounds/round7/reviews/R7_adversarial_review.md` |
-| `R7-S4..S6` | R7-S4..6 | 根治 `F6-01..08` + 事前 Git 锚定 + 实测与法医复算 + 下轮排队 | 已入队 | `rounds/round7/` |
+| `R7-S2-DEDUP-LIT-DATA` | R7-S2 | PI + `literature-search-arxiv` / `openalex` (11 篇全文 PDF 精读) | 已完成 | `rounds/round7/literature/R7_dedup_and_literature_matrix.md` |
+| `R7-S3-BLIND-REVIEW` | R7-S3 | Independent Blind Codex Reviewer (`R7_S3_REVIEW`, 1,910 行) | 已完成 | `rounds/round7/reviews/R7_adversarial_review.md` |
+| `R7-S4..S6` | R7-S4..6 | 根治 `F6-01..08` + 事前 Git 锚定 + `EXP-R7-01/02` 实测与法医复算 | 进行中 | `rounds/round7/` |
