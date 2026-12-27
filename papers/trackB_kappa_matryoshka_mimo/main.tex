@@ -1,0 +1,547 @@
+\RequirePackage[T1]{fontenc}
+\documentclass[journal]{IEEEtran}
+\usepackage{amsmath,amssymb,graphicx,booktabs,cite}
+\newtheorem{prop}{Proposition}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\CN}{\mathcal{CN}}
+\newcommand{\HH}{H_{\mathrm{spec}}}
+\newcommand{\F}{\mathrm{F}}
+\newcommand{\diag}{\operatorname{diag}}
+\newcommand{\clip}{\operatorname{clip}}
+\newcommand{\km}{Kappa-Matryoshka}
+\newcommand{\figdata}[1]{\includegraphics[width=.94\textwidth]{../../figures/trackB_fig#1.pdf}}
+\newcommand{\tighttab}{\centering\footnotesize\setlength{\tabcolsep}{3.7pt}\renewcommand{\arraystretch}{1.10}}
+\hyphenation{Mat-ryosh-ka pre-cod-ing eigen-modes en-cod-er feed-back}
+\begin{document}
+\title{Narrowing the Balanced--Collapsed Trade-Off in Neural MIMO Image Transmission With Two Bits of Spectral Entropy}
+\author{Anonymous Authors}
+\markboth{IEEE Transactions on Wireless Communications, Manuscript}{Two Bits of Spectral Entropy for Neural MIMO Image Transmission}
+\maketitle
+\begin{abstract}
+An image encoder that distributes information across four strong spatial modes can lose essential content when the channel collapses to one mode. Training every ordered prefix to reconstruct the image protects against collapse but sacrifices fidelity on balanced channels. We propose \km{}-MIMO, a neural joint source--channel code that quantizes normalized singular-spectrum energy entropy to two feedback bits. The index modulates encoder features and packet rotation and selects the strength of prefix supervision during training. The additional parameters increase the model parameter count by 0.977\% and reside entirely at the encoder. The receiver needs no quantization metadata. Across three training seeds, four image datasets, eleven channels and three signal-to-noise ratios, the model achieves $23.068\pm0.016$~dB mean peak signal-to-noise ratio. It recovers 0.303~dB, or 74.8\% of the balanced-channel penalty of equal-prefix training, retains 0.908~dB over standard coding on five collapsed channels and differs from continuous feedback by 0.004~dB at reported precision. With the strongest mode anchored, ordered and conditioned training gain 0.132 and 0.196~dB, respectively. A 15\% feedback bit error rate costs 0.005~dB. Under fully decorrelated fading, stale precoding costs 2.712~dB. At $-10$~dB pilot normalized mean-square error, equal-prefix coding leads by 0.031~dB. Waterfilling provides 3.3 times the standard model's gain on collapsed channels. Tests at bandwidth ratios $1/24$, $1/12$ and $1/6$ reveal a residual trade-off between reconstruction and perceptual fidelity.
+\end{abstract}
+\begin{IEEEkeywords}
+Joint source--channel coding, limited feedback, MIMO, semantic communication, spectral entropy, successive refinement.
+\end{IEEEkeywords}
+
+\section{Introduction}
+\IEEEPARstart{C}{onsider} a transmitter sending a photograph over four parallel spatial modes. A rooftop edge encoded jointly across all four packets can be reconstructed accurately when their gains are comparable. After a turn into a narrow propagation corridor, the same transmit power may reach the receiver almost entirely through the first mode. A decoder that knows precisely which packets were lost still cannot recover image-specific detail that the surviving packet never carried. Conversely, dedicating the first packet to a usable reconstruction on every link consumes representation capacity even when all four modes are reliable.
+
+Deep joint source--channel coding (JSCC) learns a continuous map from pixels to channel symbols \cite{bourt}. Output feedback permits progressive correction \cite{kurka}, and attention modules and transformers permit adaptation to channel quality \cite{xu,yang}. DeepJSCC-MIMO uses channel-dependent representations and allocation for multiple antennas \cite{wu}. These results motivate a narrower question. Given an existing eigenmode transport layer, how much information about the \emph{shape} of its gain spectrum does a neural image encoder need? A scalar signal-to-noise ratio (SNR) cannot distinguish two spectra of equal total energy. Exact algebraic rank cannot distinguish a well-conditioned matrix from an almost singular full-rank matrix either.
+
+Nested representations \cite{kusupati} provide a natural way of using the decreasing order of spatial gains. Each prefix of the representation is trained to support reconstruction. The design resembles successive refinement \cite{equitz}, although neural prefixes on noisy parallel links carry no guarantee of rate--distortion optimality. The ordered training objective also has a confound. If a random-subset control sometimes erases the best mode, a performance difference may reflect preservation of that mode alone. A control that keeps the best mode and scrambles the remaining three is needed to measure the value of secondary order.
+
+An earlier experiment in this project (Wave 3, TeleMatryoshka) illustrates the limitation of adapting only the loss. Write $c_m=\log(1+s_m^2/N_0)$, $c_5=0$. Weights $(c_m-c_{m+1})/c_1$ telescope to unity for $c_1>0$ and put all mass on the full packet set under exact balance. Yet the trained encoder receives the same image in every state. On Balanced the historical single-seed, three-dataset run obtained 22.802~dB versus 23.592~dB for standard coding. Its prior differs from the one used below. This observation motivates the design and is excluded from the paired comparisons. Section~\ref{sec:theory} identifies a condition under which even ideal loss reweighting cannot close the information gap.
+
+We expose a four-level version of the entropy underlying an energy-based effective rank \cite{roy}. This is a limited-feedback interface \cite{love}. The analogy to a rank indicator (RI) in 5G NR \cite{nr} is one of alphabet size. Four permitted rank choices can be indexed with two bits. Actual RI configurations vary, and our message neither specifies a layer count nor replaces a precoder report. The physical layer still has to acquire the channel directions. This distinction determines the interpretation of the aging experiments.
+
+Our contributions are as follows.
+\begin{itemize}
+\item We couple two-bit transmitter conditioning to an entropy-dependent prefix objective and maintain four independent decoder noise draws per image. We give conditions for a blind-encoder risk gap and a second-order scalar quantization bound.
+\item We separate strongest-mode preservation from additional packet ordering by changing the training masks and, independently, permuting weak gains at evaluation. A constant-input control measures the benefit of extra parameters without feedback.
+\item We test feedback corruption, physical and semantic aging, pilot errors, channel-dependent power and three bandwidth ratios. We quantify the inflation of weak singular values by Gaussian estimation error and report when equal-prefix coding remains preferable.
+\end{itemize}
+
+\section{System Model and Problem Formulation}
+\label{sec:model}
+\subsection{Eigenmode link and reconstruction}
+Let $X\in[0,1]^{3\times D\times D}$ be independent of a block-fading channel $H_0\in\mathbb C^{M\times M}$, $M=4$. One realization is held for the image. Write
+\begin{equation}
+ H_0=U\diag(s)V^H,\qquad s_1\ge s_2\ge s_3\ge s_4\ge0 .
+\end{equation}
+The encoder produces $Z\in\mathbb C^{4\times n}$ with $\|z_m\|_2^2=n$ for each nonzero packet row $z_m$. For stream powers $P_m\ge0$ summing to four, the transmitter sends $V\diag(\sqrt{P_m})Z$. Noise entries are independent $\CN(0,1)$ before multiplication by $\sqrt{N_0}$, where $N_0=10^{-\mathrm{SNR}_{\rm dB}/10}$. Multiplication by $U^H$ yields a scalar link per stream with gain $g_m=s_m\sqrt{P_m}$. The receiver passes
+\begin{align}
+ y_m&=g_m z_m+\sqrt{N_0}\,\eta_m,\nonumber\\
+ w_m&=\frac{g_m y_m}{g_m^2+N_0},&
+ r_m&=\frac{g_m^2}{g_m^2+N_0}
+ \label{eq:link}
+\end{align}
+to a common decoder $\widehat X=d_\psi(W,r)$. This linear minimum mean-square error (LMMSE) front end assumes identity stream covariance. Unit-power normalization alone does not ensure that learned packets are uncorrelated. Reliability $r_m$ is the diagonal signal transfer, not an assertion that $w_m$ is unbiased.
+
+We minimize expected per-pixel mean-square error (MSE) under a fixed symbol budget, using a prefix training surrogate defined below. The default is equal power. A separate experiment chooses power by maximizing the parallel Gaussian-channel sum rate. All comparisons hold the number of transmitted packet coordinates fixed, including coordinates allocated zero power.
+
+\subsection{Channel ensemble}
+For controlled channels, the first four rows of Table~\ref{tab:channels} use $s=2a/\|a\|_2$ and the last two use $s=a$. Thus the former isolate energy concentration while the latter allow total energy to decrease. Rank~1 and Rank~2 in these rows denote near-collapse. Their positive trailing gains are intentional.
+\begin{table}[!t]
+\caption{Controlled spectra and normalized energy entropy}
+\label{tab:channels}
+\tighttab
+\begin{tabular}{llrc}
+\toprule
+Channel & Raw amplitudes $a$ & $\HH$ & Bin\\
+\midrule
+Balanced & $(1,1,1,1)$ & 1.000 & 3\\
+Moderate & $(1,.7,.35,.15)$ & .660 & 2\\
+Rank 2 & $(1,.7,.03,.01)$ & .461 & 1\\
+Rank 1 & $(1,.03,.01,.003)$ & .006 & 0\\
+Fixed moderate & $(1,.5,.2,.05)$ & .459 & 1\\
+Fixed rank 1 & $(1,.05,.01,.005)$ & .014 & 0\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+For physical links $H_0=H/2$, so $\E\|H_0\|_\F^2=4$ without normalizing each realization. Let $A$ have independent $\CN(0,1)$ entries, $R_{ij}=\rho_s^{|i-j|}$ and $J$ be all ones. We use $H=A$ for Rayleigh, $R^{1/2}AR^{1/2}$ for exponential Kronecker channels with $\rho_s=0.70,0.92$, and $(A+\sqrt{10}J)/\sqrt{11}$ for Rician propagation with a rank-one line-of-sight component. The Keyhole channel $H=ab^T$ has independent standard circular Gaussian vectors $a,b$ and rank one almost surely \cite{chizhik}. A direct product and a conjugated product have the same law here. Spatial correlation and keyhole propagation can therefore induce quite different effective dimensions at the same mean energy.
+
+\subsection{Aging and estimated eigenmodes}
+At feedback time let the right singular matrix be $V_f$. A stationary one-step model evolves each diffuse Gaussian array as
+\begin{equation}
+ A_t=\rho_t A_f+\sqrt{1-\rho_t^2}\,A_{\mathrm{new}} .
+\end{equation}
+We apply the spatial roots to the evolving diffuse component and keep the specular term fixed. We evolve both keyhole factors independently, giving entry correlation $\rho_t^2$ in that case. This model parameterizes temporal correlation directly, without identifying a speed or Doppler spectrum.
+
+With current physical tracking we use \eqref{eq:link} on $s_t$ and feed the old entropy to the encoder. With stale precoding the effective channel $G=H_{0,t}V_f$ is generally dense. The receiver knows $G$ and computes
+\begin{align}
+ L&=G^H(GG^H+N_0I)^{-1},\nonumber\\
+ W&=L(GZ+\sqrt{N_0}\,\eta),&
+ r&=\operatorname{Re}\diag(LG).
+ \label{eq:joint}
+\end{align}
+Here $\diag$ extracts the diagonal of a matrix. At $\rho_t=1$, $G=U_f\diag(s_f)$, and \eqref{eq:joint} reduces to \eqref{eq:link} with noise $U_f^H\eta$. We generate antenna noise as $U_f$ times the reference packet noise to preserve that pairing.
+
+For pilot tests let $\widehat H_0=H_0+E=\widehat U\diag(\hat s)\widehat V^H$ with independent $E_{ij}\sim\CN(0,\epsilon/4)$. Thus $\E\|E\|_\F^2=4\epsilon$ and the ratio of average energies is $\epsilon$. Precoding and feedback both use the estimate. We retain leakage in the projected observations
+\begin{align}
+ \widetilde Y&=\widehat U^H(H_0\widehat VZ+\sqrt{N_0}\,\eta),\nonumber\\
+ w_m&=\frac{\hat s_m\tilde y_m}{\hat s_m^2+N_0+\epsilon},&
+ r_m&=\frac{\hat s_m^2}{\hat s_m^2+N_0+\epsilon}.
+ \label{eq:pilot}
+\end{align}
+The shrinkage uses the aggregate nominal interference from four unit-power streams, $4(\epsilon/4)$. This is an error-aware approximation. The estimated singular vectors themselves depend on $E$, so a model of independent projected errors conditional on them would generally be unjustified.
+
+\subsection{Packetization and bandwidth}
+A ConvNeXt-style backbone \cite{liu} first unshuffles $4\times4$ pixel blocks, applies a 64-channel stage, then downsamples by $(2,3)$ into a 96-channel stage. A pointwise projection produces $2C$ real components per tile. We pair them into $C$ complex values and assign $C/4$ coordinates to each stream in raster order. Reflection padding on the right accommodates the tile width. For $C\in\{4,8,16\}$ the packet length and nominal channel bandwidth ratio (CBR, in complex channel uses per pixel; equivalently $4n/(3D^2)\simeq C/288$ per RGB scalar) are
+\begin{equation}
+ n=\left\lfloor D^2 C/384\right\rfloor,\qquad
+ \mathrm{CBR}=\frac{4n}{D^2}\simeq\frac{C}{96}.
+\end{equation}
+If a native packet has length $n'$, we keep positions $\lfloor jn'/n\rfloor$, $0\le j<n$, before normalization. The receiver restores zeros at omitted coordinates in both the observations and the reliability map. The decoder uses reliability-dependent feature modulation, transposed convolution and pixel shuffle. At $D=256$, packet lengths are 682, 1365 and 2730. Each rate has separately trained weights.
+
+\section{Spectral Feedback and Nested Coding}
+\label{sec:theory}
+\subsection{From singular values to two bits}
+For $s\ne0$ define the spectral energy probabilities and entropy by
+\begin{equation}
+ p_i=\frac{s_i^2}{\sum_j s_j^2},\qquad
+ h=\HH(s)=-\frac{\sum_i p_i\log p_i}{\log M}.
+ \label{eq:h}
+\end{equation}
+We set $0\log 0=0$. We rescale by the peak before squaring, normalize by the nonzero energy sum and mask zero probabilities in the entropy sum. A null spectrum carries no data and gets a conventional fallback $h=1$ outside the following proposition.
+
+\begin{prop}[Scale, effective rank and extrema]
+For $M\ge2$, nonzero $s\ge0$ and $a>0$, $\HH(as)=\HH(s)$. The energy effective rank of $H_0$ is in one-to-one correspondence with $h$ through
+\begin{equation}
+ r_E(H_0)=\exp\left(-\sum_i p_i\log p_i\right)=M^h\in[1,M].
+\end{equation}
+We have $h=0$ exactly for a single nonzero mode, and $h=1$ exactly for equal positive singular values.
+\end{prop}
+\begin{IEEEproof}
+The factor $a^2$ cancels in every probability. Each entropy summand is nonnegative and all vanish precisely at a point mass. The difference $\log M+\sum_i p_i\log p_i$ is the divergence from the uniform distribution. It is nonnegative and vanishes only at uniformity. Exponentiation proves the rank identity and strict monotonicity.
+\end{IEEEproof}
+
+Roy and Vetterli \cite{roy} normalize singular values directly. Our $r_E$ applies their definition to $H_0^HH_0$, whose singular values are $s_i^2$. Two different spectra can have the same $r_E$. The one-to-one correspondence concerns two scalar summaries. In particular, the entropy discards absolute gain and cannot by itself prescribe transmit power.
+
+For $B\ge1$, $L_B=2^B$, define
+\begin{equation}
+ q=\min\{L_B-1,\lfloor L_B h\rfloor\},\qquad
+ \hat h=Q_B(h)=(q+1/2)/L_B.
+\end{equation}
+The two-bit boundaries $1/4,1/2,3/4$ correspond to energy ranks $\sqrt{2},2,2\sqrt{2}$. The bin centers are $.125,.375,.625,.875$. We use reflected Gray words $00,01,11,10$ in that order. Adjacent bins differ in one bit, although a single flip can also jump from the first to the last bin. Thresholds are fixed independently of the test images. The continuous model uses $\hat h=h$. Zero-feedback baselines omit the message.
+
+\subsection{Transmitter and objective}
+The shared conditioning trunk maps
+\begin{equation}
+ \phi(t)=(t,1-t,\cos\pi t,\sin\pi t)^T,\quad
+ b=\operatorname{SiLU}(W_b\phi(\hat h)+b_0)
+\end{equation}
+to eight coordinates. Two affine heads provide channel-wise feature modulation \cite{perez}, $F_i\leftarrow(1+\gamma_i)\odot F_i+\beta_i$, after the 64- and 96-channel stages. A third head generates six numbers $\hat h(W_q b+b_q)$ for the strict upper triangle of a real skew-symmetric $A_q$. We solve in FP32
+\begin{equation}
+ (I+A_q)Q=I-A_q,\qquad Z_{\rm mix}=QZ_{\rm raw}.
+ \label{eq:cayley}
+\end{equation}
+Skew symmetry ensures that $I+A_q$ is invertible. The two polynomials in $A_q$ commute, so $Q^TQ=I$. Continuity along the path from zero to $A_q$ gives $\det Q=1$. Thus $Q(0)=I$ and the rotation preserves aggregate energy before puncturing and per-stream normalization. Only the latter step enforces individual packet power.
+
+All three output heads begin with zero weights and biases. The trunk and heads add $40+1152+1728+54=2974$ parameters to 304544 at $C=8$. The receiver neither inverts $Q$ nor consumes $\hat h$. It learns one map from equalized packets and reliability to pixels, even when an uplink error changes the index used at transmission.
+
+For training, prefix $m$ sets $g_j=0$ for $j>m$ in \eqref{eq:link}. Let $D_m$ be reconstruction MSE for that draw. To distinguish loss coefficients from received symbols, write the prefix weights as $\lambda$:
+\begin{align}
+ u&=\clip((\hat h-0.20)/0.40,0,1),\quad
+ \alpha=(1+\cos(\pi u))/2,\nonumber\\
+ \lambda&=(\alpha/4,\alpha/4,\alpha/4,1-3\alpha/4),\nonumber\\
+ \mathcal L&=\E\left[\sum_{m=1}^4\lambda_m D_m\right].
+ \label{eq:loss}
+\end{align}
+This convex combination interpolates between equal-prefix and full-set training. The first bin enforces equal weights. In the second bin the first three weights are about $.149$ each. In the last two bins only the full-set loss remains. The encoder can still distinguish these two bins. No packet is deliberately dropped at inference.
+
+\subsection{What conditioning can change}
+We separate the value of side information from numerical optimization. Let $a$ denote the transmitted packet array for image $x$, and let $\ell_j(x,a)$ be conditional expected test distortion in regime $j\in\{0,1\}$, including the channel-aware receiver. Fix the decoder for the comparison. Assume measurable risks and minimizers on a common compact feasible set, with continuous dependence on $a$.
+
+\begin{prop}[Blind policies, quantization and four draws]
+Suppose that on a positive-probability set of images both regimes have positive conditional probabilities $\pi_j(x)$ and their minimizing action sets are disjoint. Every encoder measurable in $X$ alone has strictly positive excess risk relative to the regime-informed Bayes policy.
+
+For a scalar-informed policy let $R_h(t)$ be the conditional risk given entropy $h$ when the supplied input is $t$. If $t=h$ minimizes $R_h$ with $R_h'(h)=0$ and $R_h'$ is uniformly $K$-Lipschitz, then
+\begin{equation}
+ 0\le\E[R_h(Q_B(h))-R_h(h)]\le (K/8)2^{-2B}.
+ \label{eq:bound}
+\end{equation}
+Finally, at $\alpha=0$, four independent full-set draws weighted equally give the same conditional expected loss and a quarter of the single-draw conditional gradient covariance.
+\end{prop}
+\begin{IEEEproof}
+Subtracting the informed optimum gives a lower bound on any blind policy's conditional excess,
+\begin{equation}
+ \delta(x)=\min_a\sum_j\pi_j(x)
+ \big[\ell_j(x,a)-\min_{a'}\ell_j(x,a')\big].
+\end{equation}
+Compactness gives attainment. A zero minimum would require simultaneous optimality in both regimes wherever both probabilities are positive. Thus $\delta$ is nonnegative everywhere and positive on the stated set, so $\E\delta(X)>0$. Training weights depending on the channel can select a different blind action but cannot change its measurability.
+
+Integrating the derivative difference from $h$ to $Q_B(h)$ bounds the loss increase by $K|Q_B(h)-h|^2/2$. The mid-riser error is at most $2^{-B-1}$, giving \eqref{eq:bound}. For the last statement condition on image, gains, SNR and parameters. With independent noise, four full-set gradients of finite covariance $\Sigma$ have identical means and zero cross-covariance. The covariance of their average is $4\Sigma/16$. Linearity gives the loss identity.
+\end{IEEEproof}
+
+The assumptions matter. Heterogeneity alone does not preclude a common minimizer. A shared decoder optimized jointly with the encoder could also change the minimizing sets. Without stationarity the first-order quantization term need not vanish. The factor $2^{-4}=1/16$ at two bits scales the smoothness bound, not an empirical error relative to zero feedback. Independently trained networks can change order across seeds. The variance identity applies only to the noise component before clipping and optimization. We implement it by replacing all four masks with ones and all weights with $1/4$ whenever $\alpha=0$.
+
+\subsection{Pilot errors create apparent spatial modes}
+\begin{prop}[A Gaussian singular-value floor]
+Let $H_0=\sigma_1u_1v_1^H\ne0$ be fixed, and let $E$ have independent $\CN(0,\tau^2)$ entries with $\tau^2=\epsilon_H\|H_0\|_\F^2/M^2$ for $\epsilon_H>0$. For each $m\ge2$ the ordered singular values of $\widehat H_0$ satisfy
+\begin{equation}
+ \E[\hat s_m^2\mid H_0]\ge
+ \frac{\epsilon_H}{4M^4}\|H_0\|_\F^2.
+ \label{eq:floor}
+\end{equation}
+Consequently $\HH(\hat s)>\HH(s)=0$ almost surely.
+\end{prop}
+\begin{IEEEproof}
+For each column $j$, condition on all other columns and choose a unit vector perpendicular to their span. The projection of column $j$ on this vector has a possibly nonzero mean and complex Gaussian variance $\tau^2$. Its density is at most $1/(\pi\tau^2)$. The probability that the squared distance $d_j^2$ to the span is below $b\tau^2$ is at most $b$, by the area of the corresponding disk. A union bound with $b=1/(2M)$ gives $\min_j d_j^2\ge\tau^2/(2M)$ with probability at least $1/2$. For any unit $v$, choose $j$ with $|v_j|\ge1/\sqrt M$. Projecting $\widehat H_0 v$ off the other columns yields $\|\widehat H_0 v\|\ge d_j/\sqrt M$. Taking the minimum over $v$ and then expectation proves \eqref{eq:floor} for $\hat s_M$ and hence all larger singular values. Absolute continuity gives full rank almost surely, proving strict entropy inflation.
+\end{IEEEproof}
+
+For the ensemble calibration in \eqref{eq:pilot}, $\epsilon_H=4\epsilon/\|H_0\|_\F^2$ at $M=4$. The bound addresses a true rank-one link under nondegenerate Gaussian error. Isotropy of a covariance alone is insufficient for the almost-sure statement. Even strict entropy inflation need not move a sample across a quantization boundary.
+
+
+\section{Experimental Protocol and Controls}
+\label{sec:protocol}
+\subsection{Training and data}
+We train on 4000 COCO train2017 center crops resized to $120\times120$. We use AdamW with cosine decay from $8\times10^{-4}$ to $4\times10^{-5}$ over 2500 steps, batch size 24, bfloat16 autocast, gradient norm clipping at one and horizontal flips on alternate steps. Each image gets four decoder noise draws. SNR in dB is uniform on $[4,20]$. For seeds 4412, 5513 and 6614, the corresponding Rayleigh banks use seeds 8123, 8124 and 8125. Each contains 60000 spectra.
+
+Standard uses the untransformed Rayleigh draws. For other models we draw $u\sim\mathcal U(0,1)$ independently, raise each singular value to $4.5u^{1.75}$ and normalize to unit root-mean-square gain. The empirical bin proportions averaged over the three banks are 20.47\%, 22.75\%, 19.64\% and 37.15\%. This prior deliberately presents both difficult extremes. It changes scale statistics as well as spectral shape relative to Standard.
+
+Each method at a given seed consumes the same image, SNR, mask-randomness, exponent and noise draws, including unused draws. Across widths we retain the 300-symbol training noise draw on the main random stream. Width four takes its first half and width sixteen appends an independent draw. Consequently changing the width does not shift subsequent batches. A pilot on seed 4412 preceded the other seeds. We kept the gate, quantizer and decoder unchanged and include that seed in the summaries.
+
+\subsection{Nested and randomized controls}
+We abbreviate the six B1 methods as follows.
+\begin{itemize}
+\item \emph{Standard} sends all packets in all training draws.
+\item \emph{Matched random} uses the wide prior and a uniformly permuted order for prefixes of lengths one through four.
+\item \emph{Weak-only} fixes mode one first and permutes the remaining three uniformly. Thus it shares the singleton and full-set masks with ordered training.
+\item \emph{Equal prefix} uses the natural order with weights $1/4$, as do both randomized controls for their sampled orders.
+\item \emph{Two-bit} and \emph{Continuous} use \eqref{eq:cayley}--\eqref{eq:loss} with quantized and continuous entropy, respectively.
+\end{itemize}
+The first four use the same base architecture. B2 adds a parameter-matched model with constant input $0.5$ and static equal-prefix supervision, alongside one- and three-bit variants with the same training rule as Two-bit. In total we train 18 B1 models, nine new feedback controls and 18 additional rate models. The parameter-matched contrast isolates extra capacity under the static objective. Comparing it with Two-bit changes both the conditioning information and the loss schedule.
+
+\raggedbottom
+
+
+\subsection{Evaluation and uncertainty}
+The held-out sets contain 120 COCO validation images, the 150-image test half of ImageNet-Clean300, 24 Kodak images and 100 Open Images photographs. All inputs are $256\times256$. Kodak uses center crops. COCO and Open Images use square center crops and bicubic resizing. We permute the sorted Open Images JPEG list with seed 42 and retain the first 100 with shorter side at least 256 pixels. The manifest digest is in both result files. Each dataset contributes one quarter to macro estimates, so a single Kodak image has more weight than a single ImageNet image.
+
+For each image we calculate PSNR as $-10\log_{10}(\mathrm{MSE})$ for pixels in the unit interval. We also report five-scale MS-SSIM, AlexNet LPIPS \cite{zhang} and cosine similarity of normalized class tokens from frozen DINOv2 Base with registers \cite{oquab}. LPIPS is lower-is-better. The latter two probe feature fidelity and do not constitute human preference scores or downstream task accuracy. We optimize only MSE.
+
+At each of 5, 12 and 20~dB we reuse channel and noise realizations across methods and seeds. With dataset index $d$ starting at zero, channel and packet noise generators start at $245+d$ and $902+d$. The same packet-indexed noise is reused across the SNR sweep. We permute gains only, keeping the encoder output, corresponding signal power convention and packet noise fixed. The full shuffle is uniform on all permutations. The weak shuffle fixes the first mode and chooses equiprobably between $(1,3,4,2)$ and $(1,4,2,3)$. Its PSNR loss quantifies sensitivity to a wrong weak-mode assignment even when the strongest packet is delivered correctly. Unlike a general permutation, it always moves mode two.
+
+High entropy groups Balanced, normalized Moderate and Rayleigh. Mid entropy groups Rank~2, Kronecker 0.70 and Fixed moderate. Low entropy groups both Rank~1 cases, Kronecker 0.92, Rician and Keyhole. These are channel-family groups. Individual physical draws can cross bin boundaries. The all-channel mean weights each of the eleven channels equally.
+
+For a paired contrast let $d_{iakc}$ denote the per-image difference for image $i$, seed $a$, SNR $k$ and channel $c$ within a dataset. We average over seeds, SNRs and member channels for each image before stratified resampling. We draw the original number of images with replacement within each dataset, average those four means equally, and take percentiles 2.5 and 97.5 over 2000 replicates. The random seeds are $180+d$ for macro estimates and 42 for individual cells. We report sample standard deviations (SDs) across the three training-seed means separately. These pointwise intervals condition on the trained models and the realized channel draws. They do not incorporate retraining uncertainty or a multiple-comparison correction.
+
+\begin{figure*}[!t]
+\centering\figdata{1}
+\caption{Spectral conditioning and the B1 trade-off. (A) Entropies of controlled links and empirical means for physical links, with shaded quantizer intervals and markers at the feedback centroids. (B) Each point gives two regime means. Whiskers show one training-seed standard deviation. The two insets separate the nearly coincident Kappa models. The dotted segments connect nondominated observed means. (C)--(D) Each channel averages four datasets and three SNRs.}
+\label{fig:trade}
+\end{figure*}
+\begin{table*}[!t]
+\caption{B1 channel PSNR (dB). Each entry in the six method columns is the mean and seed SD. Differences use Two-bit minus the indicated baseline with paired image 95\% intervals. Fixed rows keep $s_1=1$.}
+\label{tab:full}
+\centering\scriptsize\setlength{\tabcolsep}{2.4pt}\renewcommand{\arraystretch}{1.15}
+\resizebox{\textwidth}{!}{\begin{tabular}{lrrrrrrrr}
+\toprule
+Channel & Standard & Matched random & Weak-only & Equal prefix & Two-bit & Continuous & vs.\ Standard & vs.\ Equal prefix\\
+\midrule
+Balanced & $23.677\pm.021$ & $22.778\pm.155$ & $23.004\pm.025$ & $23.273\pm.036$ & $23.575\pm.041$ & $23.563\pm.046$ & $-.102\,[-.130,-.072]$ & $.303\,[.294,.311]$\\
+Moderate & $24.074\pm.016$ & $22.903\pm.142$ & $23.313\pm.013$ & $23.554\pm.028$ & $23.783\pm.044$ & $23.776\pm.041$ & $-.291\,[-.310,-.275]$ & $.229\,[.220,.237]$\\
+Rank 2 & $23.357\pm.096$ & $22.777\pm.111$ & $23.284\pm.005$ & $23.406\pm.020$ & $23.440\pm.016$ & $23.439\pm.005$ & $.083\,[.064,.102]$ & $.034\,[.026,.042]$\\
+Rank 1 & $21.275\pm.272$ & $22.228\pm.100$ & $22.660\pm.015$ & $22.671\pm.010$ & $22.560\pm.014$ & $22.558\pm.020$ & $1.285\,[1.216,1.364]$ & $-.111\,[-.119,-.104]$\\
+Fixed moderate & $22.930\pm.009$ & $22.170\pm.091$ & $22.555\pm.020$ & $22.708\pm.037$ & $22.804\pm.022$ & $22.809\pm.027$ & $-.126\,[-.137,-.115]$ & $.096\,[.090,.103]$\\
+Fixed rank 1 & $20.750\pm.248$ & $21.545\pm.070$ & $21.912\pm.016$ & $21.933\pm.022$ & $21.836\pm.026$ & $21.833\pm.032$ & $1.086\,[1.029,1.152]$ & $-.097\,[-.104,-.091]$\\
+\midrule
+Rayleigh & $24.015\pm.014$ & $22.875\pm.143$ & $23.279\pm.010$ & $23.518\pm.028$ & $23.737\pm.041$ & $23.730\pm.038$ & $-.278\,[-.297,-.261]$ & $.219\,[.210,.227]$\\
+Kron. 0.70 & $23.580\pm.023$ & $22.668\pm.109$ & $23.205\pm.009$ & $23.391\pm.030$ & $23.504\pm.030$ & $23.499\pm.029$ & $-.076\,[-.094,-.055]$ & $.113\,[.102,.123]$\\
+Kron. 0.92 & $22.345\pm.109$ & $22.228\pm.044$ & $22.831\pm.010$ & $22.929\pm.020$ & $22.915\pm.009$ & $22.910\pm.015$ & $.571\,[.519,.629]$ & $-.014\,[-.021,-.008]$\\
+Rician & $23.194\pm.058$ & $22.547\pm.085$ & $23.186\pm.017$ & $23.329\pm.029$ & $23.382\pm.029$ & $23.379\pm.028$ & $.189\,[.167,.214]$ & $.053\,[.043,.062]$\\
+Keyhole & $20.805\pm.321$ & $22.141\pm.119$ & $22.365\pm.034$ & $22.337\pm.014$ & $22.214\pm.024$ & $22.209\pm.030$ & $1.409\,[1.333,1.496]$ & $-.123\,[-.132,-.115]$\\
+\midrule
+High & $23.922\pm.013$ & $22.852\pm.146$ & $23.199\pm.016$ & $23.448\pm.027$ & $23.698\pm.042$ & $23.690\pm.041$ & $-.224\,[-.244,-.204]$ & $.250\,[.242,.258]$\\
+Mid & $23.289\pm.038$ & $22.538\pm.101$ & $23.015\pm.007$ & $23.168\pm.026$ & $23.249\pm.017$ & $23.249\pm.018$ & $-.040\,[-.052,-.026]$ & $.081\,[.074,.087]$\\
+Low & $21.674\pm.201$ & $22.138\pm.059$ & $22.591\pm.009$ & $22.640\pm.018$ & $22.582\pm.010$ & $22.578\pm.019$ & $.908\,[.855,.968]$ & $-.058\,[-.066,-.052]$\\
+All eleven & $22.727\pm.086$ & $22.442\pm.068$ & $22.872\pm.008$ & $23.004\pm.021$ & $23.068\pm.016$ & $23.064\pm.021$ & $.341\,[.313,.372]$ & $.064\,[.058,.069]$\\
+\bottomrule
+\end{tabular}}
+\end{table*}
+
+\section{Study B1: Spectral Trade-Off and Hierarchy}
+\subsection{How far does conditioning move the frontier?}
+Fig.~\ref{fig:trade} and Table~\ref{tab:full} show three distinct choices. Standard has the highest high-entropy PSNR. Equal prefix has the highest low-entropy PSNR. Two-bit gives the largest overall mean at the specified channel weights. On Balanced it improves from 23.273 to 23.575~dB, while Standard reaches 23.677~dB. Evaluated before rounding, the recovered fraction is
+\begin{equation}
+ \frac{\mathrm{PSNR}_{2}-\mathrm{PSNR}_{\rm prefix}}
+ {\mathrm{PSNR}_{\rm std}-\mathrm{PSNR}_{\rm prefix}}=0.748 .
+\end{equation}
+The same ratio is only 0.440 on Rayleigh. In particular, 74.8\% is a result for the equal-gain endpoint, not the entire high-entropy regime.
+
+Across collapsed links, Two-bit gives up 0.058~dB relative to Equal prefix but preserves 0.908~dB over Standard. The largest advantage over Standard occurs on Keyhole, at 1.409~dB. The corresponding difference from Equal prefix is $-0.123$~dB. On Rician the sign changes and Two-bit gains 0.053~dB over Equal prefix. Thus the original collapse penalty cannot be characterized by the channel family's average entropy alone.
+
+\begin{table}[!t]
+\caption{B1 macro fidelity and loss from shuffling (dB). MS is MS-SSIM, LP is LPIPS and Cos is DINOv2 cosine.}
+\label{tab:metrics}
+\tighttab
+\begin{tabular}{lrrrrr}
+\toprule
+Method & MS $\uparrow$ & LP $\downarrow$ & Cos $\uparrow$ & Full & Weak\\
+\midrule
+Standard & .8241 & .6131 & .4825 & 3.445 & .774\\
+Matched random & .8212 & .6176 & .4854 & .666 & .117\\
+Weak-only & .8342 & .5821 & .5528 & 2.684 & .074\\
+Equal prefix & .8380 & \textbf{.5799} & \textbf{.5543} & 2.626 & .290\\
+Two-bit & .8390 & .5835 & .5527 & 2.847 & .336\\
+Continuous & \textbf{.8391} & .5834 & .5515 & 2.852 & .341\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure*}[!t]
+\centering\includegraphics[width=.90\textwidth]{../../figures/trackB_fig2.pdf}
+\caption{Controls for the origin of packet order. (A) Paired PSNR differences after progressively constraining training masks. (B) Swapping only the three weaker gains tests the value of order at fixed strongest-mode gain. (C)--(D) Perceptual and semantic scores by regime. A large shuffle loss measures assignment dependence and is not by itself a measure of high reconstruction quality.}
+\label{fig:causal}
+\end{figure*}
+
+\subsection{What survives the strongest-mode control?}
+The first intervention changes the probability of retaining mode one from $m/4$ to one for each length $m$. This yields a 0.430~dB gain over Matched random. Holding mode one fixed and restoring the order of the other modes gives another 0.132~dB (Table~\ref{tab:contrast}). Two-bit gains 0.196~dB over Weak-only, which combines ordered training with conditioning. Only the Equal prefix versus Weak-only comparison changes secondary ordering alone in the training design.
+
+\begin{table}[!t]
+\caption{Paired B1 PSNR contrasts (dB). SD refers to the contrast across training seeds.}
+\label{tab:contrast}
+\tighttab
+\begin{tabular}{lrrr}
+\toprule
+Contrast & Mean & 95\% interval & SD\\
+\midrule
+Weak-only $-$ Matched random & .430 & $[.408,.455]$ & .074\\
+Equal prefix $-$ Weak-only & .132 & $[.124,.141]$ & .025\\
+Two-bit $-$ Weak-only & .196 & $[.186,.206]$ & .009\\
+Two-bit $-$ Matched random & .626 & $[.605,.650]$ & .081\\
+Two-bit $-$ Standard & .341 & $[.313,.372]$ & .102\\
+Two-bit $-$ Equal prefix & .064 & $[.058,.069]$ & .031\\
+Two-bit $-$ Continuous & .004 & $[.001,.007]$ & .017\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Fig.~\ref{fig:causal} tests this interpretation at inference. On Rank~2, weak derangement reduces PSNR by 0.246~dB for Weak-only, 0.831~dB for Equal prefix and 0.933~dB for Two-bit. It moves the informative second gain to a less informative position on every image. On Balanced, both shuffles have exactly zero effect on every image. On Keyhole, moving three negligible gains is also practically immaterial. These controls locate the ordering effect where the weaker modes are distinguishable.
+
+Table~\ref{tab:metrics} adds two cautions. Standard has the largest aggregate shuffle loss despite losing on collapsed links. A high penalty can reflect brittle specialization. Also, Two-bit improves PSNR relative to Equal prefix while increasing LPIPS by 0.00356 (paired interval $[0.00255,0.00464]$). For the same comparison, the cosine difference of $-0.00164$ has a paired interval of $[-0.00403,0.00077]$. The experiments do not establish uniform perceptual or semantic dominance.
+
+The sign of the average PSNR difference is consistent across datasets. Relative to Equal prefix, Two-bit gains 0.068 dB on COCO, 0.060 dB on ImageNet, 0.073 dB on Kodak and 0.054 dB on Open Images. Relative to Continuous, the gaps are much smaller on all four sets.
+\section{Study B2: Practical Wireless Stress Tests}
+\label{sec:b2}
+\subsection{Feedback precision and parameter matching}
+Fig.~\ref{fig:robust} and Table~\ref{tab:bits} compare six feedback settings at CBR $1/12$. Giving the constant-input model the extra 2974 parameters changes the overall mean by $+0.00275$~dB, with seed SD 0.01708~dB. The difference from Two-bit remains 0.06099~dB with paired interval $[0.05523,0.06623]$. Additional capacity under the static objective therefore accounts for little of the observed improvement.
+
+\begin{figure*}[!t]
+\centering\figdata{3}
+\caption{Feedback precision and channel tracking. (A) The matched zero-bit encoder sees only the constant 0.5. (B) Changes from clean feedback by regime (left) and from the current bin by true channel (right). (C) Solid lines track the current physical modes. Dashed lines also age the precoder. (D) Estimated precoding and error-aware shrinkage with actual interstream leakage. Panels C and D average the five physical families.}
+\label{fig:robust}
+\end{figure*}
+
+\begin{table}[!t]
+\caption{B2 feedback budget. PSNR in dB. Rotation columns give the maximum $\|Q(t)-I\|_\F$ on 101 grid points for seeds 4412, 5513 and 6614.}
+\label{tab:bits}
+\tighttab\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrrrrrr}
+\toprule
+Bits & High & Low & All $\pm$ SD & \multicolumn{3}{c}{Rotation maxima}\\
+\midrule
+0 & 23.448 & 22.640 & $23.004\pm.021$ & -- & -- & --\\
+0 matched & 23.458 & 22.639 & $23.007\pm.037$ & .108 & .283 & .069\\
+1 & 23.669 & 22.587 & $23.054\pm.015$ & .032 & .058 & .034\\
+2 & 23.698 & 22.582 & $23.068\pm.016$ & .037 & .073 & .052\\
+3 & 23.697 & 22.572 & $23.064\pm.025$ & .033 & .082 & .088\\
+$\infty$ & 23.690 & 22.578 & $23.064\pm.021$ & .036 & .065 & .086\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Moving from one to two bits yields $+0.01462$~dB, with interval $[0.01178,0.01752]$. The first centroid changes from 0.25 to 0.125 and now reaches full prefix supervision. An additional intermediate bin distinguishes moderately concentrated spectra. Yet the low-entropy average actually falls by 0.005~dB. The gain is concentrated in the high and middle groups.
+
+Two-bit exceeds the three-bit and continuous means by only 0.00449 and 0.00417~dB. The corresponding seed SDs of the differences are 0.01156 and 0.01699~dB. This is practical saturation at the tested precision. It does not establish the optimality of two bits or a universal ordering of feedback budgets. Indeed, the continuous model leads on two of the three seeds. The reported rotation maxima are descriptive. In particular the matched dummy visits only $t=0.5$, where its three norms are 0.106, 0.144 and 0.038.
+
+\subsection{Feedback errors and forced mismatch}
+For each image and cell we independently flip both Gray bits with probability $p_b$, invert the Gray map and select the corresponding encoder output. Common uniform draws pair the error rates across seeds. This isolates a raw binary symmetric feedback channel without retransmission or error correction. Table~\ref{tab:feedback} shows that 15\% bit error rate (BER) costs just 0.00535~dB, with paired difference interval $[-0.00645,-0.00443]$. The remaining advantage over Equal prefix is 0.05838~dB. The high-entropy group is more sensitive, losing 0.013~dB at that BER.
+
+\begin{table}[!t]
+\caption{Feedback failures. Top: all-channel Two-bit fidelity. Bottom: PSNR change (dB) from current feedback when the transmitter is forced to a fixed bin.}
+\label{tab:feedback}
+\tighttab
+\begin{tabular}{lrrrr}
+\toprule
+BER & PSNR & MS-SSIM & LPIPS & Cosine\\
+\midrule
+0 & 23.0682 & .83895 & .58350 & .55267\\
+5\% & 23.0662 & .83892 & .58355 & .55258\\
+15\% & 23.0628 & .83887 & .58364 & .55239\\
+\midrule
+True link & $q=0$ & $q=1$ & $q=2$ & $q=3$\\
+\midrule
+Balanced & $-.1384$ & $-.0712$ & $-.0202$ & $.0000$\\
+Rayleigh & $-.0952$ & $-.0358$ & $-.0002$ & $+.0041$\\
+Kron. 0.92 & $-.0023$ & $+.0050$ & $-.0055$ & $-.0259$\\
+Keyhole & $.0000$ & $-.0017$ & $-.0130$ & $-.0304$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+We also force a fixed bin while keeping the actual physical modes current. A sudden change from the most balanced feedback to Keyhole costs 0.0304~dB and changes LPIPS by $-0.00046$. Keeping the most collapsed bin on Balanced costs 0.1384~dB and increases LPIPS by 0.00224. The asymmetry suggests that the shared representation retains substantial first-packet utility even at the highest centroid. On random links the current reference quantizes each realization. Forcing a family's modal bin can thus have a nonzero effect.
+
+\subsection{Channel aging and pilot quality}
+Table~\ref{tab:csi} separates the temporal correlation of the semantic index from the accuracy of physical precoding. At $\rho_t=0$ the change for Two-bit with tracked eigenmodes is $-0.00785$~dB, interval $[-0.03464,0.01799]$. This comparison includes changes in the sampled physical channel. Even Standard varies slightly. In the same limit with a stale precoder, the loss is 2.712~dB with interval $[2.603,2.829]$ for the magnitude. Two-bit still leads Equal prefix by 0.161~dB. The joint experiment grants the receiver the true effective matrix, so receiver tracking uncertainty could further change these results.
+
+\begin{table}[!t]
+\caption{Five physical channels. PSNR (dB) with stale entropy, stale precoding, or noisy channel estimates. Last column compares Two-bit to Equal prefix.}
+\label{tab:csi}
+\tighttab
+\begin{tabular}{llrrrr}
+\toprule
+Condition & Level & Standard & Prefix & Two-bit & Gap\\
+\midrule
+Current & 1.0 & 22.788 & 23.101 & 23.150 & +.050\\
+Stale index & .9 & 22.791 & 23.104 & 23.153 & +.049\\
+ & .7 & 22.795 & 23.100 & 23.149 & +.049\\
+ & 0 & 22.784 & 23.095 & 23.143 & +.047\\
+\midrule
+Both stale & .9 & 22.177 & 22.231 & 22.335 & +.104\\
+ & .7 & 21.377 & 21.319 & 21.459 & +.140\\
+ & 0 & 20.297 & 20.278 & 20.438 & +.161\\
+\midrule
+Pilot NMSE & Perfect & 22.788 & 23.101 & 23.150 & +.050\\
+ & $-20$ dB & 22.502 & 22.888 & 22.915 & +.026\\
+ & $-10$ dB & 21.456 & 21.964 & 21.933 & $-.031$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+With normalized mean-square estimation error (NMSE) of $-20$~dB, Two-bit retains 0.026~dB over Equal prefix. At $-10$~dB the difference reverses to $-0.03075$~dB, interval $[-0.04937,-0.01437]$. Two-bit still exceeds Standard by 0.477~dB. Proposition~3 suggests one pathway for the reversal. False weak modes can move the reported entropy toward the joint-coding region. This test simultaneously changes feedback, beamforming, leakage and reliability. It does not identify the fraction of the crossover attributable to any one of them.
+
+
+\begin{figure*}[!t]
+\centering\figdata{4}
+\caption{Power and rate. (A) Open and filled points share an image, spectrum and noise draw. (B) Intervals resample the paired waterfilling gain. The dotted divider separates controlled and physical channels. (C) Separately trained models at each bandwidth. (D) LPIPS and feature cosine averaged over all eleven channels.}
+\label{fig:wf}
+\end{figure*}
+
+\subsection{Waterfilling on learned packets}
+The transmitter now knows $s$ and $N_0$ at the physical layer. Encoder conditioning continues to use the pre-allocation entropy. We solve the classical waterfilling problem \cite{palomar}
+\begin{equation}
+ \max_{P_m\ge0,\ \sum_m P_m=4}
+ \sum_{m=1}^4\log(1+P_m s_m^2/N_0).
+\end{equation}
+For decreasing positive gains let $b_m=N_0/s_m^2$, with infinite floors on zero modes. The Karush--Kuhn--Tucker conditions equate the active marginal utilities $1/(P_m+b_m)$. We select the largest finite prefix $k$ for which $\mu_k=(4+\sum_{m\le k}b_m)/k>b_k$, then take $P_m=(\mu_k-b_m)_+$. The all-zero case allows any feasible allocation. Equal-power and waterfilled scores are paired before aggregation. No model is retrained for waterfilling.
+
+\begin{table}[!t]
+\caption{Waterfilling gain over equal power (dB). Last column gives the paired interval for Two-bit.}
+\label{tab:wf}
+\tighttab
+\begin{tabular}{lrrrr}
+\toprule
+Channel & Standard & Prefix & Two-bit & 95\% interval\\
+\midrule
+Balanced & .000 & .000 & .000 & $[.000,.000]$\\
+Moderate & .140 & .180 & .170 & $[.163,.178]$\\
+Rank 2 & .124 & .286 & .245 & $[.231,.260]$\\
+Rank 1 & $-.039$ & .173 & .150 & $[.136,.164]$\\
+Fixed moderate & .377 & .566 & .543 & $[.522,.566]$\\
+Fixed rank 1 & .173 & .591 & .559 & $[.528,.591]$\\
+Rayleigh & .148 & .190 & .180 & $[.169,.191]$\\
+Kron. 0.70 & .153 & .281 & .254 & $[.238,.271]$\\
+Kron. 0.92 & .070 & .334 & .291 & $[.262,.324]$\\
+Rician & .058 & .241 & .208 & $[.192,.224]$\\
+Keyhole & .210 & .360 & .345 & $[.312,.381]$\\
+\midrule
+Low entropy & .094 & .340 & .311 & $[.292,.331]$\\
+All eleven & .129 & .291 & .268 & $[.254,.283]$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:wf} and Fig.~\ref{fig:wf} show a particularly informative exception. On normalized Rank~1, maximizing sum rate decreases Standard's PSNR by 0.039~dB while improving Two-bit by 0.150~dB. A model trained to use all streams can lose useful packet coordinates when the active set shrinks. Prefix supervision explicitly trains on that kind of loss. On collapsed channels the incremental gain is 0.311~dB for Two-bit and 0.094~dB for Standard, a ratio of about 3.3 between mean dB increments. This is neither a linear power ratio nor a capacity gain. Equal prefix receives the largest increment, but Two-bit reaches the highest all-channel waterfilled PSNR at 23.336~dB versus 23.296 and 22.856~dB for Equal prefix and Standard.
+
+\subsection{Rate scaling}
+\begin{table}[!t]
+\caption{Three-seed rate sweep with equal power. PSNR in dB. MS, LP and Cos follow Table~\ref{tab:metrics}.}
+\label{tab:cbr}
+\tighttab
+\begin{tabular}{llrrrr}
+\toprule
+CBR & Method & PSNR $\pm$ SD & MS & LP & Cos\\
+\midrule
+$1/24$ & Standard & $21.057\pm.099$ & .7775 & .6628 & .3474\\
+ & Prefix & $21.472\pm.025$ & .7932 & .6395 & .4050\\
+ & Two-bit & $21.480\pm.012$ & .7902 & .6543 & .4030\\
+\midrule
+$1/12$ & Standard & $22.727\pm.086$ & .8241 & .6131 & .4825\\
+ & Prefix & $23.004\pm.021$ & .8380 & .5799 & .5543\\
+ & Two-bit & $23.068\pm.016$ & .8390 & .5835 & .5527\\
+\midrule
+$1/6$ & Standard & $23.760\pm.067$ & .8636 & .5615 & .5868\\
+ & Prefix & $24.117\pm.030$ & .8777 & .5238 & .6655\\
+ & Two-bit & $24.159\pm.011$ & .8772 & .5302 & .6617\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The CBR sweep in Table~\ref{tab:cbr} changes only latent width and associated input and output dimensions at fixed training budget. At widths 4, 8 and 16 the respective baselines have 296728, 304544 and 320176 parameters. The increments are 1.002\%, 0.977\% and 0.929\%. Two-bit gains 0.423, 0.341 and 0.399~dB over Standard. Its differences from Equal prefix are 0.008, 0.064 and 0.043~dB. At $1/24$ the latter interval spans $[-0.013,0.027]$~dB. The low-rate result warrants particular caution because Equal prefix also gives the lowest LPIPS at every tested rate.
+
+\section{Discussion, Scope and Limitations}
+\subsection{Which policy fits a deployment?}
+The channel mixture determines how much the Balanced improvement is worth. For example, suppose a deployment contains only Balanced and Keyhole, with Balanced fraction $p$ and the same conditional image and SNR weights. The observed Two-bit advantage over Equal prefix is approximately $0.303p-0.123(1-p)$~dB, positive for $p>0.289$. Its advantage over Standard is approximately $-0.102p+1.409(1-p)$~dB, positive for $p<0.933$. This illustrative interpolation uses the measured contrasts. It is not a confidence interval for a measured deployment. A predominantly collapsed link can favor static nesting, while persistently balanced operation can favor joint coding.
+
+A shared finite decoder must interpret different representations from the same type of reliability map. This can encourage compatible representations and limit specialization. The remaining 0.102~dB Balanced and 0.123~dB Keyhole deficits are consistent with this explanation. An experiment varying decoder capacity or revealing the feedback bin to the decoder would be required to establish it. Standard also uses a different training prior, so its contrast cannot isolate the effect of conditioning.
+
+\subsection{Rotation, perception and identifiable effects}
+For fixed $t$, folding a real packet rotation into the last pointwise projection amounts to multiplying its weight and bias by the corresponding block transformation on real and imaginary coordinates. The preceding feature-wise gains and offsets already make the effective affine mapping depend on $t$. They need not realize every family of rotations with shared weights, but this overlap makes small learned rotations plausible. Among the four informative width-eight variants, the largest sampled Frobenius distance is below 0.088. We did not remove the rotation during training. Near-identity matrices do not demonstrate that its gradients were immaterial.
+
+The training criterion also matters. At the central rate Equal prefix attains LPIPS 0.5799 versus 0.5835 for Two-bit. Lower pixel distortion need not improve the feature distances used here. The model's semantic interpretation is confined to preserving image representations under these metrics. We did not evaluate text grounding, task success or human judgments.
+
+\subsection{Physical costs and reproducibility}
+The two bits describe one block's entropy for the neural encoder. They exclude pilots, precoder signaling, SNR information for waterfilling, feedback protection and scheduling. If a transmitter already has a full channel estimate, it can compute the index locally. Conversely, two bits alone cannot implement a four-stream singular-vector precoder. The aging results provide a reason to keep fast physical tracking independent of a slower semantic update.
+
+The channel set is simulated, the antenna count is fixed and each image sees one block. Generalization to frequency-selective channels, changing array sizes or motion within a codeword remains open. We retain all per-image scores and independently recompute each table using direct indexing in batches of 50 bootstrap replicates. The audit covered 65292 B1 and 327215 B2 quantities, 392507 in total, with maximum absolute discrepancy $4.92\times10^{-14}$. This verifies aggregation from the saved scores. It cannot detect every modeling error upstream of those scores.
+
+\subsection{What a feedback ablation can resolve}
+An encoder trained to condition on a spectrum can also learn a robust default representation. The forced-bin test measures sensitivity of that trained model to its input. The constant-input control instead measures the outcome of training a different model without the information. These two questions give different estimates even on the same link. For instance, forcing the least appropriate bin on Balanced costs 0.138~dB, less than half of the 0.303~dB gain over Equal prefix. Subtracting the first number from the second does not isolate the effect of the gate. A factorial study would train both a blind encoder with entropy-weighted losses and an informed encoder with static losses under this same prior. The historical capacity-gap control uses different weights and cannot fill either cell.
+
+\section{Conclusion}
+A four-level spectral-entropy interface recovers most of the balanced-endpoint penalty of equal-prefix training while preserving a substantial advantage on collapsed channels. Fixing the strongest packet still leaves measurable value in ordering weaker packets. Two bits closely track continuous feedback at the central rate, and modest losses under bit flips coexist with much larger losses under stale precoding. The practical decision therefore depends on the mix of channel states, the quality of physical tracking and the fidelity criterion. Stronger pilot noise, very low rates and perceptual objectives all provide settings where static ordering remains competitive.
+
+
+\IEEEtriggeratref{3}
+\begin{thebibliography}{16}
+\bibitem{bourt} E. Bourtsoulatze, D. B. Kurka, and D. G\"und\"uz, ``Deep joint source-channel coding for wireless image transmission,'' \emph{IEEE Trans. Cogn. Commun. Netw.}, vol. 5, no. 3, pp. 567--579, Sep. 2019.
+\bibitem{kurka} D. B. Kurka and D. G\"und\"uz, ``DeepJSCC-f: Deep joint source-channel coding of images with feedback,'' \emph{IEEE J. Sel. Areas Inf. Theory}, vol. 1, no. 1, pp. 178--193, May 2020.
+\bibitem{xu} J. Xu, B. Ai, W. Chen, A. Yang, P. Sun, and M. R. D. Rodrigues, ``Wireless image transmission using deep source channel coding with attention modules,'' \emph{IEEE Trans. Circuits Syst. Video Technol.}, vol. 32, no. 4, pp. 2315--2328, Apr. 2022.
+\bibitem{yang} K. Yang, S. Wang, J. Dai, K. Tan, K. Niu, and P. Zhang, ``WITT: A wireless image transmission transformer for semantic communications,'' in \emph{Proc. IEEE ICASSP}, 2023, pp. 1--5.
+\bibitem{wu} H. Wu, Y. Shao, C. Bian, K. Mikolajczyk, and D. G\"und\"uz, ``Deep joint source-channel coding for adaptive image transmission over MIMO channels,'' \emph{IEEE Trans. Wireless Commun.}, vol. 23, no. 10, pp. 15002--15017, Oct. 2024.
+\bibitem{kusupati} A. Kusupati \emph{et al.}, ``Matryoshka representation learning,'' in \emph{Advances in Neural Information Processing Systems}, vol. 35, 2022, pp. 30233--30249.
+\bibitem{equitz} W. H. R. Equitz and T. M. Cover, ``Successive refinement of information,'' \emph{IEEE Trans. Inf. Theory}, vol. 37, no. 2, pp. 269--275, Mar. 1991.
+\bibitem{roy} O. Roy and M. Vetterli, ``The effective rank: A measure of effective dimensionality,'' in \emph{Proc. EUSIPCO}, 2007, pp. 1317--1321.
+\bibitem{love} D. J. Love, R. W. Heath, Jr., V. K. N. Lau, D. Gesbert, B. D. Rao, and M. Andrews, ``An overview of limited feedback in wireless communication systems,'' \emph{IEEE J. Sel. Areas Commun.}, vol. 26, no. 8, pp. 1341--1365, Oct. 2008.
+\bibitem{nr} 3GPP, \emph{NR; Physical Layer Procedures for Data}, TS 38.214, V17.10.0, Release 17, Aug. 2024, Sec. 5.2.
+\bibitem{chizhik} D. Chizhik, G. J. Foschini, M. J. Gans, and R. A. Valenzuela, ``Keyholes, correlations, and capacities of multielement transmit and receive antennas,'' \emph{IEEE Trans. Wireless Commun.}, vol. 1, no. 2, pp. 361--368, Apr. 2002.
+\bibitem{liu} Z. Liu, H. Mao, C.-Y. Wu, C. Feichtenhofer, T. Darrell, and S. Xie, ``A ConvNet for the 2020s,'' in \emph{Proc. IEEE/CVF CVPR}, 2022, doi: 10.1109/CVPR52688.2022.01167.
+\bibitem{perez} E. Perez, F. Strub, H. de Vries, V. Dumoulin, and A. Courville, ``FiLM: Visual reasoning with a general conditioning layer,'' in \emph{Proc. AAAI Conf. Artif. Intell.}, vol. 32, no. 1, 2018.
+\bibitem{zhang} R. Zhang, P. Isola, A. A. Efros, E. Shechtman, and O. Wang, ``The unreasonable effectiveness of deep features as a perceptual metric,'' in \emph{Proc. IEEE/CVF CVPR}, 2018, pp. 586--595.
+\bibitem{oquab} M. Oquab \emph{et al.}, ``DINOv2: Learning robust visual features without supervision,'' \emph{Trans. Mach. Learn. Res.}, Jan. 2024.
+\bibitem{palomar} D. P. Palomar and J. R. Fonollosa, ``Practical algorithms for a family of waterfilling solutions,'' \emph{IEEE Trans. Signal Process.}, vol. 53, no. 2, pp. 686--695, Feb. 2005.
+\end{thebibliography}
+\end{document}
