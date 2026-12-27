@@ -1,6 +1,9 @@
 """Study C1. All image, channel and model selection precedes transfer evaluation."""
 import argparse
+import hashlib
+import json
 import time
+from zipfile import BadZipFile
 
 import numpy as np
 import torch
@@ -80,10 +83,22 @@ def score_batch(engine, b, domain, fit):
     for start in range(0, len(tasks), chunk):
         group = tasks[start:start+chunk]
         alpha = torch.cat([a for *_, a in group])
-        keys = ("mu", "g") if domain == DOMAINS[0] else ("fid", "gen")
-        src = {k: b[k].repeat(len(group), 1, 1, 1) for k in keys}
-        y = blend(engine.vae, src, domain, alpha)
-        vals = metrics(engine, x.repeat(len(group), 1, 1, 1), y, ref.repeat(len(group), 1), alpha)
+        # Each task contains a full batch, but saturation is image-specific.
+        # Copy endpoint scores before selecting the images that need a decode.
+        low, high = torch.aminmax(alpha.flatten(1), dim=1)
+        image = torch.arange(len(x), device=x.device).repeat(len(group))
+        vals = output[0, image, (low == 1).long(), 0]
+        active = torch.nonzero((high != 0) & (low != 1)).flatten()
+        if active.numel():
+            ids = image[active]
+            keys = ("mu", "g") if domain == DOMAINS[0] else ("fid", "gen")
+            y = blend(engine.vae, {k: b[k][ids] for k in keys}, domain, alpha[active])
+            mixed = metrics(engine, x[ids], y, ref[ids], alpha[active])
+            # A nearly constant map can have a float32 mean rounding to one.
+            # Reserve the exact boundary values for truly constant endpoints.
+            limits = torch.finfo(mixed.dtype)
+            mixed[:, -1].clamp_(limits.tiny, 1-limits.eps/2)
+            vals[active] = mixed
         for (si, m, j, _), v in zip(group, vals.split(len(x))):
             output[si, :, m, j] = v
     for m in (2, 8):
@@ -91,42 +106,74 @@ def score_batch(engine, b, domain, fit):
     return output.double().cpu().numpy()
 
 
+def score_fingerprint(run, key, domain):
+    """Hash small checkpoints in full, and identify the large atomic endpoint by stat."""
+    endpoint = run.cache(key+"_endpoints")
+    stat = endpoint.stat()
+    metadata = dict(version=1, domain=domain, seeds=run.seeds, lams=run.lams, grid=run.grid,
+                    methods=METHODS, metrics=METRICS,
+                    endpoint=[endpoint.name, stat.st_size, stat.st_mtime_ns])
+    digest = hashlib.sha256(json.dumps(metadata, sort_keys=True).encode())
+    family = domain.split("-")[0]
+    names = [family+"_scalar"] + [f"{family}_{s}_{m}" for s in run.seeds for m in range(3, 8)]
+    for name in names:
+        digest.update(hashlib.sha256(run.checkpoint(name).read_bytes()).digest())
+    return digest.hexdigest()
+
+
+def cached_values(path, shape, **metadata):
+    """Legacy, incomplete or incompatible scores are cache misses."""
+    try:
+        with np.load(path, allow_pickle=False) as raw:
+            if any(not np.array_equal(raw[k], value) for k, value in metadata.items()):
+                return None
+            values = raw["values"]
+            if values.shape == shape and np.isfinite(values).all():
+                return values
+    except (FileNotFoundError, KeyError, ValueError, EOFError, BadZipFile):
+        pass
+    return None
+
+
 def cache_summary(path, **arrays):
-    """Preserve completed artifacts on resume and reject stale dependencies."""
-    if not path.exists():
-        save_npz(path, **arrays)
-        return
-    with np.load(path) as saved:
-        for field, value in arrays.items():
-            if not np.array_equal(saved[field], value):
-                raise ValueError(f"Inconsistent cache: {path} ({field})")
+    """Refresh derived summaries when the underlying values or metadata change."""
+    if path.exists():
+        with np.load(path) as saved:
+            if all(k in saved and np.array_equal(saved[k], v) for k, v in arrays.items()):
+                return
+    save_npz(path, **arrays)
 
 
 def score(engine, data, key, domain, fit):
     run = engine.run
     prefix = key+"_"+domain.split("-")[0]
+    fingerprint = score_fingerprint(run, key, domain)
+    metadata = dict(fingerprint=fingerprint, methods=METHODS, metrics=METRICS)
     files = [[run.cache(f"{prefix}_{s}_{j}", "npz") for j in range(len(run.lams))]
              for s in run.seeds]
-    if all(p.exists() for row in files for p in row):
-        def load(p):
-            with np.load(p) as raw:
-                return raw["values"]
-        scores = np.stack([np.stack([load(p) for p in row], 2) for row in files])
+    shape = (len(data["x"]), len(METHODS), len(METRICS))
+    cached = [[cached_values(p, shape, **metadata, seed=s, lam=lam)
+               for p, lam in zip(row, run.lams)] for row, s in zip(files, run.seeds)]
+    if all(v is not None for row in cached for v in row):
+        scores = np.stack([np.stack(row, 2) for row in cached])
     else:
         parts = []
         for i, b in enumerate(stream(data)):
             shard = run.cache(f"{prefix}_batch{i}", "npz")
-            if not shard.exists():
-                save_npz(shard, values=score_batch(engine, b, domain, fit))
-            with np.load(shard) as raw:
-                parts.append(raw["values"])
+            batch_meta = dict(fingerprint=fingerprint, batch=i, seeds=run.seeds, lams=run.lams)
+            batch_shape = (len(run.seeds), len(b["x"]), len(METHODS), len(run.lams), len(METRICS))
+            values = cached_values(shard, batch_shape, **batch_meta)
+            if values is None:
+                values = score_batch(engine, b, domain, fit)
+                save_npz(shard, values=values, **batch_meta)
+            parts.append(values)
         scores = np.concatenate(parts, 1)
         for i, row in enumerate(files):
             for j, path in enumerate(row):
-                save_npz(path, values=scores[i, :, :, j], methods=METHODS, metrics=METRICS,
+                save_npz(path, values=scores[i, :, :, j], **metadata,
                          seed=run.seeds[i], lam=run.lams[j])
     average = run.cache(prefix+"_average", "npz")
-    cache_summary(average, values=scores.mean(0), methods=METHODS, metrics=METRICS)
+    cache_summary(average, values=scores.mean(0), **metadata, seeds=run.seeds, lams=run.lams)
     return scores, dict(files=[[p.name for p in row] for row in files], average=average.name,
                         **table(scores))
 
@@ -199,8 +246,9 @@ def main(smoke):
             result["openimages"] = engine.source(name)[2]
         _, result["cells"][key] = evaluate(engine, data, key, fits)
         result["cells"][key]["channel_seeds"] = seed_range(mode, len(data["x"]))
-        run.finish("c1", result)
+        run.progress("c1", result)
         del data
+    run.finish("c1", result)
     print("C1 seconds", time.monotonic()-start)
 
 

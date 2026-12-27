@@ -75,7 +75,7 @@ def main(smoke):
             result["natural"][pair] = dict(ks=0., max_abs=float(abs(sc-st).max()),
                                            thermal=thermal, csi=csi,
                                            c_minus_t={d: contrast(t[d], c[d]) for d in DOMAINS})
-            run.finish("c2", result)
+            run.progress("c2", result)
         # T and Full are algebraically and numerically the natural 3 dB pair.
         # Keep explicit aliases to their paired arrays to avoid duplicate inference.
         surgical = {"Regime-T": name+"_iso3.0_T", "Regime-C-Full": name+"_iso3.0_C"}
@@ -88,7 +88,7 @@ def main(smoke):
             evaluate_link(key, "phase_sweep", deg=deg)
             surgical[f"phase{deg}"] = key
         result["surgical"][name] = surgical
-        run.finish("c2", result)
+        run.progress("c2", result)
     result["visual_plates"] = plates(engine, fits)
     run.finish("c2", result)
     print("C2 seconds", time.monotonic()-start)

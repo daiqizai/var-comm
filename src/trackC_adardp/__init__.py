@@ -63,7 +63,7 @@ class Run:
         self.seeds = SEEDS[:2] if smoke else SEEDS
         self.lams = [0.05, 0.75] if smoke else LAMBDAS
         self.grid = 2 if smoke else 20
-        self.peak = 0
+        self._peaks = {}
 
     def cache(self, key, ext="pt"):
         return CACHE / f"{self.prefix}{key}.{ext}"
@@ -71,14 +71,26 @@ class Run:
     def checkpoint(self, key):
         return CKPT / f"{self.prefix}{key}.pt"
 
+    def _publish(self, study, data, path):
+        # Only an unfinished run has a progress file. A published study may
+        # belong to an entirely different run, even with the same prefix.
+        progress = self.cache("progress_"+study, "json")
+        if study not in self._peaks and progress.exists():
+            self._peaks[study] = json.loads(progress.read_text())["peak_reserved_bytes"]
+        peak = max(self._peaks.get(study, 0), torch.cuda.max_memory_reserved())
+        assert peak <= 14_000_000_000
+        self._peaks[study] = peak
+        data.update(seeds=self.seeds, lambdas=self.lams, grid=self.grid, methods=METHODS,
+                    metrics=METRICS, peak_reserved_bytes=peak, smoke=self.smoke)
+        atomic(path, lambda f: f.write(json.dumps(data, allow_nan=False, indent=1).encode()))
+        print(path, "peak_reserved_bytes", peak, flush=True)
+
+    def progress(self, study, data):
+        self._publish(study, data, self.cache("progress_"+study, "json"))
+
     def finish(self, study, data):
         name = {"c1": "c1_context_gates_pareto", "c2": "c2_natural_isosinr_and_hallucination"}
         path = self.cache(study, "json") if self.smoke else OUT / f"trackC_{name[study]}.json"
-        if path.exists():
-            self.peak = max(self.peak, json.loads(path.read_text())["peak_reserved_bytes"])
-        self.peak = max(self.peak, torch.cuda.max_memory_reserved())
-        assert self.peak <= 14_000_000_000
-        data.update(seeds=self.seeds, lambdas=self.lams, grid=self.grid, methods=METHODS,
-                    metrics=METRICS, peak_reserved_bytes=self.peak, smoke=self.smoke)
-        atomic(path, lambda f: f.write(json.dumps(data, allow_nan=False, indent=1).encode()))
-        print(path, "peak_reserved_bytes", self.peak, flush=True)
+        self._publish(study, data, path)
+        self.cache("progress_"+study, "json").unlink(missing_ok=True)
+        del self._peaks[study]

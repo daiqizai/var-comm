@@ -96,9 +96,21 @@ def verify_contrast(report, a, b, s):
     verify_stat(report["psnr_delta"], ps[:,7:]-ps[:,:7], s)
 
 
+def verify_endpoints(values):
+    """Saturated policies must reuse the complete endpoint vector bit for bit."""
+    for endpoint in (0, 1):
+        images, methods = np.where(values[..., 5] == endpoint)
+        assert np.array_equal(values[images, methods], values[images, endpoint])
+
+
 def verify_table(report, n, seeds, lams):
     all_scores = []
     s = len(seeds)
+    with np.load(CACHE/report["average"]) as raw:
+        fingerprint = raw["fingerprint"].item()
+        assert len(fingerprint) == 64
+        assert raw["seeds"].tolist() == seeds and raw["lams"].tolist() == lams
+        average = raw["values"]
     assert len(report["files"]) == s
     for i, row in enumerate(report["files"]):
         scores = []
@@ -107,15 +119,18 @@ def verify_table(report, n, seeds, lams):
             with np.load(CACHE/path) as raw:
                 assert raw["methods"].tolist() == METHODS and raw["metrics"].tolist() == METRICS
                 assert raw["seed"] == seeds[i] and raw["lam"] == lams[j]
+                assert raw["fingerprint"].item() == fingerprint
                 v = raw["values"]
                 assert v.shape == (n,9,6) and np.isfinite(v).all()
                 assert (v[:,0,5] == 0).all() and (v[:,1,5] == 1).all()
                 assert (v[...,5] >= 0).all() and (v[...,5] <= 1).all()
+                verify_endpoints(v)
                 scores.append(v)
         all_scores.append(np.stack(scores, 2))
     x = np.stack(all_scores)
-    with np.load(CACHE/report["average"]) as raw:
-        check(raw["values"], x.mean(0))
+    check(average, x.mean(0))
+    for j in range(len(lams)):
+        verify_endpoints(average[:, :, j])
     check(x[:, :, :2], np.broadcast_to(x[:1,:,:2,:1], x[:,:,:2].shape))
     totals = x.sum(0)
     avg = np.concatenate([x.mean(1), totals.mean(0, keepdims=True)/s, bootstrap(totals)/s])
