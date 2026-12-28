@@ -1,0 +1,17 @@
+{
+  "seed": 314159,
+  "clinc_targets": "Sort the 150 train intents excluding oos, ten consecutive groups of 15, in_scope, first75. All other rows negative including OOS.",
+  "views": ["redundant", "positional", "specialist"],
+  "features": "L2 TF-IDF min_df=2 word unigrams including single characters or char 3-5. Whitespace halves split at ceil(n/2). Specialist removes ceil(half) by descending absolute word S coefficient with column index tie break, renormalizes. Logistic C=1, no class weights.",
+  "speech": "4 LOSO, log spectral subband energy mean and standard deviation in 250 Hz bands, per-view standardized logistic C=1, training-only thresholds and table. 4^4 paired speaker resamples of held-speaker effects.",
+  "bins": [2,4],
+  "primary_bins": 2,
+  "quantiles": "linear on training decision scores, ties go right",
+  "p": [0.65,0.75,0.85],
+  "primary_p": 0.75,
+  "crossfit": "Unstratified shuffled 5-fold with seed. Fit renderer and decoder on complement. Erase an unseen view value to prior. Clip decoder probabilities to [1e-12,1-1e-12] for log scoring only. Classification ties random.",
+  "bootstrap": "2000 paired iid utterance draws, PCG64 seed+1, same across families, refit complement tables in fixed folds. Basic equal-tail centered two-sided +1 tail p. Holm step-down over 36 within p, bins and metric, rank intervals with previous rejections required. Also simultaneous Bonferroni intervals.",
+  "gates": "G2 at least two distinct targets and view pairs at primary p, agreement >=0.005, Brier >=0.001, log >=0.002 with positive Holm lower bounds and test rejections. G3 strong tagged vs untagged weak and tagged vs tagged >=80% Brier and log recovery for every G2 hit. G4 same two families passing G2 criteria at primary and a common adjacent p. No vacuous passes. Repeat separately for 4 bins without pooling.",
+  "confirmation": "Require primary dev pass, lock digest and unused exclusive marker. Frozen pooled dev tables for text, separately frozen all-dev speech models and tables for unseen speakers. No refitting on confirmation.",
+  "partial_tag": "Minimize I(branch;G) over all binary channels for strong tagged vs baseline weak and separately for same channel on both. Per-loss thresholds at p=.75 and curve."
+}

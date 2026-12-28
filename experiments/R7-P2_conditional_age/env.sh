@@ -1,0 +1,5 @@
+export CUDA_VISIBLE_DEVICES='' OMP_NUM_THREADS=8 OPENBLAS_NUM_THREADS=2 MKL_NUM_THREADS=2
+export PYTHONDONTWRITEBYTECODE=1 PYTHONNOUSERSITE=1 LC_ALL=C.UTF-8
+export XDG_CACHE_HOME="$PWD/.cache" TMPDIR="$PWD/.cache" HOME="$PWD/.cache"
+export PY=$SEMCOM_DATA_ROOT/var_comm_runtime_20261010/envs/frozen_visual_py310/bin/python
+mkdir -p .cache results

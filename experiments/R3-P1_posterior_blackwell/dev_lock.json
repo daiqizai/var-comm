@@ -1,0 +1,84 @@
+{
+  "gates": {
+    "G1": true,
+    "G2": false,
+    "G3": false,
+    "G4": false
+  },
+  "eligible": false,
+  "versions": {
+    "python": "3.10.12 (main, Aug 31 2026, 10:18:17) [GCC 11.4.0]",
+    "numpy": "2.2.6",
+    "scipy": "1.15.3",
+    "pandas": "2.3.3",
+    "sklearn": "1.7.2",
+    "joblib": "1.5.3"
+  },
+  "input_sha256": {
+    "clinc150_train_clean.json": "d3460b03cc624f457621bb55019945f999370477e3f3e5255782f2e4c5bd146d",
+    "clinc150_dev_val_clean.json": "79612f007ed746e63ccf30cd6a9fe0f74fca64115f976e66d026042b8fe6d42e",
+    "fsdd_dev_4spk_manifest.json": "d20059ac5876b73cd277a0a9fd213c30302e20e82d401525b4ba196271c321af"
+  },
+  "config": {
+    "seed": 314159,
+    "clinc_targets": "Sort the 150 train intents excluding oos, ten consecutive groups of 15, in_scope, first75. All other rows negative including OOS.",
+    "views": [
+      "redundant",
+      "positional",
+      "specialist"
+    ],
+    "features": "L2 TF-IDF min_df=2 word unigrams including single characters or char 3-5. Whitespace halves split at ceil(n/2). Specialist removes ceil(half) by descending absolute word S coefficient with column index tie break, renormalizes. Logistic C=1, no class weights.",
+    "speech": "4 LOSO, log spectral subband energy mean and standard deviation in 250 Hz bands, per-view standardized logistic C=1, training-only thresholds and table. 4^4 paired speaker resamples of held-speaker effects.",
+    "bins": [
+      2,
+      4
+    ],
+    "primary_bins": 2,
+    "quantiles": "linear on training decision scores, ties go right",
+    "p": [
+      0.65,
+      0.75,
+      0.85
+    ],
+    "primary_p": 0.75,
+    "crossfit": "Unstratified shuffled 5-fold with seed. Fit renderer and decoder on complement. Erase an unseen view value to prior. Clip decoder probabilities to [1e-12,1-1e-12] for log scoring only. Classification ties random.",
+    "bootstrap": "2000 paired iid utterance draws, PCG64 seed+1, same across families, refit complement tables in fixed folds. Basic equal-tail centered two-sided +1 tail p. Holm step-down over 36 within p, bins and metric, rank intervals with previous rejections required. Also simultaneous Bonferroni intervals.",
+    "gates": "G2 at least two distinct targets and view pairs at primary p, agreement >=0.005, Brier >=0.001, log >=0.002 with positive Holm lower bounds and test rejections. G3 strong tagged vs untagged weak and tagged vs tagged >=80% Brier and log recovery for every G2 hit. G4 same two families passing G2 criteria at primary and a common adjacent p. No vacuous passes. Repeat separately for 4 bins without pooling.",
+    "confirmation": "Require primary dev pass, lock digest and unused exclusive marker. Frozen pooled dev tables for text, separately frozen all-dev speech models and tables for unseen speakers. No refitting on confirmation.",
+    "partial_tag": "Minimize I(branch;G) over all binary channels for strong tagged vs baseline weak and separately for same channel on both. Per-loss thresholds at p=.75 and curve."
+  },
+  "artifacts": {
+    "run_experiment.py": "6bf410610981788919eaaa4e4c2c7129eecadbebf0bd4bd9956129efc5f3a846",
+    "views.py": "c862bc3ecbeed312e0ad8876c3a7142ec0af24b99ebfddeaee9f01a3807b4b65",
+    "estimators.py": "9941a8708267794902796e9b84b1bc5161e325a599f255e7eb9ef1587376a6eb",
+    "theory.py": "035d16cfaec782e9375230c3876d9e0cc8a212e025712eae8ddb9ea4654012d4",
+    "report.py": "544bfb899c1fb2100739e778e08f09d420e822d5fb44e4d8c66f5d87750ca837",
+    "protocol.json": "2134a9ba6f023ad499a4274efb2055e449cd19e8e55bb9ff53b793f1414b0c3c",
+    "frozen/first75.joblib": "d3b7a20c0d0d3ebccde1188b2c1348e88153e5c19645457b00a76940f2d5c748",
+    "frozen/group01.joblib": "b2e3e36040ea8e18dcca67e08ef7662f2c51ba7438617cca3843d6654ad608d6",
+    "frozen/group02.joblib": "7cf832a9f42b012847a7183289a08b23d452220f0d9df05a2f129ae5e7c487cf",
+    "frozen/group03.joblib": "a0e487c428bd72d697f80fbbd8062fae5a39d7abfc5f90c16ee2dca71ebe9586",
+    "frozen/group04.joblib": "d634ba347ac04d3c63992b907fe772cc0a2bd271fc200d1462522b46792189a3",
+    "frozen/group05.joblib": "80ecacb28c0e2849e3e21c7323e5aa4a83f0f3611ecc57fff46561954e0093f2",
+    "frozen/group06.joblib": "bc7de0760b8c2689371dea449c6d6d3f68eaba0c72b6c8b4cb961c06d0fe51b4",
+    "frozen/group07.joblib": "83915006042ffadccce83f17fc804b4aa32eafd64d683e47d4b4d60376b5f949",
+    "frozen/group08.joblib": "9b887199d9d1aa3c3acee01cef30a5719fd42e034fd0177aae5b9b3289a9e974",
+    "frozen/group09.joblib": "62f33a9053924b89f022a06336148cbac2292c8fda20e7dbe15020e8a2778ce6",
+    "frozen/group10.joblib": "e8675a52a2e279782ff40f85641c4f81ed489107218e3746242909440b44a220",
+    "frozen/in_scope.joblib": "67e78c31af03d2c834ce899e7a5f25b316ebaa816fae3f741307e006b8befcab",
+    "frozen/speech_even.joblib": "6b59a86f0c59f387bffa713e5f84918a5ae9a52abac4b91ad1e50a17476658df",
+    "frozen/speech_high4.joblib": "594f14a02d5c392b1f5af35b5cc20ec3834e703a14cc78e17e88e3de4028d838",
+    "frozen/speech_low4.joblib": "7941cae073b8feb586ed92095ba3627e355785c77eb9a5f4fb6b46b6a20bccc6",
+    "frozen/speech_lt5.joblib": "79fd46101948ae96fd48906a023a86fa4053e6bf458a357f8253130ab1372eb1",
+    "frozen/targets.json": "2d58106496bbacf3b54841ef991205d864c4350412d9acc469ecbc5ef855d132",
+    "frozen/tfidf.joblib": "f3f96b5bf8b3f29991ec5a7d8ddcb6c8aa73f4c98f9efaf1d54ffc2b5a5159da",
+    "sanity_check.json": "88cd54fc2816975ac4a27a1df542074757b3700b8be08c5f97ec294db28be849",
+    "per_unit_results.csv": "b1676d7896177fe0be72e99a5fca127f8bff45fa14af1b30bff4a17b55363a62",
+    "family_summary.csv": "f899fc843e20a71c1f6e96b93ba0934933258439b84c281ab6eccaa68b502549",
+    "summary.json": "a6ad13b2cce1388d56fdacb186c12d1b9176ae8755640159e1c24ffb1abfe2cf",
+    "REPORT.md": "3c7a134325e45ded817f260d85a4a4987fbf1054be388396e3dc0dec22cefdb0",
+    "decoder_tables.csv": "09a3e1dacbbe0a6997db5ab3346f7ee4bd499c423bc9645a359f4b8791dd1c0e",
+    "speaker_summary.csv": "d07a2e41e80d1f6ee085d30fefba2bf29b60bff6d2abfde0187c110ac6a58e7e",
+    "provenance_curve.csv": "4760f054b392e0c5030620a7e660708d6293f2ac5b43cab9ce83abc8945f0716"
+  }
+}

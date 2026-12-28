@@ -1,0 +1,180 @@
+{
+  "sha256": {
+    "protocol.json": "af78a724ca3b028a95b36577d233512ee9631a66d50cc58703c92d761fb0049e",
+    "guard.py": "2ab8309ee2d3231a60a909d1a28829cffe7e9844ab7d6bc5a96b4885faa70af8",
+    "flow.py": "b261a6a31cbbc0f5b146c84c3e51be2b787fa1bb663ee00382c6f2c5273cbc31",
+    "run_stage_a.py": "d4b07f595c3cba7d92798c14ec2619e4027ddb9e3cd897c88ef99ede79db2ec3",
+    "analysis.py": "0d062e8503ba10f124b21d70c2adae469e044f076e2f12c14e91765363979c02",
+    "run_stage_b.py": "95622065c5cf068255346c63228ef986f2620a35cf099d34ac3919f4b6bfc262"
+  },
+  "models": {
+    "cal": {
+      "slopes": [
+        14.215415431804441,
+        2.287829119455891
+      ],
+      "local": [
+        -1.8620937372680368,
+        0.01494753967814931
+      ],
+      "global": [
+        -1.8383226142781925,
+        0.016239419097388727
+      ]
+    },
+    "raw": {
+      "slopes": [
+        24.814423153621586,
+        32.623939114703575
+      ],
+      "local": [
+        -2.025569589648895,
+        0.008604359998722918
+      ],
+      "global": [
+        -2.022912128488685,
+        0.008650838994820421
+      ]
+    },
+    "dec_cal": {
+      "slopes": [
+        10.669808539800329,
+        2.0949835662931684
+      ],
+      "local": [
+        -1.5448370022824718,
+        0.02322167912496267
+      ],
+      "global": [
+        -1.495753040355358,
+        0.02519080520110531
+      ]
+    },
+    "dec_raw": {
+      "slopes": [
+        20.768468157330204,
+        33.09586509184652
+      ],
+      "local": [
+        -1.9737034590762261,
+        0.009666322275867242
+      ],
+      "global": [
+        -1.969776930275077,
+        0.009879334485558677
+      ]
+    }
+  },
+  "protocol": {
+    "experiment": "R9-P2",
+    "rng": "NumPy PCG64 SeedSequence [902, namespace], uniforms F,H then standard normals (N,2)",
+    "calibration": [
+      2048,
+      1001
+    ],
+    "dev": [
+      16384,
+      2001
+    ],
+    "bootstrap": [
+      19999,
+      3001
+    ],
+    "sigma": [
+      1.5,
+      1.0,
+      0.4,
+      0.2
+    ],
+    "steps": [
+      24,
+      28,
+      12
+    ],
+    "multipliers": [
+      1,
+      2
+    ],
+    "arms": [
+      [
+        1,
+        -1
+      ],
+      [
+        -1,
+        1
+      ],
+      [
+        1,
+        0
+      ],
+      [
+        -1,
+        0
+      ],
+      [
+        0,
+        1
+      ],
+      [
+        0,
+        -1
+      ],
+      [
+        0,
+        0
+      ]
+    ],
+    "grid": [
+      0.25,
+      0.5,
+      1,
+      1.5,
+      2,
+      3,
+      4
+    ],
+    "primary": [
+      0.5,
+      3
+    ],
+    "conditions": {
+      "cal": [
+        0.6,
+        true
+      ],
+      "raw": [
+        0.6,
+        false
+      ],
+      "dec_cal": [
+        0,
+        true
+      ],
+      "dec_raw": [
+        0,
+        false
+      ]
+    },
+    "prior_F_plus": 0.1,
+    "prior_H_plus": 0.5,
+    "bits_forward_feedback": [
+      4,
+      0
+    ],
+    "decision": "final exact mixture log odds > 0",
+    "fusion": "add the two messages first, then add to initial log odds",
+    "linear": "64-step isolated pulses, through L00, OLS over seven signed amplitudes per window per source. Global uses calibration mean slopes. Monotone logistic map per model and condition fitted to calibration F over isolated pulses, slope >= 1e-8. Threshold probability 0.5.",
+    "bootstrap_method": "Paired iid DEV row resampling, class denominators recomputed, calibration fixed. One max absolute t family across conditions and grid, bootstrap sample SD, linear 95th percentile, constant columns assigned zero width. No clipping.",
+    "gates": {
+      "B4.1": 0.03,
+      "B4.2": -0.03,
+      "B4.3": 0.02,
+      "B4.4": 0.04,
+      "B4.5": 0.05,
+      "B4.6": 0,
+      "B4.7": 0,
+      "B4.8": 0.005
+    }
+  }
+}

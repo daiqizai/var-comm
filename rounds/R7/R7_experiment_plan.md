@@ -1,0 +1,26 @@
+# Round 7 Pre-Registered Experiment Plan (`R7-P1` & `R7-P2`)
+
+- **Date**: 2026-12-28 CST
+- **Branch**: `explore/semcom-lead-20261227` (worktree `$SEMCOM_WORKTREE`)
+- **Review Basis**: Blind hostile review `rounds/R7/reviews/R7_adversarial_review.md` advanced ONLY 2 of 7 candidates (`Blind-6` -> `R7-P1`, 33/40; `Blind-1` -> `R7-P2`, 32/40), killing 5 (`Blind-4` 29/40 reserve CND theory, `Blind-5` 27/40, `Blind-3` 26/40, `Blind-2` 25/40, `Blind-7` 24/40). Zero slot padding.
+
+## 1. Fresh External Datasets Acquired & Split Hygiene (Requirement IV)
+1. **Middlebury Stereo 2006 ThirdSize** (`https://vision.middlebury.edu/stereo/data/scenes2006/`, `ALL-2views.zip`, 10.8 MB, 21 pairs = **11 independent physical object families**, empirically warp-verified `disp_divisor = 3.0`):
+   - Combined with `MIDD2014-Q-DEV8` (8 physical scenes) + 6 canonical Middlebury 2006 physical families (`Aloe`, `Baby1`, `Bowling1`, `Cloth1`, `Flowerpots`, `Rocks1`) -> **`STEREO-R7-DEV14`** (`rounds/R7/manifests/stereo_r7_dev.json`, sha256 `9f2c67626ce322e7`, **14 independent physical stereo scenes**).
+   - Remaining 5 physical Middlebury 2006 families (`Lampshade`, `Midd`, `Monopoly`, `Plastic`, `Wood`) -> **`MIDD2006-CONFIRM5`** (`rounds/R7/manifests/midd2006_confirm5_LOCKED.json`, sha256 `35b3b69416bae1ba`, **LOCKED SEALED HOLDOUT**, 0 SHA256 overlap with DEV; `MIDD2014-Q-CONFIRM4` also stays 100% sealed!).
+2. **UCI Human Activity Recognition Using Smartphones (`UCI HAR`)** (`https://archive.ics.uci.edu/dataset/240/human+activity+recognition+using+smartphones`, CC-BY-4.0, 58.2 MB, 30 independent human participants, 50 Hz 9-channel raw inertial signals):
+   - Official `train/` (`21` independent participants, `7,352` windows, 7-fold Leave-3-Participants-Out CV) -> **`UCIHAR-DEV21`** (`rounds/R7/manifests/ucihar_dev21.json`, sha256 `840bbf28542e39ea`).
+   - Official `test/` (`9` completely independent participants, `2,947` windows) -> **`UCIHAR-CONFIRM9`** (`rounds/R7/manifests/ucihar_confirm9_LOCKED.json`, sha256 `7a07d9351bcd8bc9`, **LOCKED SEALED HOLDOUT**, 0 participant & 0 SHA256 overlap!).
+3. **Smoke-Test-Only Speech Check**: `FSDD-DEV-4SPK` (4 dev speakers only; `FSDD-HOLD-2SPK` stays 100% sealed).
+4. **Total Untouched Locked Confirmation Holdouts Now Protected (`sys.addaudithook`)**: **15** (`13` from R1–R6 + `MIDD2006-CONFIRM5` + `UCIHAR-CONFIRM9`).
+
+## 2. Experiment Assignments, Budgets & Non-Negotiable Simultaneous-CI Gates
+
+| Problem ID | Directory | Hardware & Budget | Primary Metric | Strongest Baselines | Exact Pre-Registered PASS Gates (`R7-REV` Verbatim, 10,000-Draw Simultaneous 95% Cluster Bootstrap) |
+|---|---|---|---|---|---|
+| **`R7-P1`** (L2+L1, `Blind-6` Failure Correlation Reverses Distributed Factorization) | `experiments/R7-P1_correlated_factorization/` | CPU only (`0` GPU-min), `<= 25` wall-min | Continuous stereo cost-volume + unary weighted MSE (`224` total bits = `2x96` payload + `2x16` headers) + continuous disparity MSE/EPE across `q in {0.001, 0.05, 0.15, 0.25, 0.35, 0.48}` | `Classical-CorrAware-DPVQ` (separate local PCA/poly/canonical transforms, coordinated mixed allocation, alternating codebooks & 4-state decoders), `Best-Fixed-Allocation`, receiver-only adaptation, additive-target control, single-view predictor | **P1-G1**: Single-view leakage `< 20%` of interaction variance; **P1-G2**: Low-$q$ ($0.001$) $D_{C_X}-D_{C_U} \ge 0.005 L_0$; **P1-G3**: High-$q$ ($0.48$) $D_{C_U}-D_{C_X} \ge 0.05 L_0$; **P1-G4**: Interaction bit share `< 45%` at low $q$ & `> 55%` at high $q$; **P1-G5**: Multiplicative DiD $\ge 0.05 L_0$; **P1-G6**: Additive control full 95% CI inside $\pm 0.01 L_0$; **P1-G7**: Adaptive beats Best-Fixed by $\ge 5\%$; **P1-G8**: Within 2% of or better than `Classical-CorrAware-DPVQ`; **P1-G9**: Downstream continuous disparity improves $\ge 3\%$ vs Best-Fixed. |
+| **`R7-P2`** (L2, `Blind-1` Conditional Value of Age) | `experiments/R7-P2_conditional_age/` | CPU only (`0` GPU-min), `<= 25` wall-min | Continuous multi-mode target estimation MSE (`256` total bits = `32` remote + `192` local + `2x16` headers) across `p in {0.01, 0.10, 0.30, 0.50, 0.70, 0.90, 0.995}` on 21-participant `UCIHAR-DEV21` (7-fold LOPO) | `Privileged-Uncompressed-Fresh` ($F_\infty$), `Classical-CondGauss-RemoteRD` (full causal lag buffer `1..25`, Kalman/AR predictor, conditional canonical transform, mixed-lag VQ), `Best-Fixed-Allocation`, rotated-sensor orientation intervention | **P2-G1**: At $p=0$, Fresh gain $\ge 2\times$ Old gain; **P2-G2**: $C(0.01) \le -0.05$; **P2-G3**: $C(0.995) \ge +0.015$; **P2-G4**: 32-bit Old beats **uncompressed fresh** by $\ge 0.01 L_0$ at $p=0.995$; **P2-G5**: Sensor rotation ($A_F \to A_O$) changes $C(0.995)$ by $\ge 0.03 L_0$ with reversed sign; **P2-G6**: Classical joint lag encoder shifts toward older lags; **P2-G7**: Adaptive beats Best-Fixed by $\ge 5\%$ & within 2% of or beats `Classical-CondGauss-RemoteRD`. |
+
+## 3. Holdout & Audit Gating
+- Both experiments run strictly on DEV datasets with `sys.addaudithook` blocking all 15 locked holdouts.
+- Independent read-only auditor `R7-AUDIT` will recompute all tables and simultaneous CIs from raw CSVs before any confirmation holdout is considered.

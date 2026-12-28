@@ -1,0 +1,29 @@
+# Round 6 Pre-Registered Experiment Plan (`R6-P1` & `R6-P2`)
+
+- **Date**: 2026-12-28 CST
+- **Branch**: `explore/semcom-lead-20261227` (worktree `$SEMCOM_WORKTREE`)
+- **Review Basis**: Blind hostile review `rounds/R6/reviews/R6_adversarial_review.md` advanced ONLY 2 of 6 candidates (`Blind-2` -> `R6-P1`, 34/40; `Blind-3` -> `R6-P2`, 33/40), rejecting `Blind-1`, `Blind-4`, `Blind-5`, `Blind-6` (preserving `Blind-4` as analytical fallback). No padding of remaining slots.
+
+## 1. Fresh External Datasets Acquired & Split Hygiene (Requirement IV)
+1. **Middlebury Stereo 2014 Eval3 Quarter-Res** (`https://vision.middlebury.edu/stereo/submit3/`, `MiddEval3-data-Q.zip` + `MiddEval3-GT0-Q.zip`, 15 labeled stereo pairs = **12 independent physical scenes** after grouping lighting/exposure variants `Motorcycle/E`, `Piano/L`, `Playtable/P`):
+   - `MIDD2014-Q-DEV8` (`rounds/R6/manifests/middlebury_eval3_q_dev8.json`, sha256 prefix `d61655d8ecd9c85e`): 8 canonical physical scenes (`Adirondack`, `ArtL`, `Jadeplant`, `Motorcycle`, `Piano`, `Pipes`, `Playtable`, `Shelves`).
+   - `MIDD2014-Q-CONFIRM4` (`rounds/R6/manifests/middlebury_eval3_q_confirm4_LOCKED.json`, sha256 prefix `f703879820f31008`): **LOCKED SEALED HOLDOUT** (4 independent physical scenes: `Playroom`, `Recycle`, `Teddy`, `Vintage`; 0 SHA256 & 0 scene overlap with DEV).
+2. **Clean Unexposed OpenImages Natural High-Texture Subset** (`public_vision_datasets/openimages/pos`, strictly excluding all historical `OI-A100`, `OI-B100`, `OI-C60`, `OI-R3-80` files):
+   - `OI-R6-FIT128` (`f72318830d556919`): 128 images for PCA/product-VQ fitting ONLY.
+   - `OI-R6-DEV128` (`d619cad29e91cba8`): 128 disjoint images for Stage A & Stage B evaluation.
+   - `OI-R6-CONFIRM128` (`52f6b3a734a3cc1a`): **LOCKED SEALED HOLDOUT** (128 disjoint images; 0 overlap).
+3. **TUM RGB-D Selective Benchmark** (`https://huggingface.co/datasets/voviktyl/TUM_RGBD-SLAM`, mirror of `https://cvg.cit.tum.de/data/datasets/rgbd-dataset`, CC-BY-4.0):
+   - `TUM-RGBD-DEV5` (`rounds/R6/manifests/tum_rgbd_dev5.json`, manifest sha256 `08cb8f91d56a48f0`): 5 real Kinect depth trajectories (`freiburg1_desk`, `freiburg1_desk2`, `freiburg1_room`, `freiburg2_xyz`, `freiburg3_long_office_household`), 60 aligned frames/trajectory (300 total, 3 x 20 strided-3 bursts, official `fr1`/`fr2`/`fr3` camera intrinsics, 0 duplicate hashes). Evaluated strictly Leave-One-Trajectory-Out (5-fold LOTO).
+   - **Prospective Confirmation Holdout Policy**: If and ONLY if `R6-P2` passes all 9 DEV gates AND clears independent `R6-AUDIT`, fresh never-touched TUM sequences (`freiburg3_structure_notexture_near`, `freiburg1_rpy`, `freiburg3_cabinet`) will be downloaded after locking code/codebooks for single-shot confirmation.
+4. **Total Locked Confirmation Holdouts Now Protected (`sys.addaudithook`)**: **13** (`11` from R1–R5 + `MIDD2014-Q-CONFIRM4` + `OI-R6-CONFIRM128`).
+
+## 2. Experiment Assignments, Budgets & Non-Negotiable Gates
+
+| Problem ID | Directory | Hardware & Budget | Primary Metric | Strongest Baselines | Exact Pre-Registered PASS Gates (`R6-REV` Verbatim) |
+|---|---|---|---|---|---|
+| **`R6-P1`** (L1, `Blind-2` Stereo Phase Coherence) | `experiments/R6-P1_stereo_phase_coherence/` | GPU 2 (`CUDA_VISIBLE_DEVICES=2`, idle 0%, 30.3 GiB free), `<= 12` GPU-min, `<= 25` wall-min | Disparity MSE on non-occluded pixels (classical subpixel ZNCC & frozen `RAFT-small`) | `DispComp-Pred-PVQ` (coarse disparity + warped latent residual VQ), `Joint-Stereo-PVQ`, `Direct-Latent` disparity estimation + continuous calibration, anti-aliased stride-8 control | **P1-G1**: Held-out stride-8 interaction explains >=30% residual variance (both matchers); **P1-G2**: Peak-to-trough >=15% mean MSE; **P1-G3**: Optimal phase tracks prediction within 1 px on >=75% bins; **P1-G4**: Gradient-weighted residual covariance predicts phase-dependent MSE with R^2 >=0.40; **P1-G5**: Identity & anti-aliased controls <=25% amplitude (survives padding exclusion & 2 absolute left phases); **P1-G6**: Monocular MSE within 5%, LPIPS within 0.01; **P1-G7**: Deployable phase-aware (3 bits charged, no GT) beats strongest baseline by >=10% at >=2/3 rates (`256, 512, 1024` bits) on real Middlebury; **P1-G8**: Scene-bootstrap 95% LB >3%, positive on >=70% (`>=6/8`) scenes. |
+| **`R6-P2`** (L2, `Blind-3` Receiver-Directed 6-DoF Pose Observability) | `experiments/R6-P2_pose_observability/` | CPU only (`0` GPU-min), `<= 25` wall-min | Realized 6-DoF translation RMSE (cm) in point-to-plane ICP against TUM GT | `FB-PolicyCodebook` ($2^b$ directly risk-optimized policies over sender-observable attributes, $b \in \{6,9,12\}$), `ZeroFB-SourceOpt` (Gelfand/D-optimal + optimal point/precision allocation), `ZeroFB-SharedHist` (sender reconstructs $H_{\text{rx}}$ from shared history), `FB-ScalarUncert`, `FB-Shuffled` | **P2-G0**: Stage-A projected info vs $\cos^2\theta$ R^2 >=0.90; **P2-G1**: `Oracle-FullRx` beats `ZeroFB-SourceOpt` by >=15%; **P2-G2**: <=12 feedback bits recover >=60% of oracle gain; **P2-G3**: Charged directional feedback beats best no-feedback allocation by >=10% at >=2/3 total budgets (`256, 512, 1024` bits); **P2-G4**: Shuffled feedback removes >=70% of gain (+ survives Fixed-Source-Frame intervention); **P2-G5**: Within 2% relative RMSE of `FB-PolicyCodebook` with lower complexity OR beats it by >=3%; **P2-G6**: Positive on >=4/5 LOTO TUM trajectory groups; **P2-G7**: Rotation RMSE deg <=3%, failure rate +<=1 pp; **P2-G8**: Clustered bootstrap 95% LB >3%; **P2-G9**: `m -> cm` rescaling with consistent whitening shifts gain <1 pp. |
+
+## 3. Immediate Abandonment / Holdout Gating
+- Neither experiment may open any locked confirmation holdout during Phase 4.
+- After both finish, an independent read-only auditor (`R6-AUDIT`) will recompute all primary tables from raw per-crop/per-episode CSVs and verify 0 holdout touches before any confirmation is considered.

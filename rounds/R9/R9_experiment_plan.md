@@ -1,0 +1,15 @@
+# Round 9 Pre-Registered Experiment Plan (`R9-P1` & `R9-P2`)
+
+- **Date**: 2026-12-28 (Cycle 3 Round 1 — Nonlinear Generative Dynamics & Cross-Domain Executable Semantics)
+- **Hostile Blind Review Basis**: [R9_adversarial_review.md](reviews/R9_adversarial_review.md) (`2/7` advanced; `2` deferred; `3` killed; refused to pad 3rd slot!)
+- **Compute Budget**: Both `R9-P1` and `R9-P2` run **100% CPU-first (`0` GPU-min)** per `R9-REV` Section 3.1. Cumulative GPU budget remains `0.4693 / 6.00` GPU-hours (`92.2%` unused).
+- **Locked Confirmation Holdouts**: **16** clean untouched holdouts (`15` from R1–R8 + new `BFCL-V3-MT-BASE-CONFIRM80`), ALL guarded by `sys.addaudithook` (`0/16` opens in DEV!).
+
+## Advanced Experiments
+1. **`R9-P1` (`Blind-1`, 34/40) — Executable Consequences as Semantic Redundancy for Lossy Tool-Calling Streams** (`experiments/R9-P1_executable_redundancy/`):
+   - **Primary (`B1.1–B1.7` verbatim)**: Exact 16-counter ring sandbox (8 × 4-bit instructions, 2 erased positions, 256 repairs, 1,024 cal + 4,096 DEV sessions × 3 regimes = `12,288` independent DEV sessions × 16 tag realizations, `b in {2,4,8,12}` bits) comparing `E` (execution-outcome tag) vs `S` (canonicalized syntax tag), `P` (GF(16) systematic parity — must hit 100% at `8,12` bits!), and `C` (calibration-selected state-aware classical syndrome family)!
+   - **Real-Data Stage C Diagnostic**: Real `BFCL-V3-MT-BASE-DEV120` multi-turn `GorillaFileSystem` & structured tool traces (`31` real filesystem sessions + full `120` DEV sessions, `0` touch of `BFCL-V3-MT-BASE-CONFIRM80`), measuring real semantic multiplicity & outcome-vs-syntax-vs-parity recovery!
+   - **Key Scientific Bet**: In the **sub-MDS regime (`b = 2, 4` bits, strictly below the 8-bit GF(16) 2-erasure MDS threshold)**, can execution-outcome semantic grouping beat BOTH canonicalized syntax AND the strongest state-aware classical syndrome / systematic parity baseline?
+2. **`R9-P2` (`Blind-4`, 32/40) — Calibrated Primacy-to-Recency Reversal & Nonseparable Interaction in Diffusion Probability-Flow ODEs** (`experiments/R9-P2_diffusion_order_reversal/`):
+   - **Primary (`B4.1–B4.8` verbatim)**: Exact 2D coupled Gaussian mixture $X_0 = (F(1+0.6H), H)$ (`P(F=+1)=0.1`, `P(H=+1)=0.5`), `2,048` cal + `16,384` DEV sources, exact probability-flow ODE (`1.5 -> 0.2`, 64 midpoint steps = 128 score evals; 128-step convergence diagnostic), interventions at $\sigma \in \{1.0, 0.4\}$ for BOTH **calibrated equal-log-odds** impulses (`d_L=0.5, d_H=3.0` + full diagnostic grid `{0.25, 0.5, 1, 1.5, 2, 3, 4}`) AND raw state displacements, measuring within-example reversal $W$ and nonseparable interaction $J(d) = D(d) - D_{\text{sep}}(d)$ against per-example linear temporal gains, separable nonlinear responses $L_{\text{sep}}$, exact 1D negative control, and exact Bayesian fusion invariance!
+   - **Key Scientific Bet**: After `R9-REV` proved 1D calibrated log-odds impulses eliminate the raw-state reversal, does 2D coupled nuisance-fact geometry restore a genuine calibrated within-instance nonseparable order reversal — or does evidence calibration kill it even in 2D?

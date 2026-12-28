@@ -1,0 +1,48 @@
+# Round 4 — Hostile Adversarial Challenge Dossier (`R4-C1`, `R4-C2`, `R4-C3`)
+
+## Hostile Auditor Instructions
+Round 4's explicit mandate is: **"集中挑战前三轮幸存者，审计数据、成本和强基线" (Concentrated challenge of the top survivors/near-survivors from Rounds 1–3, ruthlessly auditing data hygiene, hidden costs, and lethal baselines BEFORE authorizing any single-shot locked-holdout confirmation!).**
+
+You are an independent, hostile reviewer auditing THREE hardened Round-4 survivor challenge designs (`R4-C1`, `R4-C2`, `R4-C3`) derived from the highest-signal empirical/theoretical findings of Rounds 1–3. For EACH candidate:
+1. **Hidden Cost & Data-Hygiene Audit**: Find any uncharged CSI/pilot/metadata/compute cost, selection bias, or split/label weakness that could create a fake win on confirmation.
+2. **Deadliest Equal-Resource Attack Baseline**: Verify whether our proposed Round-4 lethal baselines are truly lethal or if an even stronger baseline exists (e.g., soft quantized confidence coding, optimal end-to-end JSCC, pilot-estimated CSI, live jitter tail deadlines, noisy-decoder degradation).
+3. **Locked-Holdout Confirmation Gating**: Specify the EXACT non-negotiable dev pass/kill gates that MUST be cleared on dev BEFORE a single-shot locked holdout (`CLINC150-CONFIRM-TEST-V2`, `FSDD-HOLD-2SPK`, `CORD-V2-TEST100`, or `R2-P3 confirm_seeds 10000..10047`) is allowed to be opened!
+4. **Verdict (`APPROVE_FOR_R4_CHALLENGE` vs `REVISE_GATES` vs `KILL_NOW`)**: You may kill ANY or ALL of the 3 if their hardened design still fails to justify a Round-4 experiment or holdout confirmation!
+
+---
+
+## `R4-C1` (Survivor from `R3-P2`, L2) — Hardened Challenge of *Credible Disagreement* (Non-Monotonic AI Verification With Zero Immediate Classification Value)
+- **What Survived Round 3 (Audited `max_diff 4.79e-14`):**
+  - On `CLINC150-DEV-VAL` (`N=3,000` balanced 75v75, real imperfect verifier `V = 98.57%`, `1.64%` error on disagreements): 4/5 strict gates PASSED (`G1` exact theory, `G2` huge verification hump `+33.05 pp` [3-bit] and `+26.31 pp` [5-bit] above both endpoints, `G4` beat lethal `State-Blind` by `+0.501 / +0.517 pp` AND `Blind-Matched` by `+1.123 / +0.868 pp` while halving verification calls `32.4% -> 18.0%`, `G5` survived real imperfect verifier & 5-bit code; cross-modality `FSDD` speech also beat `State-Blind` by `+1.35 / +0.94 pp`!).
+  - Missed ONLY `G3` because 3-bit and 5-bit were forced to share one `p*=0.44` (`+0.00263 / +0.00792 < 0.010`), whereas at 3-bit `p=0.38` immediate accuracy gain was `0.00000` and local risk reduction was `+0.02305` (`2.3x` gate!).
+- **Round 4 Hostile Attacks Planned:**
+  1. **Data Hygiene Fix:** Use `CLINC150-TR-CLEAN-V2` (`15,044`, 0 normalized alphanumeric overlap with `DEV-VAL` AND `CONFIRM-TEST-V2`!).
+  2. **Attack 1 — Soft Multi-Bit Confidence Transmission (Lethal Source-Side Attack!):** Instead of restricting the remote sender `X` to a 1-bit hard decision repeated 3 or 5 times, allow the remote sender at **EXACTLY the same 3-bit and 5-bit forward budgets** to transmit **quantized soft log-odds / 2-bit or 3-bit confidence + FEC** (e.g., 1-bit sign + 2-bit confidence or optimal 3-bit/5-bit scalar quantization of `P(Y=1|X)` over BSC, AND also compare AWGN soft-LLR channel)! Does the low–high–low verification hump AND zero-immediate-classification-gain regime survive when the remote sender transmits soft confidence?!
+  3. **Attack 2 — Imperfect / Charged Channel-State Estimation (Lethal CSI Cost Attack!):** In Round 3, `Channel-Aware` observed exact `p` for free! Now replace free exact `p` with **(a) Pilot-Estimated CSI**: receiver estimates `p_hat` from `M_pilot in {8, 16, 32}` known pilot bits amortized over a fading block of `L_block in {10, 50, 200}` utterances (charging the exact pilot rate overhead `M_pilot / L_block` OR testing `M_pilot` noisy estimation error against `State-Blind` which pays ZERO pilot overhead!), AND **(b) Blind Empirical Block-Weight Estimator**: estimate `p_hat` from the empirical disagreement rate of `L_block` consecutive utterances using **ZERO pilot bits**!
+  4. **Attack 3 — Independent per-code `p*_3, p*_5` + Calibrated Non-Degenerate `OOS` Safety Task + Stronger Real Speech Verifier on `FSDD-DEV-4SPK`:**
+     - Fix OOS verification cost scaling to realistic operational units (where OOS false-accept cost is 10x ID false-reject cost and verification cost `c_oos` is calibrated cleanly to the real Bayes risk scale on `cal_fit`, NOT `0.22 > 1/11`!) AND transparently test base-rate robustness (`3.2%` dev OOS vs `18.2%` confirm OOS via explicit prior-shift stress test!).
+     - Upgrade `FSDD` speech verifier from weak `84%` to stronger multi-feature MFCC+delta+spectral ensemble (`~92-95%`) on `FSDD-DEV-4SPK`!
+  5. **Locked Confirmation Target (ONLY if ALL hardened dev gates pass + independent `R4-AUDIT` passes):** Single-shot frozen execution on untouched **`CLINC150-CONFIRM-TEST-V2` (`N=5,493`)** AND **`FSDD-HOLD-2SPK` (`theo` + `yweweler`, `N=1,000`)**!
+
+---
+
+## `R4-C2` (Survivor from `R2-P1` / `R1-P1`, L1+L2) — Hardened Challenge of *Equal-MI Hard-Erasure vs Soft-Evidence Interface Phase Transition*
+- **What Survived Rounds 1–2 (Audited `max_diff 5.55e-17`):**
+  - 245,466 exact HiGHS LP solves proved that even under **exact actual-block-MI matching (`I_H = I_S`)**, Hard-Erasure vs Soft-Evidence exhibits a dual phase reversal across `n=1`, `n=2` (`9/15`), and `n=4` synthetic correlated attributes (`5/6`), surviving amortized soft-tag charging (`B >= 4`).
+  - Failed Gate 4 on `CORD-V2-VAL100` (`N=100`) & `FUNSD-TR149` (`N=149`) solely because (a) chosen attribute prevalences were `0.13–0.47` (too high for rare-event Hard advantage) and (b) `N=100/149` gave wide `±0.85 pp` bootstrap CIs crossing zero at `delta=1`.
+- **Round 4 Hostile Attacks Planned:**
+  1. **High-Power Rare Multi-Attribute Real Distribution (`CLINC150-DEV-VAL`, `N=3,100` — 31× larger than CORD!):** Pre-register 4 genuinely rare real semantic binary flags on `CLINC150` (`p in [0.03, 0.10]`, e.g., `is_oos` `~3.2%` + 3 rare official domain/intent groups of `5–8` intents each `~3.3–5.3%`, naturally mutually correlated/exclusive!) AND a rare-field 4-attribute suite on `CORD-V2-VAL100` (`p < 0.15`).
+  2. **Attack 1 — Imperfect Neural Attribute Decoder Confusion (Lethal Generative Realism Attack!):** In `R2-P1`, the decoder was assumed to render any requested attribute vector `Y_hat` noiselessly! Now compose the optimal joint-TV LP decoder with a **REAL empirical neural/classifier rendering confusion matrix** `P(Y_rendered | Y_requested)` (and test `1%, 3%, 5%` attribute rendering error) — does realistic generator imperfection kill the Hard-vs-Soft crossover?!
+  3. **Attack 2 — Strict Actual-Block-MI + Charged Soft Reliability Tag (`B_tag = 4, 8`) Jointly:** Require the empirical reversal on `CLINC150-DEV-VAL` (`N=3,100`) to show 95% document-bootstrap CI strictly `> 0` (Soft wins) at `delta=0` AND strictly `< 0` (Hard wins) at `delta=1` under BOTH **actual block-MI matching** AND **charged tag `B_tag=8`**!
+  4. **Locked Confirmation Target (ONLY if ALL hardened dev gates pass + `R4-AUDIT` passes):** Single-shot frozen evaluation (using dev-locked `n=4` encoder pools & LP thresholds!) on untouched **`CLINC150-CONFIRM-TEST-V2` (`N=5,493`)** and **`CORD-V2-TEST100` (`N=100`)**!
+
+---
+
+## `R4-C3` (Survivor from `R2-P3` + `R3-C Q3`, L2, GPU 1) — Hardened Challenge of *The Reward-Curvature Law of Channel-Adaptive Speculative Execution*
+- **What Survived Round 2 (Audited `max_diff 1.14e-13`):**
+  - On real A800 `SD1.5 fp16` (`B=1..4` measured ratios `1.00 / 1.43 / 1.96 / 2.42`), **concavity of the step-utility curve completely flipped channel-delay adaptation**: under concave continuous `DINOv2` (`90.6%` at step 5), batched wide static tree reached `98.61%` and adaptive DP added `-0.058 / +0.028 pp`; under **exact 8-step threshold completion** on the EXACT SAME A800 timing table, adaptive DP beat best static anytime by **`+8.75 pp` (`50.0% -> 58.75%` at `q=0.85`, `+12.50 pp` at `q=1.0`)**!
+- **Round 4 Hostile Attacks Planned:**
+  1. **Attack 1 — Live Empirical A800 Tail-Jitter Replay (Eliminating Median-Only Replay Caveat from `R2-AUDIT`!):** Instead of deterministic median latency replay, sample **actual live per-step nanosecond traces** from our 100-sample A800 hardware profile (`gpu_latency_profile.json`) + re-verify live A800 `B=1..4` jitter on GPU 1, checking whether real GPU timing jitter breaks the sharp deadline advantage of adaptive deep trees!
+  2. **Attack 2 — Smooth Reward-Curvature Sweep $\gamma \in \{0.5, 1, 2, 4, 8, 16, \infty\}$ ($U_\gamma(k) = F_{\text{dino}}(k)^\gamma$) + Real Verifiable Multi-Step Symbolic Task:** Test BOTH (a) continuous curvature family $F_{\text{dino}}(k)^\gamma$ on `SD1.5 fp16` trajectories (`dev_seeds 0..47`) to locate the exact critical curvature $\gamma^\star$ where channel-delay adaptation turns from worthless (`< 0.5 pp`) to decisive (`>= 5.0 pp`), AND (b) a **real verifiable sequential multi-field decoding task** (where partial steps genuinely have convex/threshold utility!) — confronting Best Static Anytime, Single-Path Late-Arrival Correction, AND imperfect delay forecasts (`q = 0.75, 0.85`)!
+  3. **Attack 3 — Forecast Overhead & Mis-Specification Stress:** Test what happens when the regime prior is imbalanced (`30/70` or `20/80`) or forecast accuracy drops to `0.65`!
+  4. **Locked Confirmation Target (ONLY if ALL hardened dev gates pass + `R4-AUDIT` passes):** Single-shot GPU-1 execution on untouched **`R2-P3 confirm_seeds 10000..10047`** (`N=48` brand-new SD1.5 episodes, <= 12 GPU-min)!
