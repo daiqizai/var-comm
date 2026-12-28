@@ -13,7 +13,7 @@ export MPLCONFIGDIR := $(BUILD)/matplotlib
 help:
 	@echo 'make smoke       Check exact examples and the four manuscript extracts (stdlib)'
 	@echo 'make check       Also recompute theory tables, verify packet evidence and test C++'
-	@echo 'make theory      Recompute the fifteen finite-size result files'
+	@echo 'make theory      Recompute the seventeen finite-size result files'
 	@echo 'make validate    Check the bundled numerical results without fitting classifiers'
 	@echo 'make decoder     Build and test the standalone eight-byte receiver'
 	@echo 'make reproduce   Refit all packet models and compare with the reference results'

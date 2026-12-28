@@ -99,7 +99,8 @@ def main():
     for args in [(1,100,'1/8'),(7,8,'1'),(3,7,'0'),(100,4,'1/4')]:
         assert calc(*args)['upper']==0
     assert calc(2,6,F(1,6))['status']=='exact_algebraic'
-    assert calc(2,12,F(1,100))['status']=='bounds'
+    assert calc(2,12,F(1,100))['status']=='exact_algebraic'
+    assert calc(2,15,F(1,100))['status']=='bounds'
     # Immediately below and above a sufficient size cutoff. Use non-contact rational quotas.
     for d in [2,3,4,5,9,16,32767]:
         T=2**(28 if d==2 else 16)

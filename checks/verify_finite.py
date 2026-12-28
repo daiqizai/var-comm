@@ -171,9 +171,7 @@ def source_checks():
         for T in (F(1,20),F(1,10),F(1,8),F(7,50),F(1,6),F(1,4),F(1,3),F(1,2),F(51,100),
                   F(3,5),F(7,10),F(3,4),F(4,5),F(83,100),F(9,10),F(99,100)):
             sol=calc(2,q,T/2)
-            if sol['status']=='bounds':
-                assert d==5 and T<F(1,6)
-                continue
+            assert sol['status']!='bounds', (q,T)
             part=sol['candidate_sources'][0]
             if part['variable']=='z':
                 # A balanced odd witness is valid on adding an unused record.

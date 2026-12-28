@@ -43,7 +43,7 @@ X = Poly([0, 1])
 
 
 def even_pair(d, T):
-    """Return None only in the unresolved small-quota range (d>=5)."""
+    """Return None at low quotas for d>=5. Theorem 20 handles d=5,6 separately."""
     if T > F(1, 2):
         return _high(d, T)
     q = 2*d+2

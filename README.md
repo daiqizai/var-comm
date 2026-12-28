@@ -1,6 +1,6 @@
 # The Cost of a Single Fallback Decision in One-Shot Source Coding
 
-[双栏论文 · 28 页](proofs/reading.pdf) · [单栏审阅稿 · 71 页](proofs/review.pdf) · [中文速读 · 4 页](brief/note.pdf) · [定理复核](AUDIT_zh.md) · [报文回放图解](brief/replay.pdf) · [离线交互演示](brief/replay.html)
+[双栏论文 · 30 页](proofs/reading.pdf) · [单栏审阅稿 · 76 页](proofs/review.pdf) · [中文速读 · 4 页](brief/note.pdf) · [定理复核](AUDIT_zh.md) · [报文回放图解](brief/replay.pdf) · [离线交互演示](brief/replay.html)
 
 发送端必须无误传递主字段，还希望接收端当即作出判决，并尽可能完整地保留一条辅助记录。如果同一个主字段在缺档时只能使用一种默认判决，在满足相同最低留档率的条件下，最多会损失多少判决一致率？
 
@@ -11,7 +11,7 @@
 设 `S = m(1-u)`。在均匀主字段、`2m` 个码字、至少三种判决的模型下，当前稿的[第五节](proofs/terminal.tex)给出了以下精确结果。推导和边界条件见[中文复核](AUDIT_zh.md)。
 
 - **最后一个单位的缺档量**。当 `m ≥ 2`、`q ≥ 5`、`0 ≤ S ≤ 1` 时，最坏损失与 `q` 无关。只需最大化下式，且当 `S` 趋近零时，`mW` 的首项为 `S²/16`。取等时联合码只需随机选择两本码书之一，两本码书使用同一信源。
-- **两行模型**。当 `m = 2` 时，`5 ≤ q ≤ 11` 的每个整数都已覆盖全部留档率。对更大的 `q`，覆盖中高留档率，起点见定理 15 和 18。
+- **两行模型**。当 `m = 2` 时，`5 ≤ q ≤ 14` 的每个整数都已覆盖全部留档率。`q = 12, 13, 14` 时，低留档率的起始直线和中间公式之间多出一段曲线，见[定理 20 的证明](proofs/lowproof.tex)。对更大的 `q`，覆盖中高留档率，起点见定理 15 和 18。
 - **高留档率的两个整数**。令 `d = floor((q−1)/2)`。当 `q ≥ 15`、`1/[2(1+√d)] ≤ u < 1` 时，比较两个相邻整数就足够的统一门槛由 `S ≥ 65536(1+√d)` 降至 `S ≥ 64(1+√d)`。门槛以下还可用[定理 19 的局部条件](proofs/certificate.tex)判定。下表的 100 行和 1000 行都靠这一条件得到精确解。
 - **奇数行**。命题 16 给出靠近峰值的一段精确区间。命题 17 另给出一般有理配额的有限代数枚举思路。枚举可能很大，当前计算器保留未覆盖区间的上下界。
 
@@ -36,6 +36,8 @@ python3 checks/exact.py 2 6 1/6
 python3 checks/exact.py 2 5 1/2
 python3 checks/exact.py 3 5 1/10
 python3 checks/exact.py 2 11 1/12
+python3 checks/exact.py 2 12 1/100
+python3 checks/exact.py 2 13 21/338
 python3 checks/exact.py 281474976710656 65536 1/4
 python3 checks/exact.py 100 16 1/4
 python3 checks/exact.py 1000 65536 1/4
@@ -49,6 +51,8 @@ make smoke
 | `2 5 1/2` | `exact_algebraic`，最坏损失为 `(5√5−11)/8` | 定理 14 |
 | `3 5 1/10` | `exact`，最坏损失为 `7/190` | 命题 16 |
 | `2 11 1/12` | `exact`，最坏损失为 `1/9`，比近似曲线高 `1/144` | 命题 10 |
+| `2 12 1/100` | `exact_algebraic`，约 1.63197 个百分点，三次方程指定其精确值 | 定理 20 的起始直线 |
+| `2 13 21/338` | `exact`，最坏损失为 `37/338`，严格高于起始直线的延长线 | 定理 20 的新增区间 |
 | `281474976710656 65536 1/4` | `exact`，两个相邻整数中 `h = 105843869650722` 最优 | 定理 11、式 (47) 和[精确分数](checks/expected/record_16bit.json) |
 | `100 16 1/4` | `exact`，`h = 43`，最坏损失为 `88/775`，约 11.35484 个百分点 | 定理 19、[码书构造与对偶核验](checks/expected/medium_integer.csv) |
 | `1000 65536 1/4` | `exact`，`h = 376`，最坏损失为 `1021207/5476750` | 定理 19，16 位记录 |
@@ -67,7 +71,8 @@ make smoke
 | 定理 9、命题 10、定理 11 | [有限规模结论](proofs/finite.tex)、[整本码书的证明](proofs/hardproof.tex)、[相邻整数的证明](proofs/integerproof.tex)、[独立枚举](checks/oracle.py)、[参考结果](checks/expected/) |
 | 定理 14 至 18 | [最后一个单位的证明](proofs/terminalproof.tex)、[两行与奇数行](proofs/twoproof.tex)、[偶数记录](proofs/evenproof.tex)、[一元多项式求根](checks/finite.py)、[偶数记录算法](checks/even.py) |
 | 定理 19 | [证明和局部条件](proofs/certificate.tex)、[计算器](checks/exact.py)、[独立验证](checks/verify_integer.py)、[门槛以下的算例](checks/expected/medium_integer.csv)与[统一门槛检查](checks/expected/integer_threshold.csv) |
-| 独立交叉检查 | [验证脚本](checks/verify_finite.py)、[225 个构造](checks/expected/finite_sources.csv)、[483 组代数参数](checks/expected/finite_roots.csv)、[高留档率压力测试](checks/expected/terminal_stress.csv) |
+| 定理 20 | [低留档率的证明](proofs/lowproof.tex)、[计算方法](checks/low.py)、[验证脚本](checks/verify_low.py)、[区间符号](checks/expected/low_signs.csv)、[129 组构造](checks/expected/low_sources.csv) |
+| 独立交叉检查 | [验证脚本](checks/verify_finite.py)、[228 个构造](checks/expected/finite_sources.csv)、[483 组代数参数](checks/expected/finite_roots.csv)、[高留档率压力测试](checks/expected/terminal_stress.csv) |
 | 四比特码与三数据集回放 | [实验正文](proofs/experiments.tex)、[实验流程](replication/tools/cold.sh)、[逐项结果](replication/trial/)、[汇总表](replication/results.csv) |
 | 固定时隙、无缓存的八字节报文 | [论文对应段落](proofs/uncached.tex)、[编码与回放](replication/extension/tools/transmit.py)、[C++17 解码器](replication/extension/decoder/receiver.hpp)、[六种对照的选择结果](replication/extension/tables/oracle.csv) |
 
@@ -89,7 +94,7 @@ make reproduce
 | 命令 | 工作范围 |
 |---|---|
 | `make check` | 执行 `smoke`、`theory`、`validate`、`decoder`，无需重训 |
-| `make theory` | 重算 15 份有限规模结果，逐字节比较 [checks/expected](checks/expected/) |
+| `make theory` | 重算 17 份有限规模结果，逐字节比较 [checks/expected](checks/expected/) |
 | `make validate` | 校验 [434 个文件](replication/SHA256SUMS)，独立解码 460 张码表的 29,440 个输入，运行早期验证和解析表检查 |
 | `make decoder` | 从源代码编译接收器，运行独立的合成测试 |
 | `make reproduce` | 从随附的派生输入重新训练，重建码表、时隙回放和图表，复验完整报文流 |

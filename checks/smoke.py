@@ -38,7 +38,7 @@ def main():
     check(six["status"] == "exact_algebraic" and
           (13-84*six["upper"])**2 < 57 < (13-84*six["lower"])**2,
           "Theorem 18 radical for six records")
-    for q in range(5, 12):
+    for q in range(5, 15):
         for u in ("1/100", "1/5", "3/8", "7/8"):
             check(calc(2, q, u)["status"] in ("exact", "exact_algebraic"),
                   f"Missing case for two payloads, q={q}, u={u}")
@@ -51,7 +51,11 @@ def main():
     short = calc(40, 16, "1/4")
     check(short["status"] == "bounds" and short["lower"] < short["upper"],
           "A smaller allowance can fall outside the sufficient test")
-    open_case = calc(2, 12, "1/100")
+    for q, quota, answer in [(12, "2237/34224", "4875/45632"),
+                              (13, "21/338", "37/338"), (14, "311/5880", "239/2450")]:
+        low = calc(2, q, quota)
+        check(low["lower"] == low["upper"] == Fraction(answer), f"Low quota at q={q}")
+    open_case = calc(2, 15, "1/100")
     check(open_case["status"] == "bounds" and open_case["lower"] < open_case["upper"],
           "The unresolved case should return an interval")
     print("Checked rational and algebraic examples, two-payload coverage and an unresolved interval.")
