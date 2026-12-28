@@ -42,7 +42,16 @@ def main():
         for u in ("1/100", "1/5", "3/8", "7/8"):
             check(calc(2, q, u)["status"] in ("exact", "exact_algebraic"),
                   f"Missing case for two payloads, q={q}, u={u}")
-    open_case = calc(100, 16, "1/4")
+    medium = calc(100, 16, "1/4")
+    check(medium["lower"] == medium["upper"] == Fraction(88, 775) and medium["h"] == 43,
+          "Local integer certificate")
+    record = calc(1000, 65536, "1/4")
+    check(record["lower"] == record["upper"] == Fraction(1021207, 5476750)
+          and record["h"] == 376, "Local test with a 16-bit record")
+    short = calc(40, 16, "1/4")
+    check(short["status"] == "bounds" and short["lower"] < short["upper"],
+          "A smaller allowance can fall outside the sufficient test")
+    open_case = calc(2, 12, "1/100")
     check(open_case["status"] == "bounds" and open_case["lower"] < open_case["upper"],
           "The unresolved case should return an interval")
     print("Checked rational and algebraic examples, two-payload coverage and an unresolved interval.")

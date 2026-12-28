@@ -1,0 +1,100 @@
+\section{A smaller threshold and a local certificate}\label{ap:smaller}
+We prove Theorem~\ref{th:smallthreshold}. As in Appendix~\ref{ap:integer} we need a count fixed by the law. The difference is how we account for unused slots on other rows. We group a row spending $e$ extras with up to $e-1$ marked rows of zero extras. Both its erasure and its contribution to the common count can then be bounded on that same group.
+
+\subsection{The local sufficient test}
+Assume $d\ge7$ and $x_2\le u<1$. Of the two neighbors of $h_*$ retain those with $1\le h\le\lfloor m/2\rfloor$ and $p_h=2-S/h\in[p_1,1)$. Require at least one. Let $b$ be the largest of their rates $\gamma(p_h)$, so $mW_1\ge bS$ by \eqref{eq:family}. In this appendix $b$ is a rate. Write $[l,r]=\{y\in[0,1]:\gamma(y)\ge b\}$. Both endpoints are rational at rational $u$, since one is a maximizing $p_h$ among the retained candidates and their product is
+\[
+ lr=\frac{2b}{d-1-(2d-1)b}.
+\]
+Put $v(y)=1+\psi(y)/y$. Require
+\begin{align*}
+ & S\ge6,\quad bS\ge8,\quad b\ge0.15,\quad r\le0.30,\\
+ & v(r)\ge1.87,\qquad
+ \frac{v(l)}{(2d+1)(d-v(l))+d}\frac{2-r}{1-r}\le\frac1{15}.
+\end{align*}
+Choose $a_0\ge1-b/\gamma_*$ with $a_0 S\le1/5$. Set
+\[
+ C=5/2,\qquad D=\frac{2-l}{1-Ca_0},\qquad
+ I=[l-Ca_0D,r+Ca_0D].
+\]
+The final tests are
+\[
+ I\subseteq[p_1,1),\qquad CD\max_{y\in I}|\gamma'(y)|\le b.
+\]
+Only the endpoints of $I$ need checking. Indeed $\gamma$ is strictly concave on $[0,1]$, as partial fractions give a constant minus positive multiples of $1/(2-y)$ and $1/(1+(2d-1)y)$. Any upward rounding in $a_0$ makes these sufficient conditions more conservative.
+
+\subsection{Localization without the large size assumption}
+Take a maximizing law, joint mixture and switch price $\lambda$. Use $s,\delta$ after the initial edits, and $s^o,\delta^o$ before them, as in Appendix~\ref{ap:integer}. From $mH_1(\lambda)\le\lambda(m-S)-bS$, $E\le s$ and \eqref{eq:loose},
+\[
+ s\ge\frac{\lambda S+bS-2G}{1+\lambda+G}\ge6 .
+\]
+Here $G=\gamma(p)\le\gamma_*<1/4$ at the intersection $p$ of \eqref{eq:fixedprice}. Now $\delta\le Gs$ for every book. The sole exception in Appendix~\ref{ap:hard} has $\delta\le F_+<4G$ and hence also satisfies the bound. Averaging gives $G\ge b$, so $l\le p\le r$, $\lambda\ge0.87$ and $G\ge0.15$. With $A=s-\delta/G$ and $A^o=s^o-\delta^o/G$,
+\[
+ A^o\ge A+s^o-s,\qquad 0\le\E A^o\le a_0S\le1/5.
+\]
+
+\subsection{Charging the marked rows}
+Mark a row if its largest atom is at least $0.70$. Let $K'$ count these rows in the law and set $h=(m-K')/2$, initially allowing a half integer. Write $w=1-p/2$. We prove
+\[
+ |s-h(2-p)|\le C A.
+\]
+Each unused extra counts as a virtual unit with no row. The number of zero-extra rows equals the number of unused extras plus $\sum_{e_i>0}(e_i-1)$, since there are $m$ rows and $m$ extras. Assign each marked zero-extra row to a positive-extra row or a virtual unit, with capacities $e-1$ and one respectively. Unmarked zero-extra rows need no assignment.
+
+For a positive-extra row write $M\in\{0,1\}$ for its mark, $j$ for the number assigned to it and $z$ for its delivery. If a legalizing edit on its group costs at most $B$, charge
+\[
+ D_i=ep/2-z+w(M+j),\qquad A_i=e-z-B/G.
+\]
+For a virtual unit use $D_i=p/2+wj$, $A_i=1$. We may pool rows and add their charges before subtracting their joint edit cost. Then $\sum D_i=s-h(2-p)$ and $A\ge\sum A_i$. Indeed the total of $M+j$ is $K'$ and the counted extra budget including unused units is $m$. All assigned rows originally have zero delivery.
+
+For a legal row take $B=0$. We have $D_i\le e-z=A_i$. If $e=1$ and the row is marked then $D_i=A_i$. If unmarked and $e=1$, $z<0.70$, hence $|D_i|\le(7/3)A_i$. For $e\ge2$ the lower bound $D_i\ge-1$ suffices. Virtual units also obey $|D_i|\le A_i$.
+
+For a violation with $j\ge1$, free one word and declare the large atom on an assigned row, retaining its original fallback. Either erase all declarations and discard one of their words, or drop all but one erasure action without promoting. The group cost satisfies
+\[
+ B\le \min\{(1+\lambda)z,1-z\}-0.70\lambda
+ \le \frac{1+\lambda}{2+\lambda}-0.70\lambda<0.063 .
+\]
+The last expression decreases for $\lambda\ge0.87$. The first edit retains an erasure word for each discarded declaration except one, whose mass is charged at full loss. On the assigned row a new declaration preserves agreement and gains at least $0.70\lambda$. For $e=2$ use $(1-z)/2$ in the minimum, since dropping the lighter of two cells suffices. This gives $B<0$. Thus $A_i\ge1$ for $e=2$, and $A_i\ge e-z-0.42$ for $e\ge3$. In both cases $|D_i|\le e-z$ and $CA_i-|D_i|\ge1/6$.
+
+For an unassigned violation with $e\ge3$ use the layer edit of Appendix~\ref{ap:hard}. The multiplier is at most $2(e-1)/e$, since the index two permits multiplier one and $j/(2d+1)\ge1/d$ for each layer index $j\ge3$. (Here the layer index is independent of the assignment.) By \eqref{eq:factor},
+\[
+ A_i\ge e-4+4/e.
+\]
+When $e\ge4$, $|D_i|\le1+0.15(e-1)$, giving $CA_i-|D_i|\ge1/6$. For $e=3$ we also have
+\[
+ A_i\ge 3-z-\frac43\frac{2-p}{1-p}(1-z).
+\]
+If $z>2/3$, the last bound exceeds one. If $z\le2/3$ and the row is unmarked, $|D_i|\le2/3$ and $A_i\ge1/3$. If marked with $z\le2/3$, the large atom is erased. Promote it while dropping all but one erasure action. Its price cost is at most $1-0.70(1+\lambda)<0$. In all three cases the margin $CA_i-|D_i|$ is at least $1/6$.
+
+On an unassigned marked violation with $e=2$, promote the large atom as above if erased. Otherwise $z\ge0.70$. Drop the lighter of the two erasure actions, giving $A_i\ge2-z-(1-z)/(2G)\ge0.30$ and $|D_i|=1+p/2-z\le0.45$. Again the margin is at least $1/6$.
+
+Pool all remaining violations, which are unmarked and unassigned with two extras. For a pool of size at least two, \eqref{eq:discount} gives $A_{\rm pool}\ge|D_{\rm pool}|$. For a lone row the extra normalized cost over that bound is at most $\epsilon c/G\le1/15$ by the local price test and $c/G=(2-p)/(1-p)$. Thus $CA_i-|D_i|\ge-C/15=-1/6$. Any other violation supplies the missing margin. If this is the only violation, legal rows and unused units have total $A_i$ at least $s-2\ge4$ and supply at least one sixth of this. This proves the claimed absolute bound, which also holds with $s^o,A^o$.
+
+Some book has $A\le1/5$. In that book even a single nonpooled violation, unused unit, legal row of two or more extras, or unmarked legal row of one extra would charge at least $0.30$ before a possible subtraction of $1/15$. Thus the positive extras in this book consist solely of unmarked two-extra violations and marked legal rows of one extra. There are no marked zero-extra rows, as these would require assignment to a group already excluded. Hence $m-K'$ is even and $h$ is an integer.
+
+\subsection{Averaging and comparing integers}
+Write $\bar A=\E A^o$. Averaging gives $|S-h(2-p)|\le C\bar A\le Ca_0 S$. Thus $h>0$, $S/h\le D$ and $|p_h-p|\le C\bar A/h$. In particular $p_h\in I$, and
+\[
+ S(G-\gamma(p_h))\le CD\max_I|\gamma'|\bar A
+ \le G\bar A.
+\]
+It follows that $mW_1=G(S-\bar A)\le S\gamma(p_h)$. Unimodality of $\gamma$ and monotonicity of $p_h$ in $h$ give the two-neighbor rule. If a neighbor is outside the admissible interval on its side, every more distant integer on that side is also outside. The lower bound is \eqref{eq:family}.
+
+\subsection{Checking the uniform size}
+Suppose $S\ge64k$, $k=1+\sqrt d\ge1+\sqrt7$. The nearest integer to $h_*$ is within $1/2$, choosing the lower one if necessary at $m/2$. For this choice $h\ge(S-1)/2$ and $|p_h-p_2|\le2/(S-1)<2.01/S$. Thus $|kp_h-1|<0.032$, so the candidate is admissible. Use $Q(t)$ and $R(y)$ of \eqref{eq:tangentsquare}, with $t=ky$. On $0.94\le t\le1.06$,
+\[
+ 2k\le Q(t)\le4.3k,\qquad 0<Q'(t)\le4k .
+\]
+Indeed $Q/k$ is bounded below by
+\[
+ [1/k+0.94(2-4/k+1/k^2)](2-1.06/k),
+\]
+whose two factors increase from $k=3.64$, where the product exceeds two. The upper and derivative bounds follow by substitution. Consequently $1-b/\gamma_*\le a_0=4.1k/S^2$, proving the stated error estimate once exactness is established. Here $a_0 S<0.065$ and $a_0<0.001$. Since $\gamma_*\ge\gamma_*(d=7)>0.1515$, the tests on $b$ and $bS$ hold.
+
+At $|t-1|=0.05$ the ratio deficit $R$ is at least $2(0.05)^2/(4.3k)>a_0$. Thus $[kl,kr]\subset[0.95,1.05]$. This gives $r<0.30$. In the price ratio of Appendix~\ref{ap:integer}, the first factor differs from one by at most $0.05/\sqrt7$ and the second lies between $1/1.05$ and $1/0.95$. Thus
+\[
+ 0.93\lambda_*\le v(y)-1\le1.074\lambda_*
+ \quad(l\le y\le r).
+\]
+In particular $v(r)>1.87$, $v(l)<0.29d$. For the latter, $(1+1.074\lambda_*)/d$ decreases for $d\ge7$ by differentiation. The excess test follows from $0.29(17/7)/(15\cdot0.71+1)<1/15$.
+
+Finally $D\le2.01$ and $kCa_0D<0.006$, so $kI\subset[0.94,1.06]$, implying $I\subset[p_1,1)$. Differentiating \eqref{eq:tangentsquare} on this strip gives $|R'|\le 2(0.06)+2(0.06)^2<0.128$. Hence $CD\max_I|\gamma'|<0.644\gamma_*<b$, finishing the proof.

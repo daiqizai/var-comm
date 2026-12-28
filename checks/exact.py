@@ -48,6 +48,51 @@ def phi(d,u):
     elif vs_p(2*u,d)<=0:z=f(d,2*u)/2
     else:return upperline(d,u)
     return z,z
+
+
+def integer_certificate(d, S, p):
+    """Theorem 19. Test a candidate using only rational operations.
+
+    S is the total erasure allowance. p=2-S/h is a feasible candidate.
+    The caller checks the high-delivery regime and the range of h.
+    A failed sufficient test does not exclude exactness.
+    """
+    if d<7 or S<6 or vs_p(p,d,2)<0 or p>=1:
+        return None
+    b=f(d,p)/(2-p)
+    if b<F(3,20) or b*S<8:
+        return None
+    # The other endpoint of gamma(x)>=b follows from the product of its roots.
+    left,right=sorted((p, 2*b/((d-1-(2*d-1)*b)*p)))
+    def price(x):
+        return (d-1)*(1-x)/(1+(2*d-1)*x)
+    if right>F(3,10) or price(right)<F(87,100):
+        return None
+    v=1+price(left)
+    excess=v/((2*d+1)*(d-v)+d)*(2-right)/(1-right)
+    if excess>F(1,15):
+        return None
+    # A rounded-up bound on 1-b/gamma_star. Increase precision with S.
+    unit=10**15*(1+int(S))
+    sqrt_lower=F(isqrt(d*unit*unit),unit)
+    a=1-b*(1+4*d+4*sqrt_lower)/(d-1)
+    C=F(5,2)
+    if a*S>F(1,5):
+        return None
+    scale=(2-left)/(1-C*a)
+    margin=C*a*scale
+    low,high=left-margin,right+margin
+    if vs_p(low,d,2)<0 or high>=1:
+        return None
+    def derivative(x):
+        return 2*(d-1)*(1-2*x-(d-1)*x*x)/((1+(2*d-1)*x)*(2-x))**2
+    cost=C*scale*max(abs(derivative(low)),abs(derivative(high)))
+    if cost>b:
+        return None
+    return dict(rate=b,price_parameter=[left,right],deficit_bound=S*a,
+                derivative_charge=cost,marked_atom=F(7,10))
+
+
 def calc(m,q,u):
     if type(m)!=int or type(q)!=int or m<1 or q<1 or isinstance(u,float):
         raise ValueError('Require positive integers m,q and exact quota (fraction or decimal string).')
@@ -113,6 +158,15 @@ def calc(m,q,u):
             val=max(x['value'] for x in candidates)
             ans['h']=next(x['h'] for x in candidates if x['value']==val)
             return exact(val,'Theorem 11, integer optimum')
+        if d>=7 and candidates:
+            best=max(candidates,key=lambda x:x['value'])
+            if quadratic(S-64,-64,d)>=0:
+                ans['h']=best['h']
+                return exact(best['value'],'Theorem 19, uniform size threshold')
+            cert=integer_certificate(d,S,best['p'])
+            if cert is not None:
+                ans.update(h=best['h'],certificate=cert)
+                return exact(best['value'],'Theorem 19, local integer certificate')
     assert lo<=hi,(ans,lo,hi)
     if lo==hi:return exact(lo,'matching bounds')
     return dict(ans,status='bounds',lower=lo,upper=hi,reason='unresolved by these sufficient conditions',

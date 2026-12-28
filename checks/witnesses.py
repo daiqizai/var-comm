@@ -64,7 +64,7 @@ def brute_large():
         for m in [2**40,2**48+1,2**48,2**57-1]:
             for u in [F(1,4),F(1,2),F(7,8),F(999,1000),F(1,3),F(rng.randrange(251,900),1000)]:
                 S=m*(1-u);ans=calc(m,q,u)
-                if ans['status']!='exact':continue
+                assert ans['status']=='exact',(m,q,u,ans)
                 with localcontext() as ctx:
                     ctx.prec=90
                     a=D(d).sqrt()
@@ -84,6 +84,9 @@ def brute_large():
                 if ans['reason'].startswith('Theorem 11'):
                     assert ans['h']==win
                     assert au-trials[win]<=F(50*(1+math.isqrt(d)+1),m*S)/4
+                elif ans['reason'].startswith('Theorem 19'):
+                    assert ans['h']==win
+                    assert au-trials[win]<=F(41*(2+math.isqrt(d)),40)/(m*S)
                 records.append(dict(m=m,q=q,u=str(u),h=win,comparisons=len(candidates),result=str(trials[win])))
     print('large',len(records),sum(i['comparisons'] for i in records),'comparisons',flush=True)
     save('large',records)
@@ -105,7 +108,7 @@ def main():
             m=2*(s+j)+1;u=1-F(s+j,m)
             r=calc(m,2*d+1,u)
             if r['reason'].endswith('contact'):continue
-            assert (r['status']=='exact')==(j>0),r
+            assert (r['status']=='exact')==(j>0 or d>=7),r
 if __name__=='__main__':
     if not __debug__:raise RuntimeError('assertions required')
     out=Path(sys.argv[1]);out.mkdir(exist_ok=True,parents=True)
