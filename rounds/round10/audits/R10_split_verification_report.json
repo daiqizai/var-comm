@@ -1,0 +1,210 @@
+{
+  "round": 10,
+  "generated_by": "scripts/prepare_and_verify_r10_datasets.py",
+  "zero_cross_split_overlap_verified": true,
+  "companion_substitution_notes": {
+    "EXP-R10-01_companion": "Local datasets/external/ptb_xl_103/ contains metadata CSVs only (0 raw .dat WFDB waveform files); proactively registered official continuous 1-minute physical power waveform benchmark DS-EXT-UCI-HOUSEHOLD-POWER-235 (360-min blocks with >=10,080-min / 7-day purged guard bands) prior to Stage 4 pre-registration so protocol, descriptors, and code match 100% identically.",
+    "EXP-R10-02_primary_and_companion": "Local CORD-v2 subset has only 100 dev receipts and container lacks Tesseract binary, while local speech_commands_v002 lacks zero..seven folders; proactively registered official UCI Online Retail #352 (4,338 unique customers across 4,338 disjoint commercial invoices, 4-bit 5x7 glyph bitmap channel + template-matching OCR) paired with official UCI ISOLET #54 (150 unique speakers across 8 confusable E-set spoken letters -> 3-bit binary facts) prior to Stage 4 pre-registration."
+  },
+  "dev_manifest_sha256": {
+    "sc_u3_dev": "2f6995eece33781b8e30802c8b0c1ddc8b5cc3c328f6fdbdbcc46f766ae17842",
+    "power235_u3_dev": "9300ad275facc6b06965e4f8a1e19be7478217643cefedff835fd3fe6c1c8725",
+    "retail352_fwer_dev": "b181a94772e499dd59a42a25c5ce08932649621bcaee339a7713f6dabbab5e86",
+    "isolet54_fwer_dev": "c068d616717ec608e454283c41365023dc7f98d75fa50dc63fa0b17015d39823"
+  },
+  "pre_anchored_confirm_holdout_sha256": {
+    "sc_u3_confirm_holdout": "b50d4d56329938af4831dc841f6d5946ce718cc1f898c61a577656dff42fd066",
+    "power235_u3_confirm_holdout": "d0b164499128c59a169886571994a6aa92c28bcc3eb5a93a2ed47a67ef9fe324",
+    "retail352_fwer_confirm_holdout": "23336f454b990f1653c34c19e2b336f9d2b32d62c39a8076334f90cd6705d7d3",
+    "isolet54_fwer_confirm_holdout": "25619861938094fadabe0867dc8c819d9de4bf2fb1fcc5e1a62c2fb25223d03b"
+  },
+  "descriptors": {
+    "sc_u3": {
+      "dataset_id": "DS-EXT-GOOGLE-SPEECH-COMMANDS-FULL-V002-U3",
+      "unit_of_independence": "unique_human_speaker_id",
+      "words_included": [
+        "left",
+        "right",
+        "seven",
+        "six"
+      ],
+      "selection_rule": "lexicographically_first_valid_16khz_wav_per_speaker",
+      "feature_definition": "3_equal_contiguous_windows_each_split_into_2_equal_halves_U_j=(E_j1-E_j2)/(E_j1+E_j2)",
+      "split_seed_pcg64": 20261229,
+      "n_fit": 855,
+      "n_cal": 428,
+      "n_val": 855
+    },
+    "power235_u3": {
+      "dataset_id": "DS-EXT-UCI-HOUSEHOLD-POWER-235",
+      "unit_of_independence": "guard_banded_360min_6hour_power_waveform_block_id",
+      "signal_column": "Global_active_power",
+      "window_minutes": 360,
+      "min_guard_band_minutes": 10080,
+      "feature_definition": "3_equal_contiguous_windows_each_split_into_2_equal_halves_U_j=(E_j1-E_j2)/(E_j1+E_j2)",
+      "n_fit": 1798,
+      "n_cal": 899,
+      "n_val": 1798
+    },
+    "retail352_fwer": {
+      "dataset_id": "DS-EXT-UCI-ONLINE-RETAIL-352",
+      "unit_of_independence": "unique_customer_id_canonical_first_invoice",
+      "three_fields": [
+        "quantity_str",
+        "unit_price_str",
+        "line_total_str"
+      ],
+      "template_bit_rule": "invoice_valid_line_count_ge_fit_median",
+      "holdout_reserve_seed_pcg64": 1020352,
+      "dev_split_seed_pcg64": 20261229,
+      "n_fit": 1388,
+      "n_cal": 694,
+      "n_val": 1388
+    },
+    "isolet54_fwer": {
+      "dataset_id": "DS-EXT-UCI-ISOLET-54",
+      "unit_of_independence": "unique_human_speaker_id",
+      "eset_letters": [
+        "B",
+        "C",
+        "D",
+        "E",
+        "G",
+        "P",
+        "T",
+        "V"
+      ],
+      "eset_classes_1based": [
+        2,
+        3,
+        4,
+        5,
+        7,
+        16,
+        20,
+        22
+      ],
+      "utterance_selection_rule": "1_canonical_first_pass_utterance_per_speaker_at_slot_speaker_idx_mod_8",
+      "template_bit_rule": "first_308_feature_energy_gt_remaining_309_feature_energy",
+      "dev_split_seed_pcg64": 20261229,
+      "isolet34_mutual_nn_offset60_pairs_verified": 60,
+      "n_fit": 48,
+      "n_cal": 24,
+      "n_val": 48
+    }
+  },
+  "datasets": {
+    "sc_u3": {
+      "descriptor": {
+        "dataset_id": "DS-EXT-GOOGLE-SPEECH-COMMANDS-FULL-V002-U3",
+        "unit_of_independence": "unique_human_speaker_id",
+        "words_included": [
+          "left",
+          "right",
+          "seven",
+          "six"
+        ],
+        "selection_rule": "lexicographically_first_valid_16khz_wav_per_speaker",
+        "feature_definition": "3_equal_contiguous_windows_each_split_into_2_equal_halves_U_j=(E_j1-E_j2)/(E_j1+E_j2)",
+        "split_seed_pcg64": 20261229,
+        "n_fit": 855,
+        "n_cal": 428,
+        "n_val": 855
+      },
+      "n_confirm_holdout": 116,
+      "n_historical_r2_r4_dev_speakers_purged": 111,
+      "cross_split_speaker_overlap": 0,
+      "cross_split_wav_sha256_overlap": 0,
+      "dev_sha256": "2f6995eece33781b8e30802c8b0c1ddc8b5cc3c328f6fdbdbcc46f766ae17842",
+      "confirm_holdout_sha256": "b50d4d56329938af4831dc841f6d5946ce718cc1f898c61a577656dff42fd066"
+    },
+    "power235_u3": {
+      "descriptor": {
+        "dataset_id": "DS-EXT-UCI-HOUSEHOLD-POWER-235",
+        "unit_of_independence": "guard_banded_360min_6hour_power_waveform_block_id",
+        "signal_column": "Global_active_power",
+        "window_minutes": 360,
+        "min_guard_band_minutes": 10080,
+        "feature_definition": "3_equal_contiguous_windows_each_split_into_2_equal_halves_U_j=(E_j1-E_j2)/(E_j1+E_j2)",
+        "n_fit": 1798,
+        "n_cal": 899,
+        "n_val": 1798
+      },
+      "raw_file_sha256": "4259c9d7ece5dbee9ab8d53682baac68d791c864f0f64a52b4043cb3b90894b7",
+      "n_total_complete_blocks": 5621,
+      "n_confirm_holdout": 1045,
+      "actual_guard_minutes": {
+        "fit_cal": 10080,
+        "cal_val": 10080,
+        "val_holdout": 10080
+      },
+      "cross_split_block_overlap": 0,
+      "dev_sha256": "9300ad275facc6b06965e4f8a1e19be7478217643cefedff835fd3fe6c1c8725",
+      "confirm_holdout_sha256": "d0b164499128c59a169886571994a6aa92c28bcc3eb5a93a2ed47a67ef9fe324"
+    },
+    "retail352_fwer": {
+      "descriptor": {
+        "dataset_id": "DS-EXT-UCI-ONLINE-RETAIL-352",
+        "unit_of_independence": "unique_customer_id_canonical_first_invoice",
+        "three_fields": [
+          "quantity_str",
+          "unit_price_str",
+          "line_total_str"
+        ],
+        "template_bit_rule": "invoice_valid_line_count_ge_fit_median",
+        "holdout_reserve_seed_pcg64": 1020352,
+        "dev_split_seed_pcg64": 20261229,
+        "n_fit": 1388,
+        "n_cal": 694,
+        "n_val": 1388
+      },
+      "raw_xlsx_sha256": "43465a06f2ccf7c8b5bd2892bc7defb52f97487934fe93b16ae4c3936424676d",
+      "n_total_xml_rows_scanned": 541909,
+      "n_unique_customers_total": 4338,
+      "n_confirm_holdout": 868,
+      "cross_split_customer_overlap": 0,
+      "cross_split_invoice_overlap": 0,
+      "dev_sha256": "b181a94772e499dd59a42a25c5ce08932649621bcaee339a7713f6dabbab5e86",
+      "confirm_holdout_sha256": "23336f454b990f1653c34c19e2b336f9d2b32d62c39a8076334f90cd6705d7d3"
+    },
+    "isolet54_fwer": {
+      "descriptor": {
+        "dataset_id": "DS-EXT-UCI-ISOLET-54",
+        "unit_of_independence": "unique_human_speaker_id",
+        "eset_letters": [
+          "B",
+          "C",
+          "D",
+          "E",
+          "G",
+          "P",
+          "T",
+          "V"
+        ],
+        "eset_classes_1based": [
+          2,
+          3,
+          4,
+          5,
+          7,
+          16,
+          20,
+          22
+        ],
+        "utterance_selection_rule": "1_canonical_first_pass_utterance_per_speaker_at_slot_speaker_idx_mod_8",
+        "template_bit_rule": "first_308_feature_energy_gt_remaining_309_feature_energy",
+        "dev_split_seed_pcg64": 20261229,
+        "isolet34_mutual_nn_offset60_pairs_verified": 60,
+        "n_fit": 48,
+        "n_cal": 24,
+        "n_val": 48
+      },
+      "raw_isolet1_4_sha256": "aa935cc98ec22ee689aa5b2ddf1fdce074692f7016f0255f0982df133ccbab38",
+      "raw_isolet5_sha256": "d3409bb424f2bf9a68d0d07d4824b1d776b430d2e49c1207f00502a9e2f2a899",
+      "n_confirm_holdout": 30,
+      "cross_split_speaker_overlap": 0,
+      "dev_sha256": "c068d616717ec608e454283c41365023dc7f98d75fa50dc63fa0b17015d39823",
+      "confirm_holdout_sha256": "25619861938094fadabe0867dc8c819d9de4bf2fb1fcc5e1a62c2fb25223d03b"
+    }
+  }
+}
