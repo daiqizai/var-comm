@@ -1,21 +1,46 @@
 \section{Introduction}
-\IEEEPARstart{A}{n} instrument must send a mandatory payload. Its receiver also wants an immediate decision and, for some inputs, an exact record for later use. A single status value says that the record is missing. Should every message with that status lead to the same decision once the mandatory fields are fixed?
+\IEEEPARstart{A}{n} instrument reports a mandatory payload and recommends an immediate action. Occasionally the receiver also needs an exact record for later use. If that record is missing, should all messages with the same payload lead to the same action?
 
-Consider two equally likely payloads and four available words. One payload has a constant decision and five equiprobable records. On the other payload the record probabilities are proportional to $(2,1,1,1,1)$ and the actions are $(0,1,1,2,2)$. Give the first payload one word. Use the remaining three to declare the most likely record and to distinguish the other two actions without declaring their records. This attains zero decision error with delivery probability $1/6$. A receiver with a single fallback on every payload supporting a declaration loses at least $1/18$ in agreement even with shared randomness and permission to change which records it delivers. In particular, the comparison survives optimizing the fallback and moving the declarations.
+Consider a receiver with a single fallback decision for each payload on which it offers record delivery. A payload on which it offers no records can use all available messages to convey actions. When no records are required, the receiver can always use this freedom. The restriction costs nothing. Now require delivery with probability only $1/q$, where $q$ is the number of possible records. Can the cost stay large as this requirement tends to zero?
 
-\subsection{The question and the answer}
-We study this difference at the same hard word budget and the same \emph{minimum} probability of an exact record. The cap is a property of the interface. For example, a module that sees only the mandatory fields and a null record on a payload that supports recording has one fallback. A local tag with $K$ values can distinguish at most $K$ fallback decisions there. A payload that never supports a declaration can be routed to an unrestricted action decoder. We grant both systems that freedom. All tag information must fit in the counted word. If the application already uses arbitrary distinct fallback actions it belongs to the unrestricted class.
+It can. With just two equally likely payloads and four codewords, a single fallback can cost exactly one decision in eight. For each $q\ge16$ we give one full-support source on which the excess error rises from zero to $1/8$ when the quota changes from zero to $1/q$. Both receivers can redesign the entire code, choose different records to deliver and randomize over codebooks. The source stays fixed in this comparison.
 
-The following results describe the cost of this restriction.
-\begin{itemize}
-\item A strict loss needs at least $2K+3$ record values, $K+1$ words beyond compulsory recovery and $K+1$ actions. A full-support example reaches all three thresholds simultaneously.
-\item For one fallback we obtain the exact worst loss for uniform mandatory payloads and an even number of extra words up to twice the number of payloads, given three available actions. A change in the answer between one and two affected rows comes from redistributing words across rows. With one extra word per payload on average, the worst loss approaches a quarter of all decisions as the record alphabet grows.
-\item For arbitrary caps we give a finite upper bound, constructions attaining it in balanced cases and the exact large-alphabet limit for any fixed marginal and budget. The limiting optimization allocates words among payloads. We also determine the limit for arbitrary caps at fixed positive delivery.
-\item With one fallback and twice as many words as uniform payloads, we approximate the worst loss at \emph{every} quota within $1.5/m$, where $m$ is the number of payloads. This resolves a discontinuity. With $q$ record values, the limiting loss for large alphabets is zero at quota zero, $1/8$ at quota $1/q$ and $3/16$ at quota $2/q$.
-\item At finite sizes we give an exact interval around the loss peak and identify which quotas on the final line can attain it, subject to explicit size conditions. In the final regime, when $m(1-u)$ is sufficiently large relative to $\sqrt q$, the exact answer is a maximum over at most two integers. A local test also works at smaller sizes, including 100 payloads and 16 records at $u=1/4$. The law of the source constrains all shared draws simultaneously.
-\item When the total conditional erasure allowance is at most one, the exact answer is independent of the number of record values above the separation threshold. The worst loss falls quadratically to zero. We also solve every quota for two payloads and five through fourteen records, and give an additional interval for odd numbers of payloads. At twelve to fourteen records an extra regime interrupts the initial line. For a binary payload and any $q\ge5$, every quota $u\ge1/q$ is solved. The limiting curve on the $1/q$ scale survives even when the payload alphabet stays binary.
-\end{itemize}
-The single-fallback constructions use three actions. The upper bounds permit larger alphabets. A packet replay then asks a narrower question. Does allowing more fallback actions help \emph{fitted} codes when the same records are actually delivered? We repeat the comparison without a receiver cache and separate the effect of selecting which records to deliver. The data show how soon ordinary retransmissions erase the opportunity. Neither the extremal laws nor the service weights are fitted to each other.
+\begin{figure}[!t]
+\centering
+\ifdim\columnwidth>300pt
+\includegraphics[width=.73\columnwidth]{figs/four_words.pdf}
+\else
+\fig{four_words}
+\fi
+\caption{Four codewords suffice for an exact gap of $1/8$. A. Each box is one word. A1 denotes payload A and decision 1. Filled boxes also deliver a record. In Low, payload A has no declarations and can use two erasure decisions. In High, declaring records leaves it one. B. On the same source with $q=20$, mixing Low and High equally attains the single-fallback optimum at $5\%$ delivery. The joint code makes no errors there. The vertical difference is in percentage points.}
+\label{fig:four}
+\end{figure}
+
+\subsection{Why rare delivery can change many decisions}
+A record may be rare even when its payload is common. Declaring that record changes the rule for \emph{all} missing records under the same payload in that codebook. Two other messages could still distinguish two large groups of inputs, but the fallback rule forces them to produce the same action. Figure~\ref{fig:four} shows why even the freedom to move declarations to another payload has a price. The four-word calculation below proves optimality on this source.
+
+\subsection{From one source to the worst case}
+We ask how much agreement with the sender is lost at a prescribed minimum delivery probability $u$. In the main setting the mandatory payload has $m$ equally likely values, there are $2m$ codewords per draw and at least three actions. The example gives a lower bound on the worst cost at $u=1/q$. Is one eighth the right scale, and does it depend on having just two payloads?
+
+Section~\ref{sec:profile} gives a precise answer in Theorem~\ref{th:profile}. At $u=1/q$, as $q$ grows, the worst excess error for a fixed $m$ tends to
+\[
+ \begin{cases}
+ 1/8 & m\text{ even},\\
+ (1-1/m^2)/8 & m\text{ odd}.
+ \end{cases}
+\]
+The limit is $1/8$ for two payloads, drops to $1/9$ for three and returns to $1/8$ for four. The difference is visible even before taking a limit. For every $q\ge217$ the worst cost for three payloads is strictly below that for either two or four. A row that spends three words must leave some other row with just one. Counting these pairs in each book gives the odd-payload correction.
+
+More generally, let $qu\to z<\infty$. For every even $m$, and also as $m\to\infty$, the limiting worst cost is
+\[
+ \begin{cases}
+ z/8 & 0\le z\le1,\\
+ 1/4-1/(8z) & 1\le z<\infty .
+ \end{cases}
+\]
+Doubling a vanishing quota from $1/q$ to $2/q$ raises this limit from $1/8$ to $3/16$. The worst source may vary with the quota. At each fixed alphabet size shared randomization gives continuous loss curves. Here the quota interval over which the change occurs shrinks as the record alphabet grows.
+
+Three questions organize the analysis. When can a fallback cap first matter? Theorem~\ref{th:threshold} gives the exact alphabet and budget thresholds. What is the cost when the quota is specified? We separate optimization over quotas from the loss at a given quota and identify where finite word counts change the answer. Finally, does the distinction matter on measured sources? We compute exact optima on small tables, then compare fitted receivers with identical record declarations in packet replay. The replay measures agreement with a sender and separately checks activity labels.
 
 \subsection{Related work}
 Joint fidelity criteria are established in goal-oriented communication \cite{stavrou}. Yang et al.\ \cite{yang} analyze finite-block coding of an observed and a hidden source under two distortion criteria. Wang et al.\ \cite{wang} combine reconstruction, perception and classification, and Liu et al.\ \cite{liu} quantify the cost of classifying a composite source before compression. In the present problem the sender knows the target action exactly. The auxiliary sensor in our experiment is evaluated after coding. It does not determine which records are sent.
@@ -36,7 +61,7 @@ In a $K$-restricted code, for each row with at least one declaration,
  \big|\{\widehat D(x,z):\widehat Z(x,z)=\er\}\big|\le K,
  \quad K\ge1 .
 \end{equation}
-Call $K=1$ a switch. A joint code has no cap. In either class the parties may draw a complete deterministic codebook using shared randomness independent of $(X,Z)$. Each draw obeys the word budget and any cap. All expectations include this draw. Input-dependent signaling of the draw is excluded.
+Call $K=1$ a switch. A joint code has no cap. For instance, a decision module that sees only the recovered payload and a null record on supported erasures implements a switch. A tag with $K$ values can convey up to $K$ choices there. All information used to select the action must fit in the counted word and the shared context. In either class the parties may draw a complete deterministic codebook using shared randomness independent of $(X,Z)$. Each draw obeys the word budget and any cap. All expectations include this draw. Input-dependent signaling of the draw is excluded.
 
 For a feasible delivery quota $u$, let $L_K(u)$ and $L_{\J}(u)$ be the minimum losses subject to $U\ge u$. Both classes have the same delivery range up to downward closure, since any joint code can keep all declarations and merge all erasure words within each row. Set
 \begin{align}
@@ -44,3 +69,5 @@ For a feasible delivery quota $u$, let $L_K(u)$ and $L_{\J}(u)$ be the minimum l
  \worst_K(\pi,q,B,a)&=\sup_{P_{Z|X},f,u}\adv_K(u).
 \end{align}
 The supremum includes all feasible quotas. A formula for it describes an adversarial source and a quota chosen together. Our results concern agreement with $D$. Agreement with an external label is a separate measurement.
+
+\input{four_words}

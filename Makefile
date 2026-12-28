@@ -13,12 +13,12 @@ export MPLCONFIGDIR := $(BUILD)/matplotlib
 help:
 	@echo 'make smoke       Check exact examples and the four manuscript extracts (stdlib)'
 	@echo 'make check       Also recompute theory tables, verify packet evidence and test C++'
-	@echo 'make theory      Recompute the nineteen finite-size result files'
+	@echo 'make theory      Recompute the twenty-one finite-size result files'
 	@echo 'make validate    Check the bundled numerical results without fitting classifiers'
 	@echo 'make decoder     Build and test the standalone eight-byte receiver'
 	@echo 'make reproduce   Refit all packet models and compare with the reference results'
 	@echo 'make replay      Refit only the fixed-slot experiment'
-	@echo 'make figures     Draw all four figures in .build/figs'
+	@echo 'make figures     Draw all five figures in .build/figs'
 	@echo 'make paper       Compile both article formats in .build/paper'
 	@echo 'make notes       Rebuild the Chinese PDF and interactive HTML in .build (FONT_DIR required)'
 	@echo 'make notes-pdf   Also test the offline demo in Chromium and print the replay PDF'
@@ -45,6 +45,7 @@ replay:
 
 figures:
 	@mkdir -p "$(BUILD)/figs"
+	"$(VAR_PY)" -B proofs/plot_four_words.py "$(BUILD)/figs"
 	"$(VAR_PY)" -B replication/tools/plots.py replication/trial replication/math "$(BUILD)/figs"
 	"$(VAR_PY)" -B replication/extension/tools/plot.py "$(BUILD)/figs"
 

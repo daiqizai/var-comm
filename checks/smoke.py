@@ -3,6 +3,8 @@ from fractions import Fraction
 from pathlib import Path
 
 from exact import calc
+from four_words import verify, loss
+from quota_scale import profile, band
 
 ROOT = Path(__file__).resolve().parents[1]
 PAPER = ROOT / "proofs"
@@ -68,6 +70,25 @@ def main():
     check(open_case["status"] == "bounds" and open_case["lower"] < open_case["upper"],
           "The unresolved case should return an interval")
     print("Checked rational and algebraic examples, two-payload coverage and an unresolved interval.")
+
+    for size in (16, 17, 20, 65536):
+        joint, switch = verify(size, exhaustive=False)
+        gap = loss(switch, size, Fraction(1))-loss(joint, size, Fraction(1))
+        check(gap == Fraction(1, 8), f"Fixed four-word source at q={size}")
+        check(calc(2, size, Fraction(1, size))["lower"] > gap,
+              "For these examples the finite worst gap is strictly larger")
+    print("Checked the fixed source separately from the supremum.")
+
+    for m in range(2, 18):
+        expected = Fraction(1, 8) - Fraction(m%2, 8*m*m)
+        check(profile(m, 1) == expected, f"Odd/even limit at m={m}")
+    for q in (217, 256, 65536):
+        three = calc(3, q, Fraction(1, q))
+        four = calc(4, q, Fraction(1, q))
+        check(three['upper'] < min(Fraction(1,8), four['lower']), "Theorem 23, finite dip")
+        check(three["status"] == four["status"] == "bounds", "Only intervals are certified")
+        check(band(3, q, Fraction(1, q))[1] == Fraction(1,9), "Theorem 23, three rows")
+    print("Checked the parity correction and a strict finite comparison at q >= 217.")
 
     sources = {
         "results.csv": "results.csv",

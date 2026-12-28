@@ -8,11 +8,13 @@ from math import isqrt
 import json,sys
 
 if __package__:
+    from .quota_scale import band
     from .even import even_pair
     from .low import low_pair
     from .slope import larger_pair
     from .finite import terminal, initial, two_payloads
 else:
+    from quota_scale import band
     from even import even_pair
     from low import low_pair
     from slope import larger_pair
@@ -175,6 +177,11 @@ def calc(m,q,u):
             if cert is not None:
                 ans.update(h=best['h'],certificate=cert)
                 return exact(best['value'],'Theorem 19, local integer certificate')
+    if q>=16 and u<=F(1,4):
+        left,center,right=band(m,q,u)
+        if left>lo or right<hi:
+            ans['quota_scale']=dict(theorem=23,lower=left,profile=center,upper=right)
+            lo,hi=max(lo,left),min(hi,right)
     assert lo<=hi,(ans,lo,hi)
     if lo==hi:return exact(lo,'matching bounds')
     return dict(ans,status='bounds',lower=lo,upper=hi,reason='unresolved by these sufficient conditions',

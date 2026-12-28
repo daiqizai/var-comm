@@ -1,5 +1,5 @@
-\section{The last unit of erasure and other finite regimes}\label{sec:terminal}
-Return to uniform payloads, $N=2m$, $q\ge5$, $a\ge3$ and a single fallback. We take $m\ge2$. Close to full delivery, the exact answer loses all dependence on the record alphabet. Recall $S=m(1-u)$.
+\section{What changes with a finite number of payloads?}\label{sec:terminal}
+Return to uniform payloads, $N=2m$, $q\ge5$, $a\ge3$ and a single fallback. We take $m\ge2$. Two ends of the curve test the uniform approximation. Near full delivery, the last unit of erasure obeys a quadratic law. Near zero, the number of payloads matters even in the limit. Theorem~\ref{th:profile} at the end of this section gives the general answer and has a self-contained price argument using Theorem~\ref{th:upper}. Recall $S=m(1-u)$.
 
 \begin{theorem}[Last unit of erasure]\label{th:terminal}
 For $0\le S\le1$,
@@ -172,8 +172,41 @@ For $0\le T<Z(\beta)$,
 An additional lower bound with two actions on the supplier row is given in Appendix~\ref{ap:slope}.
 \end{theorem}
 
-Together with the central and higher intervals, this gives an exact answer for two payloads at \emph{every} $q\ge5$ and $u\ge1/q$. For instance $q=17$ gives $W_1(1/17)=135/1054$. At $q=65\,536$ we obtain $W_1(1/q)\simeq0.12500095361$. The following consequence removes the growth requirement on the payload alphabet in \eqref{eq:critical} for this case.
+Together with the central and higher intervals, this gives an exact answer for two payloads at \emph{every} $q\ge5$ and $u\ge1/q$. For instance $q=17$ gives $W_1(1/17)=135/1054$. At $q=65\,536$ we obtain $W_1(1/q)\simeq0.12500095361$. The following consequence shows that the full-support construction in Section~\ref{sec:four} is asymptotically extremal at $u=1/q$. Its other operating points need not be extremal.
 
 \begin{cor}[A fixed binary payload]\label{cor:binary}
 For $m=2$, $q\to\infty$ and $qu\to z<\infty$, the limit in \eqref{eq:critical} holds unchanged. For $qu\to\infty$ and $u\to0$ the limit is $1/4$.
 \end{cor}
+
+\subsection{Why three payloads differ from two and four}\label{sec:profile}
+The example in Fig.~\ref{fig:four} spends three words on one payload and just one on the other. With more payloads the encoder can move words between pairs, even across a shared mixture of books. The next result accounts for this freedom. At $u=1/q$ the limiting worst loss drops from $1/8$ for two payloads to $1/9$ for three, then rises to $1/8$ for four.
+
+\begin{theorem}[Vanishing quotas for any payload count]\label{th:profile}
+Let $k=\lfloor m/2\rfloor$, $\rho=m-2k$ and $T=mqu$ in this subsection. Define
+\[
+ G_m(T)=\begin{cases}
+ T/8 & 0\le T\le 2k,\\[2pt]
+ \dfrac k2\left(1-\dfrac{k}{T}\right) & 2k\le T\le 3k,\\[4pt]
+ \dfrac{(m+k)(T-k)}{6(T+\rho)} & T\ge 3k.
+ \end{cases}
+\]
+For $q\ge16$ and $0\le u\le1/4$,
+\[
+ \begin{cases}
+ -2/q & T<2k,\\
+ -u-1/q & T\ge2k
+ \end{cases}
+ \ \le\ W_1(u)-G_m(T)/m\ \le\ u .
+\]
+Thus the approximation error vanishes as $q\to\infty$ and $u\to0$, uniformly in $m\ge2$. In particular for each fixed $m$,
+\[
+ \lim_{q\to\infty} W_1(1/q)
+ =\frac18\left(1-\frac{\rho}{m^2}\right).
+\]
+\end{theorem}
+
+For every even $m$ the last two formulas coincide and $G_m(mz)/m$ reduces to \eqref{eq:critical}. For odd $m$, an unpaired row can first be used to convey decisions alone. Above $T=3k$ a group of three rows becomes useful. At $qu\to\infty$, $u\to0$ the limit for fixed $m$ is $1/4-\rho/(12m)$.
+
+The bounds already separate finite problems. For $q>216$ at $u=1/q$, three payloads give at most $1/9+1/q$, strictly below $1/8-2/q$, a lower bound for both two and four. Each comparison uses twice as many words as payloads. This concerns worst cases across different source classes.
+
+Appendix~\ref{ap:profile} gives a direct proof. A violation needs at least two extra words, so some other row has none. Moving a word to that row buys at least $1/q$ conditional delivery. Accounting for this option and for retaining the word gives a bound at a common price across the entire mixture. This last step matters because the displayed function has an upward change in slope at $3k$ for odd $m$.

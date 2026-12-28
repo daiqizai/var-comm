@@ -10,13 +10,15 @@ from reportlab.lib.colors import HexColor
 here=Path(__file__).resolve().parent
 sys.path.insert(0,str(here.parent/'checks'))
 from exact import calc,phi,show
+from four_words import verify,loss
+from quota_scale import profile
 fonts=Path(sys.argv[1])
 for name,filename in [('reg','z430.ttf'),('bold','z680.ttf')]:
     fm.registerFont(TTFont(name,str(fonts/filename)))
 W,H=A4; L=43;R=W-L
 ink='#152940';teal='#006B68';accent='#B44420';gray='#516678';line='#CFDADF';wash='#EDF6F5';paper='#FFFFFF'
 pdf=Canvas(sys.argv[2],pagesize=A4,invariant=1,pageCompression=1)
-pdf.setTitle('缺档时只给一种判决，有限规模下会损失多少？')
+pdf.setTitle('极低留档率下，缺档时只给一种判决会损失多少？')
 pdf.setAuthor('研究工作稿 · 待独立复核')
 def text(x,y,s,size=10.7,col=ink,b=False,align='left'):
     font='bold' if b else 'reg'
@@ -41,9 +43,94 @@ def title(i,sub,heading):
     text(L,91,heading,22.8,ink,True)
     rule(L,791,R,791)
     text(L,810,'研究工作稿     2026.12.28     ·     推导与复算均有 AI 辅助，待独立审阅',8.4,gray)
-    text(R,810,'0%d    /    04'%i,9,teal,True,'right')
+    text(R,810,'0%d    /    06'%i,9,teal,True,'right')
 def h(y,s):text(L,y,s,14,ink,True)
 def formula(y,s):text(L+14,y,s,11.6,teal,True)
+def lead_page():
+    title(1,'图 1   /   推论 22','只要求留档 5%，为何会多错 12.5 个百分点？')
+    para(120,['主字段 A、B 各占一半，必须无误传回。接收端还要立即复现发送端的判决。辅助记录可以',
+              '缺档，留档时必须完全正确。每本码书只有四个码字，双方可以预先随机选用一本。'])
+    box(L,158,R-L,56,wash)
+    text(L+12,180,'单一默认判决的规则',11,teal,True)
+    text(L+12,200,'A、B 各占一行。某行能留档时，该行缺档只能给一种判决。整行不留档时可给多种判决。',10.4)
+    h(248,'同一张信源表，三本码书')
+    para(272,['每行有 20 种记录。A 行中，一条占 10% 的记录对应判决 0，判决 1 和 2 各占 45%。',
+              '在 B 行，20 种记录等概率，判决全是 0。下表的留档率和错误率均按全部输入计算。'])
+    joint,switch=verify(20,exhaustive=False)
+    rows=[('联合码',teal,['A0','A1','A2','B0'],{0},joint,F(1)),
+          ('低留档码',accent,['A1','A2','B0','B0'],{2},switch,F(1,2)),
+          ('高留档码',accent,['A0','A1','A2','B0'],{0,1},switch,F(3,2))]
+    assert [loss(front,20,r) for *_,front,r in rows]==[0,F(1,20),F(1,5)]
+    assert loss(switch,20,F(1))-loss(joint,20,F(1))==F(1,8)
+    for x,s in [(L+4,'码书'),(L+113,'四个码字分别传回的主字段和判决'),(R-119,'留档率'),(R-45,'错误率')]:
+        text(x,320,s,9.6,gray)
+    rule(L,330,R,330)
+    for j,(label,color,words,declared,front,r) in enumerate(rows):
+        y=354+33*j
+        text(L+4,y,label,11,color,True)
+        for i,word in enumerate(words):
+            x=L+89+58*i
+            box(x,y-16,50,22,ink if i in declared else wash)
+            text(x+25,y-1,word,11.2,paper if i in declared else ink,True,'center')
+        text(R-94,y,f'{float(100*r/20):g}%',10.8,ink,True,'right')
+        text(R-17,y,f'{float(100*loss(front,20,r)):g}%',10.8,ink,True,'right')
+    rule(L,435,R,435)
+    text(L,454,'A1 表示主字段 A 和判决 1。深色码字还原一条记录，浅色码字表示缺档。',9.6,gray)
+    h(492,'留档的记录很少，受影响的判决却很多')
+    para(516,['联合码留住 A 行的特殊记录，用另两个码字区分两大组，判决全对。单一默认判决下，若在',
+              'A 行留档，缺档时只能照顾一个大组。高留档码多留下一条占 5% 的记录，仍会错过 40% 的',
+              'A 行输入。若改在 B 行留档，A 行只剩两个码字，低留档码只好放弃特殊记录的判决。'])
+    box(L,576,R-L,53,wash)
+    text(L+12,597,'低、高留档码各用一半。平均留档率为 5%，最低错误率为 (5% + 20%) / 2 = 12.5%。',10.7,teal,True)
+    text(L+12,616,'论文第一节证明，换别的留档记录或混合更多码书也无法再降。取消留档要求，两者均能全对。',9.7)
+    h(664,'这一个例子离最坏情况有多远？')
+    para(689,['对每个 q ≥ 16 都有一张这样的表。最低留档率为 1/q 时，差距恰好是 1/8。两行模型对',
+              '所有信源取最坏值，q = 17 时约为 12.8083 个百分点，随着 q 增大也趋于 12.5 个百分点。'])
+    para(739,['在三个运动数据集上，无缓存报文回放的首次尝试中，相比为每人从六种对照中事后选出的最佳',
+              '方案，联合码每千次查询少约 2.38 至 3.55 次判决不一致。活动识别准确率需另作比较。'],9.8,16,L,gray)
+    pdf.showPage()
+def parity_page():
+    title(2,'定理 23   /   附录 M','从两行到三行，为何最坏损失反而下降？')
+    para(120,['把主字段扩展到 m 个等概率的取值，每个取值对应一行。每本码书有 2m 个码字。固定最低',
+              '留档率 u = 1/q，分别在每种规模下对所有信源取最坏值，记作 W。'])
+    box(L,158,R-L,58,wash)
+    text(L+12,180,'当记录种数 q 趋于无穷，偶数行的 W 趋于 1/8，奇数行的 W 趋于 (1 − 1/m²) / 8。',11,teal,True)
+    text(L+12,201,'例如两行和四行的极限都是 12.5 个百分点，三行为 11.1111 个百分点，五行为 12 个百分点。',10.2)
+    h(251,'记录为 16 位时，已经能看出差异')
+    for x,s in [(L+4,'行数 m'),(L+95,'极限值'),(L+211,'q = 65,536 时的有限规模结果'),(R-69,'结果类型')]:
+        text(x,280,s,9.6,gray)
+    rule(L,291,R,291)
+    q=65536
+    for i,m in enumerate(range(2,7)):
+        y=313+29*i
+        result=calc(m,q,F(1,q))
+        lo,hi=result['lower'],result['upper']
+        col=accent if m%2 else teal
+        text(L+7,y,str(m),11,col,True)
+        text(L+96,y,str(profile(m,1)),11,col,True)
+        if result['status']=='exact_algebraic':
+            value=f"约 {100*float(lo):.6f}"
+            status='代数精确值'
+        else:
+            assert result['status']=='bounds'
+            value=f"{math.floor(lo*10**7)/10**5:.5f} 至 {math.ceil(hi*10**7)/10**5:.5f}"
+            status='上下界'
+        text(L+211,y,value,10.6,ink,True)
+        text(R-69,y,status,9.8,gray)
+        rule(L,y+9,R,y+9)
+    text(L,460,'有限规模结果以百分点计，区间向外舍入。极限值以概率计。两行的代数精确值由定理 21 给出。',9.5,gray)
+    h(500,'多用一个码字，就要有一行少用一个')
+    para(525,['主字段必须无误传回，所以每行至少占一个码字。某行既留档，又用两种判决区分缺档输入，',
+              '就至少要占三个码字。于是，必有另一行只能占一个。若把码字挪到后者，至少可以留住它',
+              '最常见的一条记录。上界证明比较了挪与不挪的代价，而且允许每本码书采用不同的配对。'])
+    para(596,['偶数行可以全部配对。奇数行多出的一行还能传递判决，但在配额 1/q 下无法再组成一对。',
+              '只要 q ≥ 217，三行的上界就低于两行与四行的下界。这个门槛是充分条件。'])
+    h(662,'配额继续提高时，三行可以合用')
+    para(687,['令 k 为 m/2 的整数下取整，T = mqu。最坏损失的近似公式在 2k 和 3k 处分段。超过 3k 后，',
+              '奇数行的构造把一对和余下的一行合为三行，让其中一行区分三种缺档判决。定理 23 给出',
+              '各段误差界，适用于 q ≥ 16、u ≤ 1/4。它还没有给出所有有限规模参数下的精确最坏值。'],10.3,17)
+    text(L,765,'可复算例子     python checks/exact.py 3 65536 1/65536',10.1,teal,True)
+    pdf.showPage()
 def chart():
     x1=81;x2=R-15;y1=259;y2=425
     def X(u):return x1+(x2-x1)*(u-.07)/.03
@@ -83,7 +170,7 @@ def chart():
     text(x,415,'u = 1/12',9.5,gray,True,'center')
     pdf.setDash(1.5,2);rule(x,b+4,x,401,gray,.6);pdf.setDash()
 def page1():
-    title(1,'定理 8 复核  /  命题 10','两行就能看出有限规模的影响')
+    title(3,'定理 8 复核  /  命题 10','最坏值会偏离大规模近似')
     para(120,['同样的码字预算和最低留档率下，如果一行里有记录可以留档，那么该行缺档时只允许给出',
               '一种判决，最多会多错多少？这里比较双方重新优化后的结果，取所有允许信源中的最坏值。'])
     box(L,158,R-L,49,wash)
@@ -92,9 +179,9 @@ def page1():
     chart()
     para(487,['图中只画了已证明的局部区间。两条曲线在约 9.14% 的留档率处接合。数值表示相对不限制',
               '缺档判决数量时，限制为一种判决所引入的额外错误。'],9.4,15,L,gray)
-    h(540,'为什么这次能说“最坏”')
-    para(564,['上一版给出一张损失为 1/9 的信源表。这证明直接套用渐近曲线会低估损失，但当时没能',
-              '排除另一张表上的损失更大。新证明先给任意信源表统一上界，再由同一张表取到它。'])
+    h(540,'怎样证明没有另一张表更差')
+    para(564,['一张信源表的损失达到 1/9，已经足以说明大规模曲线会低估损失。要确定最坏值，还需',
+              '证明所有信源表上的损失都不超过 1/9。命题 10 给出这一上界，下面的信源表恰好取等。'])
     para(615,['第一行的 11 种记录等概率，判决相同。第二行的权重是 2 和十个 1，归一化后总质量为 1。',
               '权重为 2 的记录独占一种判决，其余记录每五个共享一种。共四个码字，第一行只用一个，',
               '第二行用三个，恰能留住高权重记录并区分另两种判决。'])
@@ -104,7 +191,7 @@ def page1():
               '的目标计算。这些最坏值不能当作实测数据上的收益。'],10.3,17)
     pdf.showPage()
 def page2():
-    title(2,'定理 9、11、19','哪些参数已经有精确答案')
+    title(4,'定理 9、11、19','哪些参数已经有精确答案')
     para(121,['设 d 是 (q − 1)/2 的整数下取整，b = √d，S = m(1 − u)。以下假定 q ≥ 5。用一个函数',
               '表示在一行中以概率 p 留住关键记录所对应的最坏损失。'])
     box(L,157,R-L,36,wash);formula(180,'ψ(p) = (d − 1)p(1 − p) / [1 + (2d − 1)p]')
@@ -145,8 +232,8 @@ def page2():
               '这个数，就会拉大损失与上界的差距。由此可以排除其余整数。'],10.3,17)
     pdf.showPage()
 def page3():
-    title(3,'证明审计  /  可复算结果','定理 8 的复核结论与证据边界')
-    para(120,['逐段重推后，未发现必须更改定理 8 结论的问题。旧式适用于全部留档率，误差在概率',
+    title(5,'证明审计  /  可复算结果','定理 8 的复核结论与证据边界')
+    para(120,['逐段重推后，未发现必须更改定理 8 结论的问题。定理适用于全部留档率，误差在概率',
               '单位下小于 1.5/m。这里列出最可能影响结论的四个环节。'])
     for i,(key,a,b) in enumerate([
       ('留档率','对联合码，把已声明的记录改成缺档并保持其判决。与原码按比例混合，','就能把超额留档降至目标值，同时保持原错误率。'),
@@ -156,7 +243,7 @@ def page3():
         y=180+i*63;rule(L,y-16,R,y-16)
         text(L,y+2,key,10.6,teal,True);para(y+2,[a,b],10.15,17,L+93)
     h(450,'复算做了什么')
-    para(475,['独立程序按声明子集枚举，使用整数质量与分数运算。它不调用上一版的前沿求解器。'])
+    para(475,['独立程序按声明子集枚举，使用整数质量与分数运算。它独立于论文实验所用的前沿求解器。'])
     for i,(n,s) in enumerate([
         ('37 + 17','原定理与新证明的符号恒等式或符号检查。'),
         ('562,002','逐行比较，另检查 3,163 次整数预算与平均预算之差，其中 201 次严格为正。'),
@@ -173,7 +260,7 @@ def page3():
     text(L,769,'完整检查     make check                         有理数与代数数算例     make smoke',9.8,teal,True)
     pdf.showPage()
 def page4():
-    title(4,'定理 14 至 21  /  新解','最后一个单位的缺档量')
+    title(6,'定理 14 至 21  /  新解','最后一个单位的缺档量')
     para(120,['令 S = m(1 − u)。当 0 ≤ S ≤ 1 时，最坏损失有一个与记录数 q 无关的精确公式。',
               '这里仍要求 m ≥ 2、q ≥ 5。总码字数是 2m，至少有三种判决。'])
     box(L,159,R-L,59,wash)
@@ -210,5 +297,5 @@ def page4():
               'm = 2、q = 15、u = 1/100 时，已将范围缩小到 1.94466 至 2.00021 个百分点。'],10.1,17)
     text(L,763,'可复算例子     python checks/exact.py 100 16 1/4',10.1,teal,True)
     pdf.showPage()
-for f in (page1,page2,page3,page4):f()
+for f in (lead_page,parity_page,page1,page2,page3,page4):f()
 pdf.save()

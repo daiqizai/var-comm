@@ -1,0 +1,86 @@
+\section{Proof of Theorem~\ref{th:profile}}\label{ap:profile}
+Use the notation of the theorem and summed conditional units as in \eqref{eq:draw}. All rows have the same weight. Choose a joint optimum with delivery exactly $u$ and a maximizing switch price $\lambda$ in \eqref{eq:price}. Write $y=\lambda/q$. The price is the same in every draw. A book with summed delivery $V$ and error $E$ has $\delta=\lambda V-E-mH_1(\lambda)$, with $\E\delta=m\adv_1(u)$ and $\E(qV)=T$.
+
+\subsection{A second use for the declaration word}
+In each book merge redundant erasure words without changing outputs. A violating row has a declaration and at least two erasure decisions, hence uses at least two extras. Since there are $m$ extras, each such row can be paired with a distinct row having no extras. A row with no extras makes no declarations.
+
+Consider a violation with declared mass $p$, $P=qp$. Erase all declarations and discard their words, charging at most $p$ additional error. Use one freed word on the paired row to declare its most likely record, retaining the old action elsewhere. This gains at least $\lambda/q$ in score. The net cost is at most $p+y(P-1)$. Alternatively apply the promotion edit in Theorem~\ref{th:upper}. The layer argument there applies also to singleton cells since their promotion has nonpositive cost. With some $j\ge2$ no greater than the number of extras on this row the cost is at most
+\[
+ c_j=(j-1)(1/j-y)_+ .
+\]
+Indeed $(1+\lambda)/(q-1)\ge y$ and the remaining mass is at most one. The two edits can be chosen separately on disjoint pairs. Thus
+\[
+ \delta\le V+\sum_i [\min\{y(P_i-1),c_{j_i}\}]_+ .
+\]
+Keep only positive summands. Denote their number by $H\le k$, their sum by $D$, and put $X=qV$. In every draw,
+\[
+ \sum_i j_i\le m,\qquad
+ D\le y(X-H),\qquad D\le\sum_i c_{j_i}.
+\]
+With no summands, these bounds still hold. We show $\E D\le G_m(T)$. This proves the upper bound since $\E V=mu$.
+
+\subsection{One price for all books}
+For $y\ge1/2$ all $c_j$ vanish. For $1/6\le y<1/2$ they are bounded by $c_2=1/2-y$, by taking successive differences before truncation. A single summand is at most $P_i y c_2/(y+c_2)$ by intersecting its two bounds as functions of $P_i$. Thus
+\[
+ \E D\le\min\{y(1-2y)T,\ k(1/2-y)\}.
+\]
+For $T\le2k$ use $y(1-2y)\le1/8$. For $2k\le T\le3k$ split at $y=k/(2T)\in[1/6,1/4]$, using the first bound below this point and the second above it. For $T\ge3k$ the second bound is at most $k/3$.
+
+Suppose $0\le y\le1/6$ and $T\le3k$. Then $\E D\le T/9$. Indeed for $y\le1/9$ use $D\le yX$. Otherwise $c_j\le c_3=2/3-2y$ by successive differences. The ratio bound $yc_3/(y+c_3)\le1/9$ follows from $(1-6y)(2-9y)\ge0$. For $2k\le T\le3k$, $T/9\le G_m(T)$ follows from $(2T-3k)(3k-T)\ge0$.
+
+Finally let $0\le y\le1/6$ and $T\ge3k$. Put
+\[
+ b=(m+k)/6,\quad C(y)=b-(m-k)y,\quad
+ y_*=\frac{b}{T+\rho}.
+\]
+Here $y_*\le1/6$ and $C(y_*)=y_*(T-k)=G_m(T)$. For integers $j\ge2$,
+\[
+ c_j\le (1/6-y)j+1/6+y
+\]
+because $(j-1)/j\le(j+1)/6$, with equality at two and three. Set $\theta=1/6+y$. Summing over the retained indices yields
+\[
+ D\le C(y)-\theta(k-H).
+\]
+For $y\ge y_*$ use $C(y)\le C(y_*)$. For $y<y_*$ multiply this last bound on $D$ by $y$ and $D\le y(X-H)$ by $\theta$, then add and average. The count $H$ cancels, giving
+\begin{align*}
+ (\theta+y)(G_m(T)-\E D)
+ &\ge (y_*-y)\{\theta(T-k)-y(m-k)\}\\
+ &\ge0 ,
+\end{align*}
+since $T-k\ge 2k\ge m-k$. This proves the bound even when the allocation changes with the draw.
+
+\subsection{Constructions under the hard budget}
+We give explicit sources. We now choose a price $\lambda=qy$ to certify a lower bound. Let $\mu=y+1/q$. For a row using $e$ extra words its score is $\lambda$ times conditional delivery minus conditional error. We bound it for every switch, allowing any reallocation of words. Throughout $y\le1/4$ and $q\ge16$.
+
+An active row of type $j\in\{2,3\}$ has a special record of mass $p_j$ and $q-1$ equal light records, divided as evenly as possible into $j$ groups with distinct actions. Give the special record the first group's action. Write $b_j=1-1/j$. We choose
+\[
+ p_j=\frac{b_j-(j-2)y}{qy},\qquad
+ 2/q\le p_j\le1,\qquad \mu\le1/j .
+\]
+Type three is used only for $y\le1/6$. Each light record has mass at most $1/q$, each group at most $1/j+1/q$. A joint row can declare the special record and convey all $j$ erasure actions with $j$ extras and zero error.
+
+The switch score on this row is at most
+\[
+ \mu(e-j+1)+p_j+(j-1)/q.
+\]
+With no declarations this is immediate for $e\ge j-1$. With fewer extras and no declarations, at most $e+1$ groups and the special mass can be correct, and $\mu\le1/j$ suffices. With some declarations and an erasure, at most $e$ records are declared. Let $I$ indicate a declared special record. Correct light mass is at most $1/j+1/q+(e-I)/q$, so the score is at most
+\[
+ -b_j+p_j+1/q+I\lambda p_j+(e-I)\mu .
+\]
+Use $\lambda p_j=b_j-(j-2)y\ge\mu$ to obtain the claim. With complete delivery $e\ge q-1$ and $\lambda\le\mu(q-j)$ since $j\mu\le1$.
+
+An ordinary row is uniform with one action. Its score is at most $\mu e$. A second kind of uniform row has two actions with smaller group mass $g$. For $g\le\mu$ its score is at most $\mu e-g$. With no declarations use the loss $g$ at $e=0$, and with partial delivery use a single fallback and credit at most $\mu$ per declaration. Complete delivery satisfies $\lambda\le\mu(q-1)-g$. For a balanced split, $g=\lfloor q/2\rfloor/q\ge\mu$, the same argument with the smaller charge $\mu$ bounds the score by $\mu(e-1)$. These two-action rows can convey both actions with one extra word and no delivery.
+
+\emph{At or above $2k$.} For $2k\le T\le3k$ take $y=k/(2T)$ and $k$ active rows of type two. Include $\rho$ balanced two-action rows. For $T\ge3k$ take $y=y_*$, $k-\rho$ active rows of type two and $\rho$ of type three, with no balanced rows. All remaining rows are ordinary. The formulas give $\sum p_j=T/q$ over active rows, $2/q\le p_j\le3u\le3/4$ for the types used, and $\mu\le1/j$. In particular for type three, $qp_3=4(T+1)/(m+k)-1\le3T/m$.
+
+Use the joint rows just described, with no extras on ordinary rows. This consumes exactly $m$ extras, achieves $u$ and has zero error. Summing the switch score bounds and using the budget gives
+\[
+ mH_1(\lambda)\le k\mu+mu+(m-k)/q .
+\]
+Here the active rows and the balanced rows together subtract $m-k$ word charges. Also $y(T-k)=G_m(T)$. The dual lower bound $\lambda mu-mH_1(\lambda)$ therefore gives $mW_1(u)\ge G_m(T)-mu-m/q$.
+
+\emph{Below $2k$.} Use $y=1/4$, $k$ active rows of type two with $p_2=2/q$, $k$ two-action rows with $g=\lceil q/4\rceil/q$ and $\rho$ balanced rows. One joint book spends two extras on each active row and none on the $g$ rows. The other spends one on each of these $2k$ rows, makes no declarations and conveys both actions exactly. Both spend one extra on every balanced row. Use the first book with probability $t=T/(2k)$, meeting the quota at summed error $tkg$. The switch bound is
+\[
+ mH_1(\lambda)\le k(\mu-g)+3k/q.
+\]
+Since $g\ge y$, subtracting this bound and $tkg$ from $yT$ gives at least $T/8-4k/q\ge T/8-2m/q$.

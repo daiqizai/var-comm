@@ -5,7 +5,7 @@ def main():
     root=Path(__file__).resolve().parent
     expect=root/'expected'
     with tempfile.TemporaryDirectory(prefix='fallback-') as work:
-        for name in ('identities','audit','grid','witnesses','verify_new','verify_finite','verify_integer','verify_low','verify_slope'):
+        for name in ('identities','audit','grid','witnesses','verify_new','verify_finite','verify_integer','verify_low','verify_slope','four_words','verify_profile'):
             print('Running',name,flush=True)
             subprocess.run([sys.executable,'-B',str(root/(name+'.py')),work],check=True,
                            env={**os.environ,'PYTHONOPTIMIZE':'0','PYTHONDONTWRITEBYTECODE':'1'})
