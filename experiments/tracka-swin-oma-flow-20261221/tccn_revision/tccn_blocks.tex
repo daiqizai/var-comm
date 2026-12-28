@@ -1,0 +1,60 @@
+% Proposed replacement blocks for the TCCN revision, based on 73cd960.
+% This is a collection of excerpts. Paste sections into the template at
+% the indicated positions. Do not input this whole file after \maketitle.
+% Keep the original author, affiliation and other existing manuscript data.
+% The related-work excerpt uses the additional keys in additions.bib.
+
+% ---- 1. Replace the title before \maketitle ----
+\title{Structured Pilot Design for Impairment-Adaptive Image JSCC}
+
+% ---- 2. Replace the abstract and index terms ----
+\begin{abstract}
+A neural receiver can adapt to a channel only through the observations available to it. In image joint source--channel coding (JSCC), a constant-envelope probe can miss power-dependent phase rotation, and the source representation itself can mimic receiver I/Q imbalance. We design a fixed pilot bank that probes several amplitudes, separates direct and conjugate pilot components in a linear model, and preserves each pilot-column amplitude under a fully occupied unitary inverse Fourier transform. A public QPSK scrambling sequence helps distinguish source noncircularity from image leakage. We evaluate the protocol with a subband in-context learning (ICL) equalizer and a widely linear data-aided receiver that adjusts compensation from frame observations. With four pilots per 256 symbols per subband, the proposed bank improves mean ICL reconstruction PSNR by 0.33--0.38~dB over a single-ring Zadoff--Chu baseline under Rapp nonlinearity across three image datasets without scrambling. Holding the pilot bank fixed, scrambling adds 0.25--0.35~dB under I/Q imbalance. Matched single-ring controls show that the benefit of probing several amplitudes depends on the amplifier response.
+\end{abstract}
+\begin{IEEEkeywords}
+Adaptive equalization, in-context learning, joint source--channel coding, pilot design, radio-frequency impairments
+\end{IEEEkeywords}
+
+% ---- 3. Opening paragraphs of Section I ----
+\IEEEPARstart{A}{n} image receiver can observe a known pilot with high precision and still misestimate the symbols that carry the image. Consider two power amplifiers that agree at the pilot amplitude but rotate higher-amplitude payload symbols by different angles. Repeating the same amplitude reduces noise without resolving this ambiguity. A second ambiguity arises when a receiver uses payload statistics to detect I/Q imbalance. Even on a clean link, the image encoder can produce a noncircular complex representation.
+
+In-context learning (ICL) uses transmitted pilots and their received counterparts to adapt symbol estimates to a channel realization~\cite{hua2026icl}. This raises a design question for image joint source--channel coding (JSCC). Under a fixed budget of channel uses, which observations should a transmitter provide when the receiver must operate across different impairments without a channel-type label? We study this question at a fixed rate and pilot budget using the same probing rule across test links. The receiver adapts its compensation to the observations in each frame.
+
+% Retain a concise literature paragraph and refer to the system diagram.
+% ---- 4. Replace the contribution list ----
+\begin{enumerate}
+\item We construct a deterministic multi-ring pilot bank for short-context image JSCC. A gain-error decomposition relates the sampled amplitudes to the payload response. Phase closure makes the direct and conjugate pilot columns orthogonal. A Chu sequence across subbands preserves the intended drive level of each pilot column after discrete Fourier synthesis.
+\item We use a public unitary payload rotation to reduce source-induced pseudo-covariance. A widely linear data-aided (WL-DA) receiver uses pilot estimates and payload statistics to set the strength of conjugate correction and subband smoothing before learned residual equalization.
+\item We separate the effects of pilot design, scrambling, and receiver architecture in a three-seed factorial study. We also compare independently trained receivers with matched pilot-column peak-to-average power ratio and Gram conditioning to identify where amplitude diversity helps and where it incurs a loss.
+\end{enumerate}
+
+% ---- 5. Short related-work paragraph. Merge additions.bib with the bibliography. ----
+Multilevel excitation can reduce bias in the best linear approximation of a nonlinear system~\cite{wong2013multilevel}. In wireless receivers, earlier training and reference-signal designs probe a wider dynamic range or approximate the data envelope for nonlinear compensation~\cite{dehos2007pa,babaroglu2024dpod}. Optimal amplitude placement has also been studied for polynomial amplifier reconstruction~\cite{rottenberg2024optimal}, and pilot-dependent gain mismatch has been analyzed in AFDM~\cite{tasin2026afdm}. Our objective is to supply a short, fixed context for adaptive image reception across impairments. This objective couples the choice of drive levels to conjugate conditioning and to their preservation after Fourier synthesis.
+
+% ---- 6. Under the evaluation protocol ----
+Our ICL comparator adapts the context principle of Hua \emph{et al.}~\cite{hua2026icl} to a single-input single-output subband link. It uses a three-layer, 128-dimensional Transformer encoder with four attention heads and a residual correction to subband LMMSE. Each pilot configuration is trained with its own observations under the same training protocol. Gaussian pilots are normalized over the complete pilot bank in each frame. The proposed deterministic bank also fixes the energy in each subband. Thus the Gaussian comparison measures the effect of the complete pilot design, including its energy allocation. The main comparison uses four pilot slots per 256-symbol subband and a separately protected 10-bit frame-gain header.
+
+% ---- 7. New principal figure. Copy pilot_evidence.pdf to the figure directory. ----
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{../figures/pilot_evidence.pdf}
+\caption{Conditional effects at fixed rate and pilot budget ($k=32$, $R=4$).
+(a) Four-ring Chu minus single-ring ZC in ICL without payload scrambling.
+(b) QPSK scrambling minus no scrambling in ICL with the four-ring Chu bank.
+For (a) and (b), channel draws and three training seeds are averaged within each image.
+Bars are pointwise 95\% BCa intervals. Filled markers denote two-sided tests with Holm-adjusted $p<0.05$ over the original factorial contrast family.
+(c) Fraction of Kodak24 frames with $g_{\mathrm{WL}}>0$ under the two payload configurations, each with its own trained WL-DA receiver. The I/Q row uses the nominal imbalance setting.}
+\label{fig:pilot_evidence}
+\end{figure*}
+
+% ---- 8. Suggested opening of the results discussion ----
+\subsection{Which observations improve adaptation?}
+Figure~\ref{fig:pilot_evidence}(a) compares pilot banks under the same ICL architecture without payload scrambling. The PSNR differences favor the four-ring Chu bank in all 15 dataset--condition cells. Nine pass the original Holm-adjusted tests at 0.05. The largest differences occur under the Rapp amplifier at 12~dB SNR and 1~dB input back-off, ranging from 0.327 to 0.377~dB. Under I/Q imbalance and stale channel quality information, no pilot-only difference passes the same test. Figure~\ref{fig:pilot_evidence}(b) shows that, at fixed four-ring pilots, scrambling gives the largest ICL gains under I/Q imbalance.
+
+The frame-level decision in Fig.~\ref{fig:pilot_evidence}(c) provides a complementary receiver diagnostic. With scrambling, the fraction of frames activating conjugate compensation decreases from 38.29\% to 0.28\% in additive white Gaussian noise and remains at 100\% at the nominal I/Q test point. This diagnostic describes gate use. It does not estimate the reconstruction benefit of the gate in isolation.
+
+\subsection{When do additional drive levels help?}
+We compare single-ring and four-ring two-dimensional Chu banks in separately trained WL-DA systems with the standard training prior. Both have 0~dB pilot-column PAPR and unit augmented Gram condition number. On Kodak24 at 12~dB SNR and 1~dB input back-off, the four-ring bank improves PSNR by 1.68~dB under multicarrier soft limiting with amplitude-dependent phase rotation. Under multicarrier Rapp distortion, the single-ring bank leads by 0.07~dB at 1~dB back-off and 0.19~dB at 0~dB back-off. These controls delimit the operating regime in which multi-amplitude probing is useful.
+
+% ---- 9. Conclusion. Preserve relevant limitations and implementation details. ----
+A fixed probing protocol can support frame-dependent equalization across several link impairments. In ICL, multi-ring Chu pilots provide their largest gains over single-ring ZC under amplifier distortion, while unitary scrambling provides its largest gains under I/Q imbalance. The WL-DA receiver illustrates how the same protocol supports explicit control of conjugate correction. A matched single-ring Chu bank remains competitive under some amplifier responses. The Fourier-domain guarantee applies to fully occupied discrete pilot columns. Tracking within a frame and robustness to amplifier memory remain open.
