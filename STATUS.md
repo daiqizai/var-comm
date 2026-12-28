@@ -1,40 +1,39 @@
 # 语义通信科研持续探索总台账（STATUS.md）
 
-- **当前时间**：2026-12-28 06:36 (+08:00)
-- **探索分支**：`explore/semcom-scientific-loop-20261227`（R1 `9a5bcdb47` $\to$ R2 `424109dc2` $\to$ R3 预解封锁定 `d8f801aa9` $\to$ R3/R4 第一周期收官与导师总报告 `ab1cfe069` $\to$ R5 收官 `9db9401ee` $\to$ R6 阶段 4 事前锁定 `96624c28e` $\to$ R6 收官 `1a0718358` $\to$ R7 阶段 4 事前锁定提交）
-- **当前轮次与阶段**：**第 7 轮（第二周期第三轮：推翻常见直觉、寻找严格反例与异常专场）已完成阶段 1（12 项精确有限枚举反例）、阶段 2（跨七轮 89 项提案查重、11 篇 2022–2026 预印本与期刊全文 PDF 精读、4 个非图像公开数据集去重切分与留出集 SHA-256 事前锚定）及阶段 3（匿名盲态反方审查 `R7_adversarial_review.md` 1,910 行，解析淘汰 4 项、放行 `#5 -> EXP-R7-01` 与 `#6 -> EXP-R7-02`），已完成 `experiments/r7_exact_stats.py`（彻底根治 `F6-01..08`）与阶段 4 事前注册协议/代码锁定，即将启动阶段 4 `--mode dev` 实测**
+- **当前时间**：2026-12-28 08:52 (+08:00)
+- **探索分支**：`explore/semcom-scientific-loop-20261227`（R1 `9a5bcdb47` $\to$ R2 `424109dc2` $\to$ R3 预解封锁定 `d8f801aa9` $\to$ R3/R4 第一周期收官与导师总报告 `ab1cfe069` $\to$ R5 收官 `9db9401ee` $\to$ R6 阶段 4 事前锁定 `96624c28e` $\to$ R6 收官 `1a0718358` $\to$ R7 阶段 4 事前锁定 `7ec763e8a` / 分块补丁 `157919198` $\to$ R7 收官提交）
+- **当前轮次与阶段**：**第 7 轮（第二周期第三轮：推翻常见直觉与严格反例专场）阶段 1–6 已 100% 闭环（阶段 5 独立只读审计 `R7_S5_independent_audit_dev.md` 829 行逐字节复原 `222,387` 个 CSV 单元格、`20/20` 项 SHA-256 指纹、全部 `262,144` 个联合码本与 `700,075` 种四划分，签发 `0/2` 解封授权，四份留出集维持 `100% PERMANENTLY_SEALED`，交付 `R7_ONE_PAGE_SUMMARY_zh.md` 与 `fig_r7_diagnostic_mechanism.{pdf,png}`）；第 8 轮（第二周期第四轮：集中挑战幸存机制、审计数据/成本/最强基线，并将产出累计四轮导师比较总报告 `R5_TO_R8_SUPERVISOR_REPORT_zh.md`）阶段 1 四间独立盲室 `R8_A..D` 已入队并立即并行启动**
 - **停止哨兵与磁盘安全**：项目根目录无 `STOP` 文件；根分区 `/` 新增占用 `0 MB`（全程 100% 运行于 PFS 存储卷）。
-- **滚动 GPU 预算账本**：6.0 GPU 小时复盘窗口内累计消耗 **`3.211` / `6.00` GPU 小时**（R1 `0.22h` + R2 `0.00h` + R3 `1.68h` + R4 `1.15h` + R5 `0.16h` + R6 `0.001h`；剩余 **`2.789` GPU 小时**）。
+- **滚动 GPU 预算账本（严格计入 OOM 调试耗时）**：6.0 GPU 小时复盘窗口内累计消耗 **`5.061` / `6.00` GPU 小时**（R1 `0.22h` + R2 `0.00h` + R3 `1.68h` + R4 `1.15h` + R5 `0.16h` + R6 `0.001h` + R7 `1.850h`［含 `EXP-R7-02` 首次 $M=4096$ OOM 调试 `1.335h` + 修复后实测 `0.515h`；`EXP-R7-01` 纯 CPU `0.00h`］；当前窗口剩余 **`0.939` GPU 小时**）。
 
 ---
 
-## 一、第一至六轮全周期核心结论与数据封存状态
+## 一、第一至七轮全周期核心结论与数据封存状态
 
 1. **第一轮（全面发散，`9a5bcdb47`）**：4 项实测实验，`802/802` 字段独立复算，**`0/4` 晋级**。确立光滑凹失真下均摊策略统治律与零成本结构基线准则。
 2. **第二轮（跨领域机制迁移与语音/可穿戴/文本新模态，`424109dc2`）**：2 项实测实验，`569/569` 字段独立复算，**`0/2` 晋级**。确立 `1行 CSV = 1个天然物理独立源` 铁律。
 3. **第三轮（推翻常见直觉与严格反例专场，预解封锁定 `d8f801aa9`）**：
    - **`EXP-R3-01`（`UCI Optdigits #80`）获唯一一次留出集独立确认（`CONFIRMED`）**：13 名不相交书写人留出集（`1,797` 张）一次性确认 `+1.43 pp`（`CI [+1.31, +1.56] pp`，$p=2.22\times 10^{-121}$，$D_W(2)=+2.96\to D_G(2)=0.00\text{ pp}$），`73,677/73,677` CSV 单元格复算通过。
 4. **第四轮（集中挑战幸存者四维边界，`ab1cfe069`，`0/4` 解封留出集）**：
-   - 阶段 5 独立审查复算 `801,759` 单元格与 `1,403` 字段，标定先验偏斜解耦律、十亿表 `(3,3)` 互补三符号零经验间隙坍缩（`+1.56 -> +0.007 pp`）、双向等总比特反馈成本悬崖与属性相关性衰减，并交付累计四轮导师报告 `rounds/round4/reports/R1_TO_R4_SUPERVISOR_REPORT_zh.md`。
+   - 阶段 5 独立审查复算 `801,759` 单元格与 `1,403` 字段，标定先验偏斜解耦律、十亿表 `(3,3)` 互补三符号零经验间隙坍缩（`+1.56 -> +0.007 pp`）、双向等总比特反馈成本悬崖与属性相关性衰减，并交付第一周期累计四轮导师报告 `rounds/round4/reports/R1_TO_R4_SUPERVISOR_REPORT_zh.md`。
 5. **第五轮（第二周期首轮：弥散视觉后验下的主动消歧崩塌与真实 GPU 投机前沿证伪，`9db9401ee`，`0/2` 解封留出集）**：
-   - `EXP-R5-01`（`SVHN Full Numbers`，`5,292` 张未裁剪门牌）证实 `3.92 bit` 弥散后验下 `91.42%` 双向碰撞令查询选择价值坍缩至 $V_{\mathrm{select}}=-0.09\text{ pp}$，单向精确 $O(3^{16})$ 八箱 DP 反超 `1+2=3 bit` 主动查询 `-28.61 pp`（$p=2.71\times 10^{-414}$）。`EXP-R5-02`（`CIFAR-100` 清洗集，`4,787` 张）证实末端 $O(1)$ 百类粗掩码 `Flat100_Depth2_CoarseMask`（`1.93 ms`，`78.04%`）在全部截止期一致帕累托支配多分支投机专家（$\Delta_5^{\mathrm{frontier}}=0.00\text{ pp}$）。
-6. **第六轮（第二周期第二轮：跨学科高阶相关性与马氏记忆停时被等预算重分配与前缀重传消解，`0/2` 解封留出集）**：
-   - 阶段 3 盲审（`rounds/round6/reviews/R6_adversarial_review.md`，`2,379` 行）以解析证明淘汰 `#2`（`FAB` 退化为列表大小控制）、`#3`（无地址 $\mathbb F_{251}$ 随机线性校验 `99.602%` 支配）、`#4`（无地址 3 包重复发送树关系全区间占优，判别式 `-10.08 < 0`）、`#6`（违反 $2^{12}$ 容量界且被扩展汉明码支配）。
-   - **事前 Git 提交锁定（`96624c28e`）**：在运行阶段 4 前锁定两份留出集 SHA-256、协议与代码，闭环第五轮 `§2.2` 缺陷。
-   - **`EXP-R6-01`（`UCI Abalone #1`，`train=2,506` + `val=835` 只物理个体）**：穷举 `21` 种 5-bit 分配下逾四百万组受限增长串编码三元组；固定 `(1,2,2)` 时主码虽发生 `[0,1,1,0,0,1] -> [0,0,0,1,1,1]` 重组，但跨传感器重分配 `BestFixed(2,2,1)`（`0.6228`）反超 `MainAdapt(1,2,2)`（`0.6583`）达 **`-0.0355`**（`CI [-0.0533, -0.0188]`），全适应残差仅 **`+0.0053 < 0.010`**，触发第一阶段即时熔断。
-   - **`EXP-R6-02`（`Speech Commands Full v0.02` 字节去重与历史说话人净化版，`val=211` 名说话人）**：虽观测到 `11.79%` 严格置信反转，但十代价点总改善仅 **`+0.484 pp < +0.500 pp`**（`CI [-0.81, +1.79] pp`，$p=0.663$），且 `wav[:10666]` 零末段新音频对照达 **`+0.471 pp`（占总收益 `97.2%`）**，末段新语义净贡献 $G_{\mathrm{tail}}=+0.014\text{ pp} < +0.100\text{ pp}$。
-   - **法医审计与封存**：`rounds/round6/confirmation/R6_S5_independent_audit_dev.md`（`757` 行）独立复算 `13,616` 个 CSV 数据单元格与 `14/14` 指纹，签发 `0/2` 授权（`BOTH_PERMANENTLY_SEALED`），并指出 `F6-01..08` 确认入口与序列化改进项（将在第七轮 `experiments/r7_exact_stats.py` 彻底根治）。截至第六轮收官，跨六轮其余 **14 份外部 `*_confirm_holdout.json` 全部保持 `100% SEALED_NOT_RUN`**。
+   - `EXP-R5-01`（`SVHN Full Numbers`，`5,292` 张）证实 `3.92 bit` 弥散后验下 `91.42%` 双向碰撞令查询选择价值坍缩至 $V_{\mathrm{select}}=-0.09\text{ pp}$，单向八箱 DP 反超 `1+2=3 bit` 主动查询 `-28.61 pp`。`EXP-R5-02`（`CIFAR-100` 清洗集，`4,787` 张）证实末端 $O(1)$ 百类粗掩码在全部截止期一致帕累托支配多分支投机专家（$\Delta_5^{\mathrm{frontier}}=0.00\text{ pp}$）。
+6. **第六轮（第二周期第二轮：跨学科高阶相关性与马氏记忆停时被等预算重分配与前缀重传消解，`1a0718358`，`0/2` 解封留出集）**：
+   - `EXP-R6-01`（`UCI Abalone #1`，`val=835`）证实跨传感器重分配 `BestFixed(2,2,1)`（`0.6228`）压倒 `MainAdapt(1,2,2)`（`0.6583`）达 `-0.0355`（全适应残差 `+0.0053 < 0.010`）。`EXP-R6-02`（`Speech Commands Full v0.02`，`val=211` 名说话人）证实 `97.2%`（`+0.471 / +0.484 pp`）的停时收益来自 `wav[:10666]` 擦除重传备份（$G_{\mathrm{tail}}=+0.014\text{ pp} < +0.100\text{ pp}$）。
+7. **第七轮（第二周期第三轮：不变可靠子信道双重语义反转与分子骨架部分查询地址税边界，`0/2` 解封留出集）**：
+   - 阶段 3 盲审（`1,910` 行）解析淘汰 `#1/#2/#3/#4` 并证明等联合熵（$H=3\text{ bits}$）双向反例定理（`Source Alpha +10.00 pp` vs `Source Beta -1.35 pp`）。
+   - **`EXP-R7-01`（`UCI Adult #2` `val=8,493` + `UCI Dry Bean #602` `val=2,708`）**：穷举全部 `262,144` 个联合码本证实最可靠第 1 比特（$q_1=0.025$ 固定）随弱信道退化强制经历 `pure B (010101) -> joint (001010) -> pure A (001111)` 双重语义反转（$V_{\mathrm{adapt}}=+1.79\text{ pp}$，$V_{\mathrm{freeze1}}=+1.07\text{ pp}$），但揭示 `85.26%` `B=0` 常见群体轻微退化补贴 `14.74%` `B=1` 稀有群体的偏态结构（触发预注册 `cap=100` 截断符号翻转 $p=1.00$ 停机）及 `5%` 观测噪声下 `93.4%` 收益悬崖。
+   - **`EXP-R7-02`（`MoleculeNet ESOL` `val=85` 骨架 + `ZINC-25k` `val=5,000` 骨架）**：`2+1` 部分地址查询在模块化 `ESOL`（$TC=5.13\text{b}$）上大胜 `+4.95 pp`（$p=7.79\times 10^{-12}$，`0+3` 对偶认证间隙精确为 `0`），但在高多样性 `ZINC-25k`（$TC=1.64\text{b}$）上缩水至 `+1.06 pp < +2.00 pp` 门槛，且在等第 3 时隙截止期（$q_{\mathrm{cut}}=0$）下被无反馈 `0+3` 反超 `-1.66 pp`。
+   - **法医审计与封存**：`R7_S5_independent_audit_dev.md`（`829` 行）逐字节验证 `222,387` 个 CSV 单元与 `20/20` 指纹，捕获 `R7-F01..F05` 组合极性与确认统计量改进项（将在第八轮 `r8_exact_stats.py` 闭环），签发 `0/2` 授权。截至第七轮收官，跨七轮共 19 份外部留出集中 **18 份保持 `100% SEALED_NOT_RUN`**。
 
 ---
 
-## 二、第七轮（第二周期第三轮：推翻常见直觉、寻找严格反例与异常专场）活跃任务快照
+## 二、第八轮（第二周期第四轮：集中挑战幸存机制、审计强基线与累计四轮导师总报告）活跃任务快照
 
 | 任务 ID | 阶段 | 负责人 / 隔离模式 | 状态 | 输出路径 |
 | :--- | :---: | :--- | :---: | :--- |
-| `R7-A-PROPOSE` | R7-S1 | Codex `gpt-6.3-astra` (`R7_A`, `cmd_exec=0`, 1,372 行) | 已完成 | `rounds/round7/proposals/R7_A_sender_counterexamples.md` |
-| `R7-B-PROPOSE` | R7-S1 | Codex `gpt-6.3-astra` (`R7_B`, `cmd_exec=0`, 1,377 行) | 已完成 | `rounds/round7/proposals/R7_B_receiver_counterexamples.md` |
-| `R7-C-PROPOSE` | R7-S1 | Codex `gpt-6.3-astra` (`R7_C`, `cmd_exec=0`, 978 行) | 已完成 | `rounds/round7/proposals/R7_C_channel_counterexamples.md` |
-| `R7-D-PROPOSE` | R7-S1 | Codex `gpt-6.3-astra` (`R7_D`, `cmd_exec=0`, 948 行) | 已完成 | `rounds/round7/proposals/R7_D_nonimage_counterexamples.md` |
-| `R7-S2-DEDUP-LIT-DATA` | R7-S2 | PI + `literature-search-arxiv` / `openalex` (11 篇全文 PDF 精读) | 已完成 | `rounds/round7/literature/R7_dedup_and_literature_matrix.md` |
-| `R7-S3-BLIND-REVIEW` | R7-S3 | Independent Blind Codex Reviewer (`R7_S3_REVIEW`, 1,910 行) | 已完成 | `rounds/round7/reviews/R7_adversarial_review.md` |
-| `R7-S4..S6` | R7-S4..6 | 根治 `F6-01..08` + 事前 Git 锚定 + `EXP-R7-01/02` 实测与法医复算 | 进行中 | `rounds/round7/` |
+| `R8-A-PROPOSE` | R8-S1 | Codex `gpt-6.3-astra` (`R8_A`, 独立只读盲室) | 运行中 | `rounds/round8/proposals/R8_A_sender_stress_proposals.md` |
+| `R8-B-PROPOSE` | R8-S1 | Codex `gpt-6.3-astra` (`R8_B`, 独立只读盲室) | 运行中 | `rounds/round8/proposals/R8_B_receiver_stress_proposals.md` |
+| `R8-C-PROPOSE` | R8-S1 | Codex `gpt-6.3-astra` (`R8_C`, 独立只读盲室) | 运行中 | `rounds/round8/proposals/R8_C_channel_stress_proposals.md` |
+| `R8-D-PROPOSE` | R8-S1 | Codex `gpt-6.3-astra` (`R8_D`, 独立只读盲室) | 运行中 | `rounds/round8/proposals/R8_D_nonimage_stress_proposals.md` |
+| `R8-S2..S6-SUPERVISOR` | R8-S2..6 | PI + Codex（含第二周期累计四轮导师比较报告） | 已入队 | `rounds/round8/reports/R5_TO_R8_SUPERVISOR_REPORT_zh.md` |
