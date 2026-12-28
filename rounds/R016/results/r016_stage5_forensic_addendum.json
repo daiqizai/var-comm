@@ -1,0 +1,66 @@
+{
+  "round": "R016",
+  "stage": "Stage 5 Independent Read-Only Forensic Audit Synthesis & Boundary Qualification Addendum",
+  "auditors": [
+    {
+      "audit_id": "R016-S5-AUDIT-1",
+      "scope": "R016-EXP1 (DS-049 2014-2019 Fermi GBM) + Counter-Theorem Suites I-III",
+      "sandbox": "agy-codex --read-only --ephemeral (gpt-6.3-astra)",
+      "raw_fits_clusters_reconstructed": 434,
+      "raw_fits_count_table_E_max": 0,
+      "ds049_vs_ds045_open_overlap": 0,
+      "min_inter_cluster_separation_days": 1.0021122441206265,
+      "min_within_7d_sky_separation_deg": 4.6414991185948,
+      "full_precision_metric_replay_E_max": 0.0,
+      "independent_multiplicative_ipf_scorer_E_max": 2.252972114424878e-16,
+      "csv_8decimal_rounded_replay_E_max": 0.0,
+      "independent_exhaustive_crc16_single_bit_flips_tested": 4110032,
+      "independent_exhaustive_crc16_single_bit_flips_rejected": 4110032,
+      "independent_crc16_rejection_rate": 1.0,
+      "holdout_mode_verified": "0400",
+      "holdout_opened_by_runner_or_auditor": false,
+      "unlock_holdout_ds049": false
+    },
+    {
+      "audit_id": "R016-S5-AUDIT-2",
+      "scope": "R016-EXP2 (DS-050 Buoy-Disjoint NOAA NDBC 47-Bin Wave Spectra)",
+      "sandbox": "agy-codex --read-only --ephemeral (gpt-6.3-astra)",
+      "raw_gzip_episodes_reconstructed": 536,
+      "raw_gzip_buoys_reconstructed": 90,
+      "raw_gzip_S47_E_max": 0.0,
+      "raw_gzip_m0_E_max": 6.661338147750939e-16,
+      "buoy_disjoint_pairwise_overlap": 0,
+      "min_intra_buoy_synoptic_separation_s": 1814400,
+      "stationary_f1_mean_gradient_norm": 0.0,
+      "second_moment_correction_replay_E_max": 2.220446049250313e-16,
+      "full_precision_Dtotal_replay_E_max": 1.734723475976807e-18,
+      "full_precision_Df1_replay_E_max": 0.0,
+      "buoy_cluster_bootstrap_CI_replay_E_max": 1.734723475976807e-18,
+      "csv_8decimal_rounded_replay_E_max": 0.0,
+      "independent_exhaustive_crc16_single_bit_flips_tested": 2136144,
+      "independent_exhaustive_crc16_single_bit_flips_rejected": 2136144,
+      "independent_crc16_rejection_rate": 1.0,
+      "empirical_cross_regime_jacobian_median_abs_cosines": {
+        "f1_stationary_cross_band": 0.5284,
+        "f3_goda_peakedness": 0.2553,
+        "f2_and_f4": 1.0
+      },
+      "holdout_mode_verified": "0400",
+      "holdout_opened_by_runner_or_auditor": false,
+      "unlock_holdout_ds050": false
+    }
+  ],
+  "stage5_qualifications_accepted_and_codified": {
+    "Q1_expanded_crc16_coverage": "Stage 5 independently expanded single-bit CRC-16 mutation replay from primary packets + sampled Layer-2 packets (1,530,976 + 1,369,728 = 2,900,704) to ALL 4,110,032 (EXP1: full + thinned + all Layer-2) + 2,136,144 (EXP2: primary + all Layer-2) = 6,246,176 single-bit mutations with 6,246,176 / 6,246,176 (100.000000%) rejection.",
+    "Q2_theorem_ii_tail_drift_boundary_qualification": "Under G = {g_delta(z) = z + delta*sign(z)*(|z|-2)_+ : delta > -1}, clip(z, -2, 2) is the unique CONTINUOUS (and Lebesgue-almost-sure) maximal invariant, whereas the unrestricted POINTWISE maximal invariant is (clip(z, -2, 2), 1{z > 2} - 1{z < -2}), which separates the singleton boundary fixed points |z| == 2 from the open ray orbits |z| > 2. Codified and machine-verified in verify_r016_theorems.py.",
+    "Q3_theorem_ii_o3_so3_strict_oddness_qualification": "Pointwise-everywhere O(3) == SO(3) gauge equivalence (including x = 0 and exact cell boundaries) requires a STRICTLY ODD quantizer Q(-y) = -Q(y) with Q(0) = 0 (e.g., symmetric mid-tread). Mid-riser floor quantizers satisfy O(3) == SO(3) Lebesgue-almost-surely under continuous densities but differ by 1 quantizer step on the measure-zero tie hyperplane y = 0. Both cases codified and verified in verify_r016_theorems.py.",
+    "Q4_theorem_iii_empirical_weak_vs_strict_crossover": "On DS-050 Layer-2 40 B query feedback, Case A (4 scalars, k = 2 B, 4k = 8 B < 9 B feedback header) yields an exact tie G_net = 0.0 <= 0 on queried scalar MSE (with +3 B extra unused forward payload in the 40 B stateless packet), whereas Case B (4 subband vectors, k = 21 B in [21, 75) B) yields strict positive net gain G_net = +0.001155 > 0 (-42.21% vs 40 B stateless envelope, winning on 31/32 unseen buoys, 98.75% CI [+0.000767, +0.001675]). Reported accurately as a nonpositive-to-positive (G_net <= 0 -> G_net > 0) threshold transition.",
+    "Q5_exp2_partial_jacobian_misalignment": "Empirical cross-regime Jacobian directions on DS-050 are partially misaligned (median |cos| = 0.2553 for Goda Q_p and 0.5284 for f_1, while f_2 and f_4 have fixed gradient directions) rather than strictly mutually orthogonal; REPORT_zh.md calibrates causal language accordingly."
+  },
+  "final_holdout_decisions": {
+    "DS-049_holdout_unlocked": false,
+    "DS-049_reason": "K06 (G2 1D Bg+Source mixture null beats 2D Haar) and K08 (G2 = 231.65% of G3) and K13 (G_net < 0) triggered; 0400 sealed holdout preserved untouched.",
+    "DS-050_holdout_unlocked": false,
+    "DS-050_reason": "K09 (H2 global 0 B expected sensitivity W3 failed to beat nominal Jacobian W2) and K13 Case-A triggered; despite H3 passing (-77.0% W5 vs W4 on 32/32 buoys) and H4 Case-B passing (-42.21% on 31/32 buoys), pre-registered conjunction rule strictly preserves 0400 sealed holdout untouched."
+  }
+}
