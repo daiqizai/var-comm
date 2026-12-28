@@ -1,0 +1,17 @@
+{
+  "study": "R010-EXP2",
+  "wire": {"header":"<HBBHH","crc":"CRC-16/CCITT-FALSE","bytes_per_terminal":144,"payload":136,"slot_lengths":2,"acoustic":32,"signature":[0,2,4,8,16,32],"text":"134 - acoustic - signature"},
+  "classical_search": "every integer acoustic budget from 0 through 134-k for each classical method, alternating extra byte to slot 0",
+  "training_seed":20261001,
+  "network_steps":300,
+  "fusion_weights":[0.03125,0.0625,0.125,0.25,0.5,1,2,4,8,16,32],
+  "fusion_tie_break":"minimum calibration logistic loss at temperature 0.12 on normalized score, positive joint weights",
+  "selection":["min_binding_error","max_attributed_word_recall","min_mel_nmse","min_signature_bytes","method_name","acoustic_bytes"],
+  "physical_target":"24 log Mel bands, temporal mean and standard deviation, squared error divided by uncentered energy",
+  "attribution":"both terminals received: exact anonymous pair links required for all recovered words. Single terminal: local words",
+  "swap_seed":20261003,
+  "swap_tolerance":0.05,
+  "channel":{"marginal":0.6,"joint":[0.2,0.36,0.6],"utility":"attributed_word_recall - lambda * joint_binding_error - mu * mel_nmse","calibration":"lambda = mean total recall over six learned budgets on dev_cal, mu = lambda/2"},
+  "bootstrap":{"seed":20261002,"draws":20000,"order":{"LCB_95":1000,"LCB_98.75":250,"LCB_99.375":125}},
+  "gates":{"binding_gain":0.05,"max_attributed_loss":0.01,"max_relative_nmse_increase":0.02,"strict_lcb":"LCB_98.75"}
+}
