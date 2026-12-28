@@ -27,7 +27,7 @@ def types(q,T):
 @lru_cache(maxsize=None)
 def limits(m,q,u):
     ans=calc(m,q,u)
-    return ans['upper'],ans['status']=='exact'
+    return ans['upper'],ans['status'] in ('exact','exact_algebraic')
 def check(m,q,T):
     table=list(types(q,T))
     assert len(table)==len(set(table))

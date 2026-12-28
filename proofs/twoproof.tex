@@ -1,0 +1,90 @@
+\section{Proofs for two and for odd numbers of payloads}\label{ap:twofull}
+\subsection{The initial line for two payloads}
+Proposition~\ref{pr:two} already gives the line for $d=2,3$. For $d=4,5$ hold its source fixed at $p_c=\chi/q$. The switch score at price $\chi$ is at most zero and the joint code is perfect for quotas up to $p_c/2$. This gives the lower bound.
+
+For the converse work in summed units at the optimal switch price. A violating book has one declaration of mass $z$, two erasure cells and a second row with no extras. Let $v=1+\lambda$ and $c=(d-v)/(2d)$ as in \eqref{eq:fixedprice}. By erasing, promoting in a cheaper cell, or discarding the declaration word and giving it to the other row, respectively,
+\begin{equation}
+ \delta\le\min\{\lambda z,c(1-z),vz-\lambda/q\}.
+ \label{eq:threepair}
+\end{equation}
+A singleton cell gives a nonpositive cost directly. Otherwise the middle bound follows from the balanced two-cell harmonic bound. In particular $\delta\le\psi(z)$ after optimizing the first two terms.
+
+It suffices to bound \eqref{eq:threepair} by $\chi z$ in every book. This holds at $\lambda\le\chi$, and for $z\ge p_c$ at higher prices by the decreasing second term. For $z\le1/q$ the third term is at most $z$. In between, intersect the second and third terms as functions of $\lambda$. The desired inequality after clearing positive factors is $P(qz)\ge0$ where
+\begin{align*}
+ P(y)={}&((2d-1)\chi+d)y^2\\
+ &+(\chi+1-2d^2-2d)y+2d^2-d-1.
+\end{align*}
+This convex polynomial vanishes at $\chi$ and has negative derivative there. Indeed $\chi=9/7$ for $d=4$ and $\chi=(\sqrt{201}-5)/6$ for $d=5$, giving respective derivatives $-30/7$ and $(269-19\sqrt{201})/6$. Averaging proves the claim.
+
+\subsection{Reducing two books to two scalar deliveries}
+Consider $p_2\le T\le1$. Use a joint optimum with at most two books and exact summed delivery $T$. Two violations in different books give at most $\psi(T)$ by concavity. If both books are legal there is no gap. For a single violating book let its delivery be $z$ and the other book's delivery be $V$. If $z\ge T$, the violating weight is at most $T/z$ and $\psi(z)/z$ decreases. If $z<T$ and $V\le1$, the weight is at most $(1-T)/(1-z)$ and $\psi(z)/(1-z)$ increases. In both cases the bound is $\psi(T)$. This value is achievable by \eqref{eq:family} for $T<1$.
+
+It remains to consider $z<T$ and $V>1$. The legal book must declare one record on each row, of masses $w$ on the violating row and $t$ on its supplier, $V=w+t$. The violating weight is
+\[
+ \theta=(V-T)/(V-z).
+\]
+If $w\le z$, give the supplier its mass-$t$ declaration, keeping the other declaration at mass $z$ and dropping the cheaper erasure action. Use \eqref{eq:blockcharge} with $Z=z+t\ge V$ and $A=(1-z)/2$. Thus the contribution is bounded by
+\begin{equation}
+ \min\{\theta\psi(z), J_T(z,V)\},
+ \quad V\le1+z.
+ \label{eq:pairbound}
+\end{equation}
+The bounds coincide at $V=B_d(z)$. If $w>z$, the declaration must have changed. By \eqref{eq:blockcharge} with $Z=V$ and $A=1-w-z$, the contribution is at most
+\begin{equation}
+ \theta z(1-w-z)/V,\qquad z<1/2 .
+ \label{eq:changedpair}
+\end{equation}
+
+\subsection{When $T\le1/2$}
+The function $\theta/V$ decreases in $V\ge1$ since its derivative has the sign of $-V^2+2TV-Tz$. Thus \eqref{eq:changedpair} is at most
+\[
+ (1-T)\frac{z(1-2z)}{1-z}\le (1-T)(3-2\sqrt2).
+\]
+This is below $\psi(T)$ since $\psi(T)/(1-T)\ge (d-1)/(2d+\sqrt d)\ge1/(4+\sqrt2)$. For $w\le z$ we have $J_T(z,V)\le z(1-T)/2$. This proves the desired bound for $d\ge3$, since $T\le(2d-3)/(2d-1)$, and also for $d=2$ when $z\le1/3$.
+
+For $d=2$ and $z>1/3$, $B_2(z)>1$. The first bound in \eqref{eq:pairbound} increases with $V$ and the second decreases, so evaluate at $B_2(z)$. The difference $\psi(T)-J_T(z,B_2(z))$ is concave in $T\in[z,1/2]$. It vanishes at $z$ and at $1/2$ equals
+\[
+ \frac{(2z-1)(15z^2-6z-1)}{10(1+z)(1+3z)}\ge0 .
+\]
+This proves the first formula in \eqref{eq:twomax} together with Proposition~\ref{pr:two}.
+
+\subsection{When $1/2\le T\le1$}
+The feasible pair $z=T$, $V=B_d(T)$ includes the value $\psi(T)$. For $w\le z$ and $z\ge1/2$ in \eqref{eq:pairbound}, raise $V$ to $B_d(z)$ if necessary, using monotonicity of $\theta$ below this threshold. The result is bounded by \eqref{eq:twomax}. If $z<1/2$ and $V\ge B_d(1/2)$, increase $z$ to $1/2$ in $J_T$, increasing both $z(1-z)$ and $\theta$. This is feasible since $V\le1+z$. The remaining case has $d=2$ and $1<V<5/4=B_2(1/2)$. At $T=1/2$ the preceding subsection bounds the contribution by $\psi(1/2)=J_{1/2}(1/2,5/4)$. As $T$ increases to its actual value, both terms in \eqref{eq:pairbound} scale by $(V-T)/(V-1/2)$, at most the factor for $V=5/4$.
+
+For $w>z$ and $V>3/2$, $w>1/2$ implies $z(1-w-z)\le1/16$. Thus \eqref{eq:changedpair} is at most $1/24\le J_T(1/2,3/2)$. For $1<V\le3/2$, use $z(1-w-z)\le z(1-2z)\le1/8$. If $V\ge B_d(1/2)$ this gives the bound $J_T(1/2,V)$. In the remaining case again $d=2$, $V<5/4$ and we may use the same scaling from $T=1/2$ as above.
+
+\subsection{Attainment and computation}
+Take any pair from the domain in \eqref{eq:twomax}, $t=V-z$ and $\lambda=(1-z)/(2V)$. Put a singleton of mass $z$ on the special row and give its remaining records mass $y=(1-z)/(2d)$ each, split equally between two further actions. The other row has a single action, one mass $t$ and equal remaining masses. Here $t\ge(1+z)/(2d-2)\ge1/q$.
+
+A switch earns at most $\lambda t$ per extra on the other row. On the special row its score with $e$ extras is at most $(e-2)\lambda t$. With zero extras the loss is at least $1-z\ge2\lambda t$. With one extra it is at least $(1-z)/2$ and delivery is at most $z$. With two extras, declaring the singleton and one light letter gains at most $(1+\lambda)y\le\lambda t$ over the one-extra bound, by $V\ge B_d(z)$. Declaring only light letters loses at least $(1-z)/2$ and delivers at most $2y\le z$. No declarations give nonpositive score. Thus the summed switch score is at most zero.
+
+The joint code at delivery $z$ uses both extras on the special row with perfect agreement. At delivery $V$ it declares both distinguished records with summed loss $(1-z)/2$. Mixing gives a gap of at least
+\[
+ \lambda T-\frac{T-z}{V-z}\frac{1-z}2=J_T(z,V).
+\]
+The degenerate zero-loss endpoints follow by continuity or directly.
+
+To compute the maximum, start with the boundaries $V=B_d(z)$ and $V=1+z$. At fixed $z=T$ the first gives the maximum. At $z=1/2<T$ increasing $z$ improves a positive objective unless a boundary binds. The edge $V=T$ gives zero. On either affine boundary, differentiate a cubic divided by a quadratic, requiring roots of degree at most four, and include the endpoints. An interior stationary point satisfies
+\[
+ V(1-2z)+z^2=0,\qquad -V^2+2TV-Tz=0.
+\]
+Thus $z^3-2Tz+T=0$ and $V=T/z$. Retain feasible points only. Equivalently, clip $V$ into its allowed interval since any extra boundary value cannot improve the true maximum. This finishes Theorem~\ref{th:twofull}.
+
+\subsection{Proof of Proposition~\ref{pr:odd}}
+For the lower bound use $h$ pairs of Appendix~\ref{ap:curve} with singleton mass $z$ and one neutral row as in \eqref{eq:neutral}. Here $w=2dz/(1-z)\in[\sqrt d,\sqrt{2d}]$ and $v=v_z=(d+w)/(1+w)$. Equation~\eqref{eq:active} holds with $\eta=0$. For the neutral row the three inequalities following \eqref{eq:neutral} still hold. In particular $\lambda/\mu=(d-1)(2d+w)/(d+w)$ is at most $2(d-1)$ and $\mu=v/(2d+w)\le d/(2d+1)$. Split an undeclared letter for even $q$. The joint book has zero loss and delivers exactly $hz$ in summed units.
+
+For the upper bound, $\lambda\le v_z-1$ suffices by erasing all declarations. Otherwise set $v=1+\lambda\in(v_z,d)$ and $c=(1-v/d)/2$. The fixed-price cost $F_\lambda=\lambda c/(\lambda+c)$ from \eqref{eq:fixedprice} is at most $\psi(z)$ since $z\le p_0$. Apply the initial edits and observe that at most $h$ rows can violate. It remains to charge at most $hF_\lambda$ in total.
+
+For odd $q$, the layer coefficients in \eqref{eq:layer} satisfy $c_j(\lambda)\le c$ for all $j\ge2$. Indeed at $n=2d$ the index three is dominated by two when $3v\ge d$, and subsequent unclipped differences are $1/[j(j+1)]-v/n\le0$. This proves the charge.
+
+For even $q$, pool all violations with exactly two erasure actions if there are at least two such rows. By Lemma~\ref{lem:pool}'s two edits their total cost is at most their count times $F_\lambda$. For a row with at least three erasure actions the index two of the layer argument uses at most $2d-1$ inputs. Hence its coefficient is bounded by
+\[
+ c'=\tfrac12(1-2v/(2d-1))_+.
+\]
+The index three with $n=2d+1$ is dominated by $c'$ under $6(2d-3)v\ge4d^2-1$, and the subsequent coefficients decrease before clipping. If $d=2$ such rows cannot occur after singleton promotion.
+
+At most one unpooled two-action violation remains. Its coefficient is bounded by $c_+=(1+\epsilon)c$ from \eqref{eq:eps}. If there is a larger violation, use $c_++c'\le2c$. For $c'>0$ this follows from
+\[
+ \frac{c-c'}{c}=\frac{v}{(2d-1)(d-v)}>\epsilon,
+\]
+and otherwise from $\epsilon<1$. The increasing concave function $b\mapsto\lambda b/(\lambda+b)$ bounds their combined charge by $2F_\lambda$. If this is the only violation it costs at most $2F_\lambda$ and $h\ge2$. These estimates apply separately to every book and hence to the mixture.

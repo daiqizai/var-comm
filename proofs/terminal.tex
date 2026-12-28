@@ -1,0 +1,103 @@
+\section{The last unit of erasure and other finite regimes}\label{sec:terminal}
+Return to uniform payloads, $N=2m$, $q\ge5$, $a\ge3$ and a single fallback. We take $m\ge2$. Close to full delivery, the exact answer loses all dependence on the record alphabet. Recall $S=m(1-u)$.
+
+\begin{theorem}[Last unit of erasure]\label{th:terminal}
+For $0\le S\le1$,
+\begin{align}
+ mW_1(u)&=\max_{0\le r\le S} g_S(r),\nonumber\\
+ g_S(r)&=\frac{(S-r)r(1-r)}{2(2-r)}.
+ \label{eq:terminal}
+\end{align}
+For $S>0$ the unique maximizer is the root in $(0,\min(S,1/2))$ of
+\begin{equation}
+ 2S-4(S+1)r+(S+7)r^2-2r^3=0.
+ \label{eq:cubictail}
+\end{equation}
+One row using five positive record masses and three actions suffices. Every other row can be a point mass.
+\end{theorem}
+
+The loss vanishes \emph{quadratically} at full delivery. Indeed the maximizer is $S/2+O(S^2)$, so $mW_1=S^2/16+O(S^3)$. At $S=1$ it is $\rho=(3-\sqrt5)/2$ and $mW_1=(5\sqrt5-11)/4$. Even with arbitrarily many records, extrapolating the straight line to the last unit would give the wrong leading behavior. A book that spends an additional word on one row must leave some other row without a declaration. The optimal shared draw trades that whole row against a change in the error on a single residual group.
+
+\subsection{Two payloads}
+For $m=2$ write $T=2u$. When $S\le1$, use Theorem~\ref{th:terminal}. For the rest of this subsection let $q=2d+1$ and take $p_c,\chi$ from Proposition~\ref{pr:two}.
+Define
+\begin{align}
+ B_d(z)&=z+\frac{1+z}{2d-2},\nonumber\\
+ J_T(z,V)&=\frac{z(1-z)(V-T)}{2V(V-z)} .
+ \label{eq:pairscore}
+\end{align}
+
+\begin{theorem}[Two payloads at a specified quota]\label{th:twofull}
+For every odd $q\ge5$ we have
+\begin{align}
+ 2W_1(u)&=\psi(T) &&(p_c\le T\le 1/2),\nonumber\\
+ 2W_1(u)&=\max_{z,V} J_T(z,V) &&(1/2\le T\le1),
+ \label{eq:twomax}
+\end{align}
+where $1/2\le z\le T$ and $\max\{T,B_d(z)\}\le V\le 1+z$. The maximum requires only polynomial roots of degree at most four. For $2\le d\le5$, also $2W_1(u)=\chi T$ for $0\le T\le p_c$.
+\end{theorem}
+
+This covers \emph{every} quota for $m=2$ and $q=5,7,9,11$. The two coordinates in \eqref{eq:twomax} describe deliveries of two complete books on one common source. The first declares a record of mass $z$. The second also uses a declaration of mass $V-z$ on the other row, at a cost in decision accuracy. At $q=5$ and $u=3/8$, for example, the worst loss is about $0.03488845$.
+
+\subsection{One unpaired payload}
+\begin{prop}[Odd number of payloads]\label{pr:odd}
+Let $m=2h+1\ge3$, $z=mu/h$, $p_1\le z\le p_0$, and
+\[
+ v_z=1+\frac{(d-1)(1-z)}{1+(2d-1)z}.
+\]
+Then $mW_1(u)=h\psi(z)$ in either of the following cases.
+\begin{itemize}
+\item $q$ is odd and $3v_z\ge d$.
+\item $q$ is even, $m\ge5$, and either $d=2$ or $6(2d-3)v_z\ge4d^2-1$.
+\end{itemize}
+\end{prop}
+For example $m=3$, $q=5$, $u=1/10$ gives $W_1=7/190$. The leftover payload carries two decisions on erasures. This keeps its extra word from being used to make an inexpensive declaration elsewhere. Proofs are in Appendices~\ref{ap:terminal} and~\ref{ap:twofull}.
+
+\subsection{A finite reduction outside the formulas}
+The next observation gives an exact, potentially very expensive, prescription. It distinguishes optimizing the law from computing a frontier on a specified law as in Proposition~\ref{pr:dp}.
+
+\begin{prop}[Finite algebraic reduction]\label{pr:algebraic}
+For rational $u$ and finite $m,q,a$ under the assumptions of this section, $W_1(u)$ can be found by enumerating discrete choices and isolating roots of univariate polynomials over the rationals. After a choice of basis the optimization over the mixing weight needs only linear constraints and a stationary equation of degree at most two at each fixed price.
+\end{prop}
+\begin{IEEEproof}
+Fix the action map. A joint optimum at exact delivery uses at most two books by linear programming with a normalization and a delivery equality. Enumerate such a pair, allowing repetition. Write $V_i(x),E_i(x)$ for the summed conditional delivery and loss on the row probability vectors $x$, and $V_t,E_t$ for their interpolation with weight $t$. They are linear in $x$ at fixed $t$. Use the \emph{same} $x$ for both books. At $t\in[0,1]$ and $\lambda\in[0,d-1]$ solve
+\begin{align*}
+ \max_{x,b}\quad &\lambda mu-E_t(x)-b\\
+ \text{subject to}\quad
+ & x\text{ in the row simplices},\quad V_t(x)=mu,\\
+ & b\ge\lambda V_j(x)-E_j(x)\quad\text{for all switches }j,\\
+ & -m\le b\le m(d-1).
+\end{align*}
+The last bounds preserve the optimum. The price interval suffices by Theorem~\ref{th:all}'s price edit. Maximization over the remaining choices gives exactly $mW_1$ by \eqref{eq:price}. In particular no interchange of a maximum and a minimum over laws is needed.
+
+Enumerate square nonsingular bases of active constraints. A vertex always exists for a nonempty feasible set. The delivery equation can be retained since its coefficient row is nonzero whenever $u>0$ and the basis is feasible. The case $u=0$ is immediate. By Cramer's rule every coordinate has a common denominator affine in $t$ and a numerator affine in $t$, with polynomial coefficients in $\lambda$. Only one matrix row involves $t$. After fixing the denominator sign all remaining feasibility tests are affine in $t$. The objective is a quadratic in $t$ divided by that common denominator.
+
+At each price consider included interval endpoints and stationary points, using any feasible interior point for a constant objective on an open interval. An optimum at a singular representation is covered by another nonsingular basis at the same parameters. Thus the candidate weights are rational functions of price or use one square root. To finish, split the price interval at zeros of leading coefficients, denominators and discriminants. Split again wherever a feasibility sign or the derivative of a candidate value can change. These tests reduce to polynomial signs by isolating a radical and checking signs before squaring. A polynomial identically zero introduces no isolated cuts. On each resulting open interval take a sample if the value is constant. A nonconstant branch with nonzero derivative cannot have an interior maximum. At all cut points solve the fixed-price problem separately over the real algebraic numbers. Compactness before basis enumeration ensures that a global maximizer is represented. This proves the prescription.
+\end{IEEEproof}
+The enumeration can be prohibitive even with small alphabets. The accompanying calculator implements the explicit formulas and returns certified bounds elsewhere. It does not run this general enumeration.
+
+\subsection{Two payloads with an even number of records}
+The two erasure cells can now have different sizes. Let $m=2$, $q=2d+2$, $d\ge2$ and $T=2u$. For $0<z<1$ put
+\[
+ b_j(\lambda)=\frac{j}{j-1-\lambda},\quad
+ c_e(\lambda)=\frac{1}{b_d(\lambda)+b_{d+1}(\lambda)} .
+\]
+Define $\ell(z)\in(0,d-1)$ by $z\ell(z)=(1-z)c_e(\ell(z))$ and $F_e(z)=z\ell(z)$. Let $z_c$ be the first $z$ with $\ell(z)\le\min\{(d-1)/2,qz\}$. The intersection is unique since $\ell$ strictly decreases. For $V>z$ define $L=L(z,V)\in[0,d-1)$ by
+\begin{equation}
+ 1-z=L\sum_{j=d}^{d+1}\max\{V,z b_j(L)\}.
+ \label{eq:unequal}
+\end{equation}
+The right side strictly increases from zero to infinity.
+
+\begin{theorem}[Unequal erasure cells]\label{th:evenpair}
+For every even $q\ge6$ the following formulas hold.
+\begin{align}
+ 2W_1(u)&=F_e(T) &&(z_c\le T\le1/2),\nonumber\\
+ 2W_1(u)&=\max_{z,V}\frac{V-T}{V-z}zL(z,V)
+       &&(1/2\le T\le1).
+ \label{eq:evenpair}
+\end{align}
+Take the maximum over $1/2\le z\le T$ and $T\le V\le1+z$, $V>z$, including also the single-book value $F_e(T)$, with $F_e(1)=0$. When $d=2,3,4$ we also have $2W_1(u)=\ell(z_c)T$ for $0\le T\le z_c$.
+\end{theorem}
+
+For $d=2,3$ we have $z_c=1/(2d)$. For $d=4$, $\ell(z_c)=qz_c$. Theorems~\ref{th:terminal}, \ref{th:twofull} and~\ref{th:evenpair} together cover every quota for $m=2$, $5\le q\le11$. For instance at $q=6$, $u=1/6$, one obtains $W_1=(13-\sqrt{57})/84$. Appendix~\ref{ap:evenpair} gives the proof and a finite polynomial evaluation of the maximum.

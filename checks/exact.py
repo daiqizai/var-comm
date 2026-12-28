@@ -7,6 +7,13 @@ from decimal import Decimal,localcontext,ROUND_FLOOR,ROUND_CEILING
 from math import isqrt
 import json,sys
 
+if __package__:
+    from .even import even_pair
+    from .finite import terminal, initial, two_payloads
+else:
+    from even import even_pair
+    from finite import terminal, initial, two_payloads
+
 def sign(x):
     return (x>0)-(x<0)
 def quadratic(x,y,d):
@@ -53,20 +60,39 @@ def calc(m,q,u):
     if m==1 or q<5 or not u or u==1:return exact(F(0),'threshold or endpoint')
     d=(q-1)//2;S=m*(1-u);z=2*u
     pm=vs_p(z,d,2); ph=vs_p(z,d); pp=vs_p(z,2*d)
+    if S<=1:
+        return {**ans,**terminal(m,S)}
+    if m==2 and not q%2:
+        pair_value=even_pair(d,z)
+        if pair_value is not None:
+            return {**ans,**pair_value}
+    if m==2 and q%2:
+        if z>F(1,2):
+            return {**ans,**two_payloads(d,z)}
+        if (z>=F(1,5) if d==2 else (2*d-1)*(q*z)**2+3*d*q*z-q*(d-1)>=0):
+            label='Proposition 10, central formula' if ph<=0 else 'Theorem 15, central formula'
+            return exact(f(d,z)/2,label)
+        if d in (2,3):
+            return exact(u*(d-1)/2,'Proposition 10, initial line')
+        if d in (4,5):
+            return {**ans,**initial(d,u)}
+    if m%2 and (q%2 or m>=5):
+        h=m//2
+        y=m*u/h
+        v=1+(d-1)*(1-y)/(1+(2*d-1)*y)
+        ok=(3*v>=d if q%2 else (d==2 or 6*(2*d-3)*v>=4*d*d-1))
+        if ok and vs_p(y,d,2)>=0 and vs_p(y,2*d)<=0:
+            ans['h']=h
+            return exact(F(h,m)*f(d,y),'Proposition 16, odd payload count')
     a,b=phi(d,u)
     lo=max(F(0),a-F(1,m));hi=min(F(1,4),b+(1+F(d-1,q))/m,(d-1)*u)
-    # Thm 2 for all m. Appendix E after (66) sharpens the odd number of light letters for m>=4.
+    # Thm 2 for all m. Appendix E after eq:loose sharpens the odd number of light letters for m>=4.
     n=2*d if q%2 or m>=4 else q-1
     scale=10**95
     hi=min(hi,F(n-2,4)/(1+F(isqrt(n*scale*scale),scale))**2)
     regime=(q%2==1 or S>=8)
     if m%2==0 and ph<=0 and (d<=4 or (d+1)*z>=1):
         lo=max(lo,a)
-    if m==2 and q%2 and ph<=0:
-        if (z>=F(1,5) if d==2 else (2*d-1)*(q*z)**2+3*d*q*z-q*(d-1)>=0):
-            return exact(f(d,z)/2,'Proposition 10, central formula')
-        if d in (2,3):
-            return exact(u*(d-1)/2,'Proposition 10, initial line')
     if ph<=0 and (regime or (m>=4 and pp<=0)):
         value=f(d,z)/2
         if pm>=0 and m%2==0:
