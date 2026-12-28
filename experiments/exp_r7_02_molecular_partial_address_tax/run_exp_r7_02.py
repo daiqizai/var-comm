@@ -226,8 +226,9 @@ def solve_0plus3_certified(
     surv_u1: list[int] = []
     if w_coarse > 0.0:
         thresh_d2 = (best_ub - w_fine * best_lb8) / w_coarse + 1e-9
-        for i in range(0, 4096, 128):
-            pmin = torch.minimum(dt[:, i : i + 128, None], dt[:, None, :])
+        chunk_2m = max(1, min(128, 16384 // max(1, len(uniq))))
+        for i in range(0, 4096, chunk_2m):
+            pmin = torch.minimum(dt[:, i : i + chunk_2m, None], dt[:, None, :])
             scores = torch.tensordot(mut, pmin, dims=([0], [0]))  # (B, 4096)
             cur_min = float(scores.min().item())
             if cur_min < best_d2:
@@ -261,10 +262,11 @@ def solve_0plus3_certified(
         best_pair_lb = torch.full((p_cnt,), decoupled_lb, dtype=torch.float64, device=device)
         step_p = torch.full((p_cnt,), 1.5, dtype=torch.float64, device=device)
 
-        # Process in pair batches of 128 so (128, M, 4096) fits easily in VRAM (~350 MB)
+        # Process in adaptive pair batches so (Bp, M, 4096) stays <= 0.25 GiB VRAM even for M=4096
+        pair_batch = max(1, min(128, 8192 // max(1, len(uniq))))
         pair_max_lbs = []
-        for ps in range(0, p_cnt, 128):
-            pe = min(p_cnt, ps + 128)
+        for ps in range(0, p_cnt, pair_batch):
+            pe = min(p_cnt, ps + pair_batch)
             c0 = c0_pm[ps:pe]  # (Bp, M)
             c1 = c1_pm[ps:pe]
             lam = lam_pm[ps:pe].clone()
@@ -499,7 +501,12 @@ def eval_1plus2_per_mol(mat12: np.ndarray, code1: dict[str, Any], *, e_rev: floa
     return ((1.0 - e_rev) * (arr0 + arr1) + e_rev * fall.min(axis=1)) / 12.0
 
 
-def _exact_subset_2median(sub_uniq: np.ndarray, mu: np.ndarray) -> tuple[np.ndarray, float]:
+def _exact_subset_2median(
+    sub_uniq: np.ndarray,
+    mu: np.ndarray,
+    *,
+    device: torch.device | None = None,
+) -> tuple[np.ndarray, float]:
     """Exact 2-median (z0, z1) in {0,1}^k for subset of size k <= 12."""
     k = sub_uniq.shape[1]
     if k == 0:
@@ -519,11 +526,27 @@ def _exact_subset_2median(sub_uniq: np.ndarray, mu: np.ndarray) -> tuple[np.ndar
                 best_v = float(tot[b_rel])
                 best_pair = (a, a + b_rel)
         return cands[list(best_pair)], best_v
-    # For 8 <= k <= 12 (up to 4096): exact GPU or vectorized chunked pairwise min!
+    # For 8 <= k <= 12 (up to 4096): exact GPU or vectorized chunked pairwise min (<0.25 GiB VRAM)!
+    chunk_b = max(1, min(64, 8192 // max(1, len(sub_uniq))))
+    if device is not None and device.type == "cuda":
+        dt_sub = torch.tensor(d_sub, dtype=torch.float64, device=device)
+        mut_sub = torch.tensor(mu, dtype=torch.float64, device=device)
+        best_v = float("inf")
+        best_pair = (0, 0)
+        for i in range(0, n_cand, chunk_b):
+            pmin = torch.minimum(dt_sub[:, i : i + chunk_b, None], dt_sub[:, None, :])  # (M, B, n_cand)
+            scores = torch.tensordot(mut_sub, pmin, dims=([0], [0]))  # (B, n_cand)
+            idx = int(torch.argmin(scores).item())
+            b_ofs, j_idx = divmod(idx, n_cand)
+            val = float(scores[b_ofs, j_idx].item())
+            if val < best_v - 1e-12:
+                best_v = val
+                best_pair = (i + b_ofs, j_idx)
+        return cands[list(best_pair)], best_v
     best_v = float("inf")
     best_pair = (0, 0)
-    for i in range(0, n_cand, 64):
-        pmin = np.minimum(d_sub[:, i : i + 64, None], d_sub[:, None, :])  # (M, B, n_cand)
+    for i in range(0, n_cand, chunk_b):
+        pmin = np.minimum(d_sub[:, i : i + chunk_b, None], d_sub[:, None, :])  # (M, B, n_cand)
         scores = np.tensordot(mu, pmin, axes=([0], [0]))  # (B, n_cand)
         idx = int(np.argmin(scores))
         b_ofs, j_idx = divmod(idx, n_cand)
@@ -534,28 +557,39 @@ def _exact_subset_2median(sub_uniq: np.ndarray, mu: np.ndarray) -> tuple[np.ndar
     return cands[list(best_pair)], best_v
 
 
+def precompute_4096_subset_2medians(
+    uniq: np.ndarray,
+    mu: np.ndarray,
+    *,
+    device: torch.device | None = None,
+) -> tuple[list[np.ndarray | None], np.ndarray]:
+    """Precompute exact 2-median for all 4,096 subsets of {0..11} (independent of e_rev)."""
+    sub_z: list[np.ndarray | None] = [None] * 4096
+    sub_cost = np.zeros(4096, dtype=np.float64)
+    for mask in range(1, 4096):
+        cols = [j for j in range(12) if (mask >> j) & 1]
+        z_pair, c2 = _exact_subset_2median(uniq[:, cols], mu, device=device)
+        sub_z[mask] = z_pair
+        sub_cost[mask] = c2
+    return sub_z, sub_cost
+
+
 def solve_2plus1_all_700075_partitions(
     uniq: np.ndarray,
     mu: np.ndarray,
     *,
     e_rev: float,
+    device: torch.device | None = None,
+    precomputed_subsets: tuple[list[np.ndarray | None], np.ndarray] | None = None,
 ) -> dict[str, Any]:
     """Exact global optimization of 2+1 over ALL S(12,1)+S(12,2)+S(12,3)+S(12,4) = 700,075
     unlabeled <=4-partitions via exact (1-e) subset-2-median branch-and-bound!
     """
-    # Step 1: Precompute exact 2-median for ALL 4,096 subsets of {0..11}!
-    sub_z = [None] * 4096
-    sub_cost = np.zeros(4096, dtype=np.float64)
-    sub_1med = np.zeros(4096, dtype=np.float64)
-    p_marg = (mu[:, None] * uniq).sum(axis=0)
-    per_bit_1med = np.minimum(p_marg, 1.0 - p_marg)
-
-    for mask in range(1, 4096):
-        cols = [j for j in range(12) if (mask >> j) & 1]
-        z_pair, c2 = _exact_subset_2median(uniq[:, cols], mu)
-        sub_z[mask] = z_pair
-        sub_cost[mask] = c2
-        sub_1med[mask] = float(per_bit_1med[cols].sum())
+    # Step 1: Precompute (or reuse) exact 2-median for ALL 4,096 subsets of {0..11}!
+    if precomputed_subsets is not None:
+        sub_z, sub_cost = precomputed_subsets
+    else:
+        sub_z, sub_cost = precompute_4096_subset_2medians(uniq, mu, device=device)
 
     # Note on erasure term: for any 4 groups with centers (z_{g,0}, z_{g,1}), swapping z_{g,0} <-> z_{g,1}
     # in group g does NOT change the arrived cost, and changes the erasure alignment!
@@ -906,7 +940,10 @@ def run_dataset_factset_evaluation(
 
     c0 = solve_0plus3_certified(uniq, mu, q_cut=Q_CUT_DEFAULT, seed=seed_solver, device=device)
     c1 = solve_1plus2_all_2048_bipartitions(uniq, mu, e_rev=E_REVERSE_DEFAULT, q_cut=Q_CUT_DEFAULT, seed=seed_solver)
-    c2 = solve_2plus1_all_700075_partitions(uniq, mu, e_rev=E_REVERSE_DEFAULT)
+    subsets_4096 = precompute_4096_subset_2medians(uniq, mu, device=device)
+    c2 = solve_2plus1_all_700075_partitions(
+        uniq, mu, e_rev=E_REVERSE_DEFAULT, device=device, precomputed_subsets=subsets_4096
+    )
 
     va_r0 = eval_0plus3_per_mol(va_mat, c0, q_cut=Q_CUT_DEFAULT)
     va_r1 = eval_1plus2_per_mol(va_mat, c1, e_rev=E_REVERSE_DEFAULT, q_cut=Q_CUT_DEFAULT)
@@ -978,7 +1015,9 @@ def run_dataset_factset_evaluation(
         # 2. Reverse erasure sweep e in {0.0, 0.1, 0.3, 0.5, 0.7, 0.9, 1.0}
         er_list = []
         for ep in (0.0, 0.1, 0.3, 0.5, 0.7, 0.9, 1.0):
-            c2_e = solve_2plus1_all_700075_partitions(uniq, mu, e_rev=ep)
+            c2_e = solve_2plus1_all_700075_partitions(
+                uniq, mu, e_rev=ep, device=device, precomputed_subsets=subsets_4096
+            )
             va_e = eval_2plus1_opt_per_mol(va_mat, c2_e, e_rev=ep, shuffled_address=False)
             er_list.append(
                 {
@@ -1000,7 +1039,7 @@ def run_dataset_factset_evaluation(
         u_dec = ALL_4096_VECS[keep]
         m_dec = p_prod[keep] / p_prod[keep].sum()
         c0_dec = solve_0plus3_certified(u_dec, m_dec, q_cut=Q_CUT_DEFAULT, seed=seed_solver, device=device)
-        c2_dec = solve_2plus1_all_700075_partitions(u_dec, m_dec, e_rev=E_REVERSE_DEFAULT)
+        c2_dec = solve_2plus1_all_700075_partitions(u_dec, m_dec, e_rev=E_REVERSE_DEFAULT, device=device)
         sweeps["marginal_preserving_decorrelated"] = {
             "sum_marginal_entropies_bits": info_stats["sum_marginal_entropies_bits"],
             "r0_train_ub": c0_dec["train_ub"],
@@ -1065,6 +1104,7 @@ def run_dataset_factset_evaluation(
 def main() -> None:
     parser = argparse.ArgumentParser(description="Run EXP-R7-02 (Round 7 Candidate #6)")
     parser.add_argument("--mode", choices=("dev", "confirm_holdout"), required=True)
+    parser.add_argument("--device", default="cuda:0")
     parser.add_argument("--expected-git-commit", default=None)
     parser.add_argument("--expected-frozen-sha256", default=None)
     parser.add_argument("--expected-holdout-manifest-sha256", default=None)
@@ -1111,7 +1151,7 @@ def main() -> None:
         expected_holdout_manifest_sha256=args.expected_holdout_manifest_sha256,
     )
 
-    device = torch.device("cuda:1" if torch.cuda.is_available() else "cpu")
+    device = torch.device(args.device if torch.cuda.is_available() else "cpu")
 
     if args.mode == "dev":
         bench = verify_analytical_benchmarks(device)
