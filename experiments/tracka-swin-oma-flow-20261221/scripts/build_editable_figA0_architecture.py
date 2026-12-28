@@ -24,18 +24,18 @@ STEM = "figA0_system_architecture"
 INSET = 20
 WIDTH, HEIGHT = 1348 + 2*INSET, 977 + 2*INSET
 
-INK, WIRE, SUB = "152840", "273D54", "425973"
-RULE, WHITE = "B5C9D8", "FFFFFF"
-BLUE, TEAL, PURPLE, GOLD = "0B5590", "006B55", "5840A4", "874006"
+INK, WIRE, SUB = "162638", "283E56", "445B73"
+RULE, WHITE = "BACAD8", "FFFFFF"
+BLUE, TEAL, PURPLE, GOLD = "1B5AA3", "117864", "6A3D9A", "9C4A08"
 
-# Top, bottom and outline colors
-ICE = ("FFFFFF", "EFF7FD", "93B3CB")
-SKY = ("F2FAFF", "C4E1FD", "5E99CD")
-MINT = ("F5FFFC", "D0EFE4", "51A28D")
-IRIS = ("F9F7FF", "DDD5FB", "9476CC")
-HONEY = ("FFFBF3", "FFE3C5", "D18746")
-SLATE = ("F3F7FC", "D5E0EE", "7A94B0")
-PAPER = ("FFFFFF", "F8FCFF", "AAC0D2")
+# Top, bottom and outline colors (harmonized semantic palette across Fig. 1-7)
+ICE = ("FFFFFF", "F2F7FC", "96B3CC")
+SKY = ("F4F9FF", "D6E8FC", "4D88C8")
+MINT = ("F3FCF9", "CEEEE5", "429B86")
+IRIS = ("FAF7FF", "E1D9FA", "9476CC")
+HONEY = ("FFFAF3", "FDE3C4", "D4833E")
+SLATE = ("F5F8FC", "DAE3F0", "7D95AE")
+PAPER = ("FFFFFF", "F9FCFF", "ADC1D3")
 
 
 class Drawing:
@@ -111,8 +111,8 @@ class Drawing:
 # Every export uses the same, unfiltered pixel windows for both detail views.
 ROI = (102, 114, 228, 177)
 ENDPOINTS = ("kodim08_det_a0", "kodim08_perc_a1")
-AMBER = "A84709"
-RINGS = ("A13A73", "AB5600", "00725A", "085EA2")
+AMBER = "B8500B"
+RINGS = ("B2182B", "C97A10", "117864", "1B5AA3")
 
 
 def badge(d, x, y, n, color, radius=16):
@@ -171,8 +171,8 @@ def overview(d):
     for x, y, w, text in [(315, 211, 123, "AWGN (10 dB)"), (445, 211, 129, "Rapp PA"),
                            (581, 211, 149, "Impulsive noise"), (315, 246, 150, "I/Q imbalance"),
                            (472, 246, 258, "Multipath + stale CQI")]:
-        d.solid(x, y, w, 29, "F8F4F5", r=5, stroke="DAC6CE", lw=1)
-        d.label(x+w/2, y+14.5, w-3, text, 16, color="64384B")
+        d.solid(x, y, w, 29, "FDF3F5", r=5, stroke="D6A6B2", lw=1.05)
+        d.label(x+w/2, y+14.5, w-3, text, 16, color="7A283B")
     d.group = "Locked decoder and shared control"
     taper(d, 925, cy, 110, 108, 71, SLATE, True)
     d.lock(1016, 112, .79)
@@ -226,16 +226,17 @@ def endpoints(d):
 
 
 def zones(d):
-    """Tint the three mechanism backgrounds, preserving the gutters as wire routes."""
+    """Tint the three mechanism backgrounds with crisp header accents, preserving gutters as wire routes."""
     for j, (x, w, title, color, fill, edge) in enumerate([
-        (0, 370, "2D Chu-CO-4Ring", BLUE, "F3F8FE", "B2CBE0"),
-        (382, 485, "Direct-anchored WL-DA", TEAL, "F2FAF8", "A8CDC4"),
-        (879, 469, "Single-pass α-refinement", AMBER, "FFF9F1", "E8CAAD"),
+        (0, 370, "2D Chu-CO-4Ring", BLUE, "F4F9FF", "A9C5E2"),
+        (382, 485, "Direct-anchored WL-DA", TEAL, "F2FBF8", "A1CCC1"),
+        (879, 469, "Single-pass α-refinement", AMBER, "FFFAF3", "E5C4A3"),
     ], 1):
         d.group = f"{j} {title}"
-        d.solid(x, 240, w, 624, fill, r=9, stroke=edge, lw=1.05)
-        badge(d, x+32, 274, j, color, 19)
-        d.label(x+62, 274, w-72, title, 23.5, tex=title.replace("α", r"$\alpha$"),
+        d.solid(x, 240, w, 624, fill, r=9, stroke=edge, lw=1.15)
+        d.solid(x+14, 240, w-28, 4.5, color, r=2)
+        badge(d, x+32, 276, j, color, 19)
+        d.label(x+62, 276, w-72, title, 23.5, tex=title.replace("α", r"$\alpha$"),
                 bold=True, color=color, align="left")
 
 
