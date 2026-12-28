@@ -117,21 +117,75 @@ def solve_ot_coupling_exact(
         c_sec[z * n_cls + 0] += 1e-6 * mu_v[z] * p_mat[z, 1]
     c_sec += 1e-11 * np.arange(1, n_vars + 1, dtype=np.float64)
 
-    A_ub = c_obj[None, :]
-    b_ub = np.array([opt_risk + 1e-13], dtype=np.float64)
-    res2 = linprog(c_sec, A_ub=A_ub, b_ub=b_ub, A_eq=A_eq, b_eq=b_eq, bounds=bounds, method="highs")
-    q_sol = (res2.x if res2.success else res1.x).reshape(k_codes, n_cls)
-    q_sol = np.clip(q_sol, 0.0, 1.0)
-    for z in range(k_codes):
-        s_z = float(q_sol[z].sum())
-        if s_z > 0:
-            q_sol[z] /= s_z
+    if (
+        k_codes == 2
+        and mu_v[0] > 1e-15
+        and mu_v[1] > 1e-15
+        and float(np.max(np.abs((mu_v @ p_mat) - targ))) <= 1e-13
+    ):
+        # Exact conservation-preserving 2-codeword zero-sum box solver:
+        # q0 = p0 + t / mu0, q1 = (targ - mu0 * q0) / mu1 with sum(t) = 0 and lo <= t <= hi.
+        p0, p1 = p_mat[0], p_mat[1]
+        mu0, mu1 = float(mu_v[0]), float(mu_v[1])
+        lo = np.maximum(-mu0 * p0, mu1 * (p1 - 1.0))
+        hi = np.minimum(mu0 * (1.0 - p0), mu1 * p1)
+        g_pri = (p0 - p1) @ d_mat
+        c_sec_mat = c_sec.reshape(2, n_cls)
+        g_sec = (c_sec_mat[0] / mu0) - (c_sec_mat[1] / mu1)
 
+        base_order = list(np.argsort(g_pri, kind="mergesort"))
+        tie_tol = 1e-12 * max(1.0, float(np.max(np.abs(g_pri))))
+        final_order: list[int] = []
+        idx_pos = 0
+        while idx_pos < n_cls:
+            end_pos = idx_pos + 1
+            while end_pos < n_cls and abs(g_pri[base_order[end_pos]] - g_pri[base_order[idx_pos]]) <= tie_tol:
+                end_pos += 1
+            block = base_order[idx_pos:end_pos]
+            block.sort(key=lambda j: (float(g_sec[j]), int(j)))
+            final_order.extend(block)
+            idx_pos = end_pos
+
+        t = lo.copy()
+        rem = -float(t.sum())
+        for j in final_order:
+            cap = float(hi[j] - lo[j])
+            if rem > 0.0 and cap > 0.0:
+                add = min(rem, cap)
+                t[j] += add
+                rem -= add
+        # Absorb any sub-1e-16 floating residual on an interior coordinate
+        if abs(float(t.sum())) > 0.0:
+            rem2 = -float(t.sum())
+            for j in final_order:
+                nt = float(t[j] + rem2)
+                if lo[j] - 1e-15 <= nt <= hi[j] + 1e-15:
+                    t[j] = np.clip(nt, lo[j], hi[j])
+                    break
+        q0 = np.clip(p0 + t / mu0, 0.0, 1.0)
+        q1 = np.clip((targ - mu0 * q0) / mu1, 0.0, 1.0)
+        q_sol = np.vstack([q0, q1])
+    elif k_codes == 2 and (mu_v[0] <= 1e-15 or mu_v[1] <= 1e-15):
+        q_sol = np.vstack([targ.copy(), targ.copy()])
+    else:
+        A_ub = c_obj[None, :]
+        b_ub = np.array([opt_risk + 1e-13], dtype=np.float64)
+        res2 = linprog(c_sec, A_ub=A_ub, b_ub=b_ub, A_eq=A_eq, b_eq=b_eq, bounds=bounds, method="highs")
+        q_sol = (res2.x if res2.success else res1.x).reshape(k_codes, n_cls)
+        q_sol = np.clip(q_sol, 0.0, 1.0)
+        for z in range(k_codes):
+            s_z = float(q_sol[z].sum())
+            if s_z > 0:
+                q_sol[z] /= s_z
+
+    row_sum_err = float(np.max(np.abs(q_sol.sum(axis=1) - 1.0)))
     achieved_risk = float(np.sum(c_obj * q_sol.reshape(-1)))
     out_marg = mu_v @ q_sol
     tv_err = 0.5 * float(np.sum(np.abs(out_marg - targ)))
-    if abs(achieved_risk - opt_risk) > 1e-10 or tv_err > 1e-10:
-        raise RuntimeError(f"OT LP accuracy check failed: risk_diff={abs(achieved_risk - opt_risk)}, tv={tv_err}")
+    if row_sum_err > 1e-11 or abs(achieved_risk - opt_risk) > 1e-10 or tv_err > 1e-11:
+        raise RuntimeError(
+            f"OT LP accuracy check failed: row_err={row_sum_err}, risk_diff={abs(achieved_risk - opt_risk)}, tv={tv_err}"
+        )
     return {
         "q_kernels": q_sol,
         "opt_risk": achieved_risk,
