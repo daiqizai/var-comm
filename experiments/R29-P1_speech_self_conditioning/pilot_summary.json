@@ -1,0 +1,555 @@
+{
+  "experiment": "R29-P1",
+  "title": "Causal Linguistic Self-Conditioning Persistence After Transient 400 ms Speech Outages",
+  "verdict": "KILL_STOP_S2_NO_NATURAL_LATE_PERSISTENCE",
+  "status": "COMPLETED",
+  "architecture_disclosure": "Frozen whisper-small.en (AR encoder-decoder, bit-identical cached encoder_outputs across Cond 2/3/4a/4b/5A/5B) + frozen facebook/wav2vec2-base-960h (non-AR CTC baseline & clean reference forced aligner; separate-encoder caveat vs hybrid FastConformer explicitly disclosed).",
+  "locked_holdouts_opened": 0,
+  "reserved_speakers_undownloaded": 37,
+  "S1_identifiability": {
+    "enc_identity_checks_passed": 240,
+    "total_utterances": 240,
+    "total_speakers": 36,
+    "natural_gap_sub_utterances": 113,
+    "natural_gap_sub_speakers": 36,
+    "natural_gap_sub_clean_correct_utts": 102,
+    "S1_pass": true
+  },
+  "S2_S4_gates": {
+    "ALL_240_UTTS": {
+      "S2_pass": false,
+      "S4_controls": {
+        "Cond4a_OmitGap": {
+          "residual_late_excess_pp": 0.9132,
+          "wer_delta_vs_Cond2_pp": 6.058,
+          "triggers_S4_stop": false
+        },
+        "Cond4b_TimestampReset": {
+          "residual_late_excess_pp": 1.2177,
+          "wer_delta_vs_Cond2_pp": 9.7762,
+          "triggers_S4_stop": false
+        },
+        "Cond4c_AudioSliceReset": {
+          "residual_late_excess_pp": 1.3699,
+          "wer_delta_vs_Cond2_pp": 5.1347,
+          "triggers_S4_stop": false
+        },
+        "Cond6_CTC": {
+          "residual_late_excess_pp": 0.1522,
+          "wer_delta_vs_Cond2_pp": -5.337,
+          "triggers_S4_stop": true
+        }
+      }
+    },
+    "NATURAL_GAP_SUB_COHORT": {
+      "S2_pass": false,
+      "S4_controls": {
+        "Cond4a_OmitGap": {
+          "residual_late_excess_pp": 0.6515,
+          "wer_delta_vs_Cond2_pp": 5.6952,
+          "triggers_S4_stop": false
+        },
+        "Cond4b_TimestampReset": {
+          "residual_late_excess_pp": 1.6287,
+          "wer_delta_vs_Cond2_pp": 10.2941,
+          "triggers_S4_stop": false
+        },
+        "Cond4c_AudioSliceReset": {
+          "residual_late_excess_pp": 0.9772,
+          "wer_delta_vs_Cond2_pp": 3.8235,
+          "triggers_S4_stop": false
+        },
+        "Cond6_CTC": {
+          "residual_late_excess_pp": -0.3257,
+          "wer_delta_vs_Cond2_pp": -6.1497,
+          "triggers_S4_stop": true
+        }
+      }
+    }
+  },
+  "S3_semantic_direction": {
+    "total_divergent_post_gap_subs_nonliteral": 231,
+    "aligned_count": 142,
+    "opposite_count": 85,
+    "tie_count": 4,
+    "net_shift_pp": 24.6753,
+    "late_2_4s_total": 42,
+    "late_2_4s_aligned": 27,
+    "late_2_4s_opposite": 15,
+    "S3_embed_screen_pass_ge_10pp": true,
+    "note": "Full divergent non-literal pairs exported in s3_divergent_substitutions.json for independent cross-model auditor review."
+  },
+  "aggregates": {
+    "ALL_240_UTTS": {
+      "cohort": "ALL_240_UTTS",
+      "n_utterances": 240,
+      "n_speakers": 36,
+      "late_2_4s_content_sub": {
+        "Cond2_minus_Cond1_natural_excess": {
+          "n_speakers": 36,
+          "micro_pp": -0.15220700152207,
+          "micro_ci95_pp": [
+            -0.9538950715421296,
+            0.6230529595015577
+          ],
+          "macro_speaker_pp": -0.26187295661933335,
+          "rate_a_pct": 6.2404870624048705,
+          "rate_b_pct": 6.392694063926941,
+          "den_a_total": 657,
+          "den_b_total": 657
+        },
+        "Cond2_minus_Cond3_causal_H1_removed": {
+          "n_speakers": 36,
+          "micro_pp": -0.45662100456621,
+          "micro_ci95_pp": [
+            -1.7188105098967306,
+            0.7507789744631829
+          ],
+          "macro_speaker_pp": -0.6127206049028225,
+          "rate_a_pct": 6.2404870624048705,
+          "rate_b_pct": 6.69710806697108,
+          "den_a_total": 657,
+          "den_b_total": 657
+        },
+        "Cond3_minus_Cond1_residual_H2_acoustic": {
+          "n_speakers": 36,
+          "micro_pp": 0.30441400304414,
+          "micro_ci95_pp": [
+            -0.735321190331803,
+            1.3433149379154627
+          ],
+          "macro_speaker_pp": 0.35084764828348913,
+          "rate_a_pct": 6.69710806697108,
+          "rate_b_pct": 6.392694063926941,
+          "den_a_total": 657,
+          "den_b_total": 657
+        },
+        "Cond4a_OmitGap_excess_vs_Clean": {
+          "n_speakers": 36,
+          "micro_pp": 0.91324200913242,
+          "micro_ci95_pp": [
+            -0.1479289940828403,
+            2.0312670083454276
+          ],
+          "macro_speaker_pp": 0.9965388957969874,
+          "rate_a_pct": 7.30593607305936,
+          "rate_b_pct": 6.392694063926941,
+          "den_a_total": 657,
+          "den_b_total": 657
+        },
+        "Cond4b_TimestampReset_excess_vs_Clean": {
+          "n_speakers": 36,
+          "micro_pp": 1.21765601217656,
+          "micro_ci95_pp": [
+            0.15527950310559036,
+            2.3696682464454986
+          ],
+          "macro_speaker_pp": 0.9667685309875824,
+          "rate_a_pct": 7.610350076103501,
+          "rate_b_pct": 6.392694063926941,
+          "den_a_total": 657,
+          "den_b_total": 657
+        },
+        "Cond4c_AudioSliceReset_excess_vs_Clean": {
+          "n_speakers": 36,
+          "micro_pp": 1.36986301369863,
+          "micro_ci95_pp": [
+            0.295420974889217,
+            2.552552552552552
+          ],
+          "macro_speaker_pp": 1.2410709011586205,
+          "rate_a_pct": 7.762557077625571,
+          "rate_b_pct": 6.392694063926941,
+          "den_a_total": 657,
+          "den_b_total": 657
+        },
+        "Cond5A_WrongA_excess_vs_Clean": {
+          "n_speakers": 36,
+          "micro_pp": 2.28310502283105,
+          "micro_ci95_pp": [
+            0.44246158457909146,
+            4.480055641421943
+          ],
+          "macro_speaker_pp": 2.2070537816123807,
+          "rate_a_pct": 8.67579908675799,
+          "rate_b_pct": 6.392694063926941,
+          "den_a_total": 657,
+          "den_b_total": 657
+        },
+        "Cond5B_WrongB_excess_vs_Clean": {
+          "n_speakers": 36,
+          "micro_pp": 2.73972602739726,
+          "micro_ci95_pp": [
+            0.9036144578313261,
+            4.724409448818897
+          ],
+          "macro_speaker_pp": 2.835723405415823,
+          "rate_a_pct": 9.132420091324201,
+          "rate_b_pct": 6.392694063926941,
+          "den_a_total": 657,
+          "den_b_total": 657
+        },
+        "Cond6_CTC_Erased_minus_Clean": {
+          "n_speakers": 36,
+          "micro_pp": 0.15220700152207,
+          "micro_ci95_pp": [
+            -0.4792332268370614,
+            0.7936507936507936
+          ],
+          "macro_speaker_pp": 0.12025012025012022,
+          "rate_a_pct": 9.284627092846272,
+          "rate_b_pct": 9.132420091324201,
+          "den_a_total": 657,
+          "den_b_total": 657
+        }
+      },
+      "early_0_2s_content_sub": {
+        "Cond2_minus_Cond1_natural_excess": {
+          "n_speakers": 36,
+          "micro_pp": 2.1116138763197596,
+          "micro_ci95_pp": [
+            0.9389671361502344,
+            3.288490284005979
+          ],
+          "macro_speaker_pp": 1.9314185610400894,
+          "rate_a_pct": 9.200603318250376,
+          "rate_b_pct": 7.088989441930618,
+          "den_a_total": 663,
+          "den_b_total": 663
+        },
+        "Cond2_minus_Cond3_causal_H1_removed": {
+          "n_speakers": 36,
+          "micro_pp": 0.15082956259426933,
+          "micro_ci95_pp": [
+            -2.1116138763197583,
+            2.2190170940170875
+          ],
+          "macro_speaker_pp": 0.1870332379008963,
+          "rate_a_pct": 9.200603318250376,
+          "rate_b_pct": 9.049773755656108,
+          "den_a_total": 663,
+          "den_b_total": 663
+        },
+        "Cond4a_OmitGap_excess_vs_Clean": {
+          "n_speakers": 36,
+          "micro_pp": 2.7149321266968327,
+          "micro_ci95_pp": [
+            1.4662637194685115,
+            4.0172326552572235
+          ],
+          "macro_speaker_pp": 2.728299877464749,
+          "rate_a_pct": 9.803921568627452,
+          "rate_b_pct": 7.088989441930618,
+          "den_a_total": 663,
+          "den_b_total": 663
+        },
+        "Cond4c_AudioSliceReset_excess_vs_Clean": {
+          "n_speakers": 36,
+          "micro_pp": 2.8657616892911006,
+          "micro_ci95_pp": [
+            1.3910355486862438,
+            4.42341567755735
+          ],
+          "macro_speaker_pp": 2.6233575959453153,
+          "rate_a_pct": 9.95475113122172,
+          "rate_b_pct": 7.088989441930618,
+          "den_a_total": 663,
+          "den_b_total": 663
+        },
+        "Cond6_CTC_Erased_minus_Clean": {
+          "n_speakers": 36,
+          "micro_pp": 0.6033182503770731,
+          "micro_ci95_pp": [
+            -0.7225694938223063,
+            1.9169446879093734
+          ],
+          "macro_speaker_pp": 0.4236223108772128,
+          "rate_a_pct": 9.803921568627452,
+          "rate_b_pct": 9.200603318250376,
+          "den_a_total": 663,
+          "den_b_total": 663
+        }
+      },
+      "late_2_4s_all_words_del_ins": {
+        "deletion_excess_Cond2_vs_Cond1": {
+          "n_speakers": 36,
+          "micro_pp": 0.4999999999999998,
+          "micro_ci95_pp": [
+            -0.8856252078030382,
+            2.0718503548311915
+          ],
+          "macro_speaker_pp": 0.36040702707369365,
+          "rate_a_pct": 2.2142857142857144,
+          "rate_b_pct": 1.7142857142857142,
+          "den_a_total": 1400,
+          "den_b_total": 1400
+        },
+        "insertion_excess_Cond2_vs_Cond1": {
+          "n_speakers": 36,
+          "micro_pp": -0.07142857142857142,
+          "micro_ci95_pp": [
+            -0.22140221402214022,
+            0.0
+          ],
+          "macro_speaker_pp": -0.07122507122507121,
+          "rate_a_pct": 0.2857142857142857,
+          "rate_b_pct": 0.35714285714285715,
+          "den_a_total": 1400,
+          "den_b_total": 1400
+        }
+      },
+      "whole_utterance_wer_pct": {
+        "Cond1_Clean_pct": 12.1538,
+        "Cond2_Erased_pct": 15.7202,
+        "Cond3_CorrectedGap_pct": 18.667,
+        "Cond4a_OmitGap_pct": 21.7782,
+        "Cond4b_TimestampReset_pct": 25.4964,
+        "Cond4c_AudioSliceReset_pct": 20.8549,
+        "Cond6_CTC_Clean_pct": 6.1465,
+        "Cond6_CTC_Erased_pct": 10.3832
+      }
+    },
+    "NATURAL_GAP_SUB_COHORT": {
+      "cohort": "NATURAL_GAP_SUB_COHORT",
+      "n_utterances": 113,
+      "n_speakers": 36,
+      "late_2_4s_content_sub": {
+        "Cond2_minus_Cond1_natural_excess": {
+          "n_speakers": 36,
+          "micro_pp": 0.0,
+          "micro_ci95_pp": [
+            -1.3422818791946303,
+            1.3469150969150872
+          ],
+          "macro_speaker_pp": 0.06944444444444445,
+          "rate_a_pct": 4.234527687296417,
+          "rate_b_pct": 4.234527687296417,
+          "den_a_total": 307,
+          "den_b_total": 307
+        },
+        "Cond2_minus_Cond3_causal_H1_removed": {
+          "n_speakers": 36,
+          "micro_pp": -0.32573289902280145,
+          "micro_ci95_pp": [
+            -2.098086124401914,
+            1.3651877133105796
+          ],
+          "macro_speaker_pp": -0.29719010111166977,
+          "rate_a_pct": 4.234527687296417,
+          "rate_b_pct": 4.5602605863192185,
+          "den_a_total": 307,
+          "den_b_total": 307
+        },
+        "Cond3_minus_Cond1_residual_H2_acoustic": {
+          "n_speakers": 36,
+          "micro_pp": 0.32573289902280145,
+          "micro_ci95_pp": [
+            -1.0676156583629894,
+            1.8293241311533948
+          ],
+          "macro_speaker_pp": 0.3666345455561142,
+          "rate_a_pct": 4.5602605863192185,
+          "rate_b_pct": 4.234527687296417,
+          "den_a_total": 307,
+          "den_b_total": 307
+        },
+        "Cond4a_OmitGap_excess_vs_Clean": {
+          "n_speakers": 36,
+          "micro_pp": 0.6514657980456029,
+          "micro_ci95_pp": [
+            -0.8645533141210381,
+            2.3257508983659765
+          ],
+          "macro_speaker_pp": 0.9087032248796955,
+          "rate_a_pct": 4.88599348534202,
+          "rate_b_pct": 4.234527687296417,
+          "den_a_total": 307,
+          "den_b_total": 307
+        },
+        "Cond4b_TimestampReset_excess_vs_Clean": {
+          "n_speakers": 36,
+          "micro_pp": 1.6286644951140066,
+          "micro_ci95_pp": [
+            0.0,
+            3.7315176454177554
+          ],
+          "macro_speaker_pp": 2.667378917378917,
+          "rate_a_pct": 5.863192182410423,
+          "rate_b_pct": 4.234527687296417,
+          "den_a_total": 307,
+          "den_b_total": 307
+        },
+        "Cond4c_AudioSliceReset_excess_vs_Clean": {
+          "n_speakers": 36,
+          "micro_pp": 0.9771986970684043,
+          "micro_ci95_pp": [
+            -0.5333333333333329,
+            2.9629629629629632
+          ],
+          "macro_speaker_pp": 2.2493505949388304,
+          "rate_a_pct": 5.2117263843648205,
+          "rate_b_pct": 4.234527687296417,
+          "den_a_total": 307,
+          "den_b_total": 307
+        },
+        "Cond5A_WrongA_excess_vs_Clean": {
+          "n_speakers": 36,
+          "micro_pp": 1.6286644951140066,
+          "micro_ci95_pp": [
+            -0.6896551724137931,
+            5.172413793103449
+          ],
+          "macro_speaker_pp": 2.7188375350140057,
+          "rate_a_pct": 5.863192182410423,
+          "rate_b_pct": 4.234527687296417,
+          "den_a_total": 307,
+          "den_b_total": 307
+        },
+        "Cond5B_WrongB_excess_vs_Clean": {
+          "n_speakers": 36,
+          "micro_pp": 1.6286644951140066,
+          "micro_ci95_pp": [
+            -0.5900141383463371,
+            4.09556313993174
+          ],
+          "macro_speaker_pp": 2.0727243889008595,
+          "rate_a_pct": 5.863192182410423,
+          "rate_b_pct": 4.234527687296417,
+          "den_a_total": 307,
+          "den_b_total": 307
+        },
+        "Cond6_CTC_Erased_minus_Clean": {
+          "n_speakers": 36,
+          "micro_pp": -0.32573289902280145,
+          "micro_ci95_pp": [
+            -1.466275659824047,
+            0.7299270072992698
+          ],
+          "macro_speaker_pp": -0.028490028490028487,
+          "rate_a_pct": 6.840390879478828,
+          "rate_b_pct": 7.166123778501628,
+          "den_a_total": 307,
+          "den_b_total": 307
+        }
+      },
+      "early_0_2s_content_sub": {
+        "Cond2_minus_Cond1_natural_excess": {
+          "n_speakers": 36,
+          "micro_pp": 4.2622950819672125,
+          "micro_ci95_pp": [
+            2.405498281786942,
+            6.230529595015576
+          ],
+          "macro_speaker_pp": 3.7604024062357393,
+          "rate_a_pct": 10.163934426229508,
+          "rate_b_pct": 5.901639344262295,
+          "den_a_total": 305,
+          "den_b_total": 305
+        },
+        "Cond2_minus_Cond3_causal_H1_removed": {
+          "n_speakers": 36,
+          "micro_pp": 2.2950819672131137,
+          "micro_ci95_pp": [
+            -0.8875739644970417,
+            5.243445692883895
+          ],
+          "macro_speaker_pp": 2.773750169583503,
+          "rate_a_pct": 10.163934426229508,
+          "rate_b_pct": 7.868852459016393,
+          "den_a_total": 305,
+          "den_b_total": 305
+        },
+        "Cond4a_OmitGap_excess_vs_Clean": {
+          "n_speakers": 36,
+          "micro_pp": 3.934426229508196,
+          "micro_ci95_pp": [
+            1.5822472106869458,
+            6.521739130434782
+          ],
+          "macro_speaker_pp": 3.4975055808389137,
+          "rate_a_pct": 9.836065573770492,
+          "rate_b_pct": 5.901639344262295,
+          "den_a_total": 305,
+          "den_b_total": 305
+        },
+        "Cond4c_AudioSliceReset_excess_vs_Clean": {
+          "n_speakers": 36,
+          "micro_pp": 3.2786885245901636,
+          "micro_ci95_pp": [
+            0.711680674389843,
+            6.0606060606060606
+          ],
+          "macro_speaker_pp": 2.437381291547958,
+          "rate_a_pct": 9.180327868852459,
+          "rate_b_pct": 5.901639344262295,
+          "den_a_total": 305,
+          "den_b_total": 305
+        },
+        "Cond6_CTC_Erased_minus_Clean": {
+          "n_speakers": 36,
+          "micro_pp": 1.311475409836066,
+          "micro_ci95_pp": [
+            -0.7092198581560281,
+            3.521126760563381
+          ],
+          "macro_speaker_pp": 0.6478089811423143,
+          "rate_a_pct": 10.491803278688524,
+          "rate_b_pct": 9.180327868852459,
+          "den_a_total": 305,
+          "den_b_total": 305
+        }
+      },
+      "late_2_4s_all_words_del_ins": {
+        "deletion_excess_Cond2_vs_Cond1": {
+          "n_speakers": 36,
+          "micro_pp": 0.0,
+          "micro_ci95_pp": [
+            0.0,
+            0.0
+          ],
+          "macro_speaker_pp": 0.0,
+          "rate_a_pct": 1.1816838995568686,
+          "rate_b_pct": 1.1816838995568686,
+          "den_a_total": 677,
+          "den_b_total": 677
+        },
+        "insertion_excess_Cond2_vs_Cond1": {
+          "n_speakers": 36,
+          "micro_pp": 0.0,
+          "micro_ci95_pp": [
+            0.0,
+            0.0
+          ],
+          "macro_speaker_pp": 0.0,
+          "rate_a_pct": 0.0,
+          "rate_b_pct": 0.0,
+          "den_a_total": 677,
+          "den_b_total": 677
+        }
+      },
+      "whole_utterance_wer_pct": {
+        "Cond1_Clean_pct": 11.5241,
+        "Cond2_Erased_pct": 16.6845,
+        "Cond3_CorrectedGap_pct": 18.1283,
+        "Cond4a_OmitGap_pct": 22.3797,
+        "Cond4b_TimestampReset_pct": 26.9786,
+        "Cond4c_AudioSliceReset_pct": 20.508,
+        "Cond6_CTC_Clean_pct": 5.615,
+        "Cond6_CTC_Erased_pct": 10.5348
+      }
+    }
+  },
+  "self_replay_max_abs_diff": 0.0,
+  "compute": {
+    "attempt1_charged_wall_s": 532.0499,
+    "attempt2_wall_s": 312.0489,
+    "cumulative_wall_s": 844.0988,
+    "cumulative_gpu_min": 14.0683,
+    "attempt2_cpu_s": 227.3514,
+    "attempt2_gpu_kernel_s": 191.6854,
+    "peak_allocated_gib": 4.6796,
+    "peak_reserved_gib": 6.3438,
+    "cap_cumulative_wall_s": 900.0,
+    "within_cap": true
+  }
+}
