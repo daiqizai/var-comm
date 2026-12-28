@@ -1,0 +1,169 @@
+{
+  "experiment": "R28-C1",
+  "title": "Flagship Stage-3 Phase-B Out-of-Dataset Validation (DINOv2-wReg-B Law 22/24A on Official ALOI-VIEW)",
+  "status": "KILL_STOP_RESOURCE_BREACH",
+  "tentative_outcome": "INVALID_OR_KILL_STOP",
+  "verdict": "KILL_STOP_RESOURCE_BREACH",
+  "stop_stage": "S1",
+  "stop_reason": "S1 cumulative wall cap breached (85.0786 s in-process / 99.0417 s external supervisor > 60.000 s cap; 66.898 s spent in cold PFS imports of torch/transformers/scipy before S1 verification began). Secondary S1 error before exit: ValueError: Clean equiv failed: 0.9880949258804321.",
+  "locked_holdouts_opened": 0,
+  "locked_holdouts_total": 18,
+  "seeds": [
+    2401,
+    2402,
+    2403,
+    2404,
+    2405
+  ],
+  "n_real": 3,
+  "levels": [
+    "L2",
+    "L3",
+    "M1"
+  ],
+  "receivers": [
+    "feature_avg",
+    "common_pose",
+    "wrong_pose",
+    "indep_pose",
+    "log_opinion_pool",
+    "late_probability"
+  ],
+  "cal_modes": [
+    "fixed_beta1",
+    "subset_beta"
+  ],
+  "spacings": [
+    "60",
+    "0_D",
+    "0_I"
+  ],
+  "degradation_ladder": {
+    "L2": {
+      "blur_sigma": 1.4,
+      "cutout": 32,
+      "noise_sigma": 0.15,
+      "seed_slot": 2
+    },
+    "L3": {
+      "blur_sigma": 1.7,
+      "cutout": 40,
+      "noise_sigma": 0.2,
+      "seed_slot": 3
+    },
+    "M1": {
+      "blur_sigma": 2.0,
+      "cutout": 48,
+      "noise_sigma": 0.25,
+      "seed_slot": 0
+    }
+  },
+  "beta_bounds": [
+    0.0001,
+    100.0
+  ],
+  "operating_point_spec": {
+    "amendment_source": "rounds/R28/reviews/R28_S2_amendment_codex.md",
+    "a_ref_exact": "6007/36000",
+    "a_ref": 0.1668611111111111,
+    "eligibility_lo": 0.09186111111111112,
+    "eligibility_hi": 0.2418611111111111,
+    "confirm_max_shift_from_calib": 0.1,
+    "tie_priority": [
+      "M1",
+      "L3",
+      "L2"
+    ]
+  },
+  "frozen_gate_spec": {
+    "H": 16,
+    "w": 0.23,
+    "primary_receiver": "feature_avg",
+    "primary_cal_mode": "subset_beta",
+    "primary_spacing": "60"
+  },
+  "bootstrap_spec": {
+    "generator": "PCG64",
+    "seed": 20261229,
+    "draws": 20000,
+    "cluster": "100_confirm_objects",
+    "quantile_method": "linear",
+    "ci_levels": [
+      0.025,
+      0.975
+    ],
+    "call_signature": "np.random.Generator(np.random.PCG64(20261229)).integers(100, size=(20000, 100), dtype=np.int32)"
+  },
+  "resource_limits": {
+    "cumulative_caps_s": {
+      "S1": 60.0,
+      "S2": 180.0,
+      "S3": 435.0,
+      "S4": 650.0,
+      "S5": 720.0
+    },
+    "teardown_margin_s": 15.0,
+    "peak_allocated_gib_cap": 16.0,
+    "peak_reserved_gib_cap": 16.0,
+    "memory_fraction_cap": 0.185,
+    "batch_size": 128
+  },
+  "r26_administrative_closures": {
+    "P1_2": {
+      "condition": "P1-2 \u2014 Cooperation overhead",
+      "status": "CLOSED_BY_RESTRICTED_CLAIM",
+      "binding_restriction": "Cooperative RS(3,1) remains strictly an analytical upper bound excluding inter-camera payload exchange, synchronization, and associated latency. No deployable matched-total-resource claim is permitted."
+    },
+    "P2_2": {
+      "condition": "P2-2 \u2014 Missing historical probe",
+      "status": "CLOSED_BY_DISCLOSURE",
+      "binding_disclosure": "R25's 83.83% L1 probe receipt remains unavailable. R26's 84.54% is a separately charged replacement measurement (discrepancy 0.71 percentage points). PHASE_A_MIXED retained."
+    }
+  },
+  "stages": {
+    "S1": {
+      "result": "KILL_STOP_RESOURCE_BREACH",
+      "error": "ValueError: Clean equiv failed: 0.9880949258804321",
+      "traceback": "Traceback (most recent call last):\n  File \"<WORKTREE>/experiments/R28-C1_aloi_phaseb_dinov2/run_r28_c1.py\", line 3544, in run_stage\n    fn(info, gtimer)\n  File \"<WORKTREE>/experiments/R28-C1_aloi_phaseb_dinov2/run_r28_c1.py\", line 1064, in run_s1\n    eq_res = gtimer.add(_equiv_and_bench, tag=\"S1_equiv_bench\")\n  File \"<WORKTREE>/experiments/R28-C1_aloi_phaseb_dinov2/run_r28_c1.py\", line 345, in add\n    out = fn()\n  File \"<WORKTREE>/experiments/R28-C1_aloi_phaseb_dinov2/run_r28_c1.py\", line 1021, in _equiv_and_bench\n    check(float(cos_clean_pil_vs_proc.min().item()) >= 0.995, f\"Clean equiv failed: {cos_clean_pil_vs_proc.min().item()}\")\n  File \"<WORKTREE>/experiments/R28-C1_aloi_phaseb_dinov2/run_r28_c1.py\", line 249, in check\n    raise ValueError(msg)\nValueError: Clean equiv failed: 0.9880949258804321\n",
+      "secondary_error": "ValueError: Clean equiv failed: 0.9880949258804321",
+      "breach_detail": {
+        "s1_in_process_wall_s": 85.0786,
+        "external_supervisor_elapsed_s": 99.0417,
+        "s1_cap_s": 60.0,
+        "cold_pfs_import_elapsed_s": 66.8981,
+        "post_import_s1_work_s": 18.0362,
+        "teardown_s": 13.9388,
+        "zero_retries_enforced": true
+      }
+    }
+  },
+  "compute_ledger": [
+    {
+      "stage": "S1",
+      "wall_s": 85.0786,
+      "cpu_s": 13.9309,
+      "gpu_s": 0.0,
+      "peak_allocated_gib": 0.3225,
+      "peak_reserved_gib": 0.334,
+      "cumulative_wall_s": 85.0786,
+      "cap_s": 60.0,
+      "result": "KILL_STOP_RESOURCE_BREACH",
+      "secondary_error": "ValueError: Clean equiv failed: 0.9880949258804321"
+    }
+  ],
+  "totals": {
+    "stage": "TOTAL",
+    "wall_s": 85.1029,
+    "cpu_s": 13.9321,
+    "gpu_s": 0.0,
+    "gpu_hours_wall_charged": 0.027512,
+    "peak_allocated_gib": 0.3225,
+    "peak_reserved_gib": 0.334,
+    "cumulative_wall_s": 99.0417,
+    "cap_s": 720.0,
+    "result": "KILL_STOP_RESOURCE_BREACH",
+    "external_supervisor_elapsed_s": 99.0417
+  },
+  "confirm_unlocked": false,
+  "locked_primary_level": null
+}

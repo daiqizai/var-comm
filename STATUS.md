@@ -2,13 +2,13 @@
 
 ## 评审入口（实例 C · 统一审阅与复算索引）
 
-- **实例与任务标识**：实例 `C` ｜任务 `semcom-research-lead` ｜工作树目录名 `var-comm-semcom-lead-20261227` ｜本地分支 `explore/semcom-lead-20261227`
-- **已完成并审计轮次**：**R1–R27（共 27 轮，涵盖第 1–6 大循环及第 7 循环前 3 轮）**
-- **当前在研阶段**：**R28（第 7 循环第 4 轮：集中挑战前三轮及前序领跑幸存者 + 交付第 7 次四轮导师比较报告）**——正在编制 `R28` 幸存者挑战案卷并由 `agy-codex --effort xhigh` 执行反方审查 `R28-REV`。
+- **实例与任务标识**：实例 `C` ｜任务 `semcom-research-lead` ｜工作树目录名 `var-comm-semcom-lead-20261227` ｜本地与远端分支 `explore/semcom-lead-20261227`
+- **已完成并审计轮次**：**R1–R28（共 28 轮，完整覆盖第 1–7 大循环及全部 7 份四轮导师比较报告）**
+- **当前在研阶段**：**R29（第 8 循环第 1 轮：全面发散与双盲筛选）**——`R29-A..D`（`16` 项洁净室提案）、`R29-DEDUP`（`7` 篇近两年 arXiv 全文核验）与 `R29-REV`（`agy-codex --effort xhigh` 盲审，放行 `Blind-5` 语音流式自条件与 `Blind-3` 前向-反馈相关信道协议）已完成，即将启动阶段四低成本验证。
 - **累计算力消耗与统计窗口**：
-  - 已完结统计窗口（R1–R27）：**`1.4732 / 6.00` A800 GPU 小时（`88.39` GPU 分钟，配额余量 `75.4%`）**（第 27 轮 `R27-P1` 含全部 6 次尝试共耗 `11.63` GPU 分钟，`R27-AUDIT-P1` 跨模型只读审计 `0.0` GPU 分钟）。
-- **独立确认集（Holdout）隔离状态**：原有 **`18` 组独立锁定确认集严格保持 `0 / 18` 零开启**；`CIFAR-100` 预留 `5,000` 张测试图与 `COCO2017` 预留 `128` 张图模型评估数均为 `0`（R26 审计指出 `CIFAR-100` 单一 `test` 包曾于内存切分时读取哈希，已如实降级登记并在 R27 起升级为脚本外物理未下载隔离：`LibriSpeech dev-other` `5` 名预留说话人物理零字节未下载）。
-- **远端发布状态**：本分支（`explore/semcom-lead-20261227`）采用方案 A 零历史改写白名单脱敏快照发布，完整覆盖 R1–R27（含六份周期导师报告、R25–R27 摘要与可公开复算表），不含内部队列、私有指令、运行日志、原始样本、模型权重或私人服务器路径；后续每轮结项均按白名单增量快进同步。
+  - 已完结统计窗口（R1–R28）：**`1.5007 / 6.00` A800 GPU 小时（`90.04 / 360` GPU 分钟，配额余量 `75.0%`）**（第 7 循环 R25–R28 共耗 `40.49` GPU 分钟；第 28 轮 `R28-C1` 外部监管计费 `99.0417 s` = `1.651` GPU 分钟，`R28-C2/C3` 与全部审查/审计均为 `0.0` GPU 分钟）。
+- **独立确认集（Holdout）隔离状态**：原有 **`18` 组独立锁定确认集严格保持 `0 / 18` 零开启**；`R28` 新增官方外部库 `ALOI-VIEW` 之 `ALOI-CONFIRM`（`100` 对象 × `72` 视角）在 `S1` 硬停期间未发现任何启封或窥视证据（须在独立保管核验前继续封存），`800` 个预留对象物理未解压；`LibriSpeech dev-other` `5` 名预留说话人物理零字节未下载；`CIFAR-100` 预留 `5,000` 张测试图与 `COCO2017` 预留 `128` 张图模型评估数均为 `0`。
+- **远端发布状态**：遵循实例 C 脱敏白名单快进规则（方案 A，不改写本地原始历史）：`R1–R27` 已同步至远端同名分支 `refs/heads/explore/semcom-lead-20261227`（已核验基线 `94375f4fc4788f2d5f9734249c004affaa15f72f`），`R28`（含 `KILL_STOP_RESOURCE_BREACH` 审计与第 7 次导师报告）正随本轮闭环快进发布。
 
 ### 一、周期导师报告与核心轮次导航（纯相对路径）
 
@@ -23,7 +23,8 @@
 | **第 25 轮（周期 7·R1）** | [R25 摘要](rounds/R25/summary/R25_summary_zh.md) | [fig_R25](rounds/R25/summary/fig_R25_most_explanatory.png) | [R25-P1 审计](rounds/R25/reviews/R25_audit_P1_codex.md) ｜ [R25-C1-S3A 审计](rounds/R25/reviews/R25_audit_C1_S3A_codex.md) | [R25-P1](experiments/R25-P1_var_causal_spillover/PILOT_REPORT.md) ｜ [R25-C1-S3A](experiments/R25-C1_dinov2_stage3a_factorial/PILOT_REPORT.md) |
 | **第 26 轮（周期 7·R2）** | [R26 摘要](rounds/R26/summary/R26_summary_zh.md) | [fig_R26](rounds/R26/summary/fig_R26_most_explanatory.png) | [R26-P1 审计](rounds/R26/reviews/R26_audit_P1_codex.md) ｜ [R26-C1-P1FIX 审计](rounds/R26/reviews/R26_audit_C1_P1FIX_codex.md) | [R26-P1](experiments/R26-P1_team_specialist_multicast/PILOT_REPORT.md) ｜ [R26-C1-P1FIX](experiments/R26-C1_dinov2_s3a_p1fix/PILOT_REPORT.md) |
 | **第 27 轮（周期 7·R3）** | [R27 摘要](rounds/R27/summary/R27_summary_zh.md) | [fig_R27](rounds/R27/summary/fig_R27_most_explanatory.png) | [R27-REV 双盲审查](rounds/R27/reviews/R27_adversarial_review.md) ｜ [R27-P1 审计 (`xhigh`)](rounds/R27/reviews/R27_audit_P1_codex.md) | [R27-P1 报告](experiments/R27-P1_speech_burst_inversion/PILOT_REPORT.md) ｜ [summary_tables.csv](experiments/R27-P1_speech_burst_inversion/summary_tables.csv) |
-| **第 28 轮（周期 7·R4）** | *在研中（幸存者挑战 + 第 7 次四轮导师报告）* | *待生成* | *`R28-REV`（`--effort xhigh`）准备派发* | *待审查授权后执行* |
+| **第 28 轮（周期 7·R4）** | **[第 7 次四轮导师报告 (R25–R28)](rounds/R28/summary/ADVISOR_REPORT_R25_R28_zh.md)** ｜ [R28 摘要](rounds/R28/summary/R28_summary_zh.md) | [fig_R28](rounds/R28/summary/fig_R28_most_explanatory.png) | [R28-REV 审查](rounds/R28/reviews/R28_adversarial_review.md) ｜ [S2 修正案](rounds/R28/reviews/R28_S2_amendment_codex.md) ｜ [R28-C1 审计 (`xhigh`)](rounds/R28/reviews/R28_audit_C1_codex.md) | [R28-C1 报告](experiments/R28-C1_aloi_phaseb_dinov2/PILOT_REPORT.md) ｜ [sha256_ledger.json](experiments/R28-C1_aloi_phaseb_dinov2/sha256_ledger.json) ｜ [aloi_custodian](rounds/R28/manifests/prepare_r28_c1_aloi_custodian.py) |
+| **第 29 轮（周期 8·R1）** | *在研中（全面发散与低成本首验）* | *待生成* | *`R29-REV` 已完成（放行 `Blind-5` 语音自条件与 `Blind-3` 相关反馈协议）* | *待本轮同步后启动阶段四实验* |
 
 - **跨轮数据集台账**：[DATASETS.csv](DATASETS.csv)
 
@@ -33,19 +34,20 @@
 
 | 排名与方向（层级） | 开发集与独立样本单位 | 同预算强基线对照 | 经审计核定的收益区间（开发集） | 关键失败案例与适用边界 | 独立确认状态 |
 |---|---|---|---|---|---|
-| **1. 高阶三阶矩丢包感知与互补-冗余拮抗律**（L2 × `DINOv2-wReg-B`；`R22 → R24-C1 → R25-C1-S3A → R26-C1-P1FIX`） | **开发集**：`COIL-100` `100` 物理对象 × `72` 视角（5 随机种子；独立单位 = 物理对象） | 同 1/2 阶矩六统计量贝叶斯、条件打乱（消除 `>= 128.9%`）、`+1` 块交织、全 `INT8` 等比特编码、互联 `RS(3,1)` | `M1` 上 `feature_avg` `5/5` 种子过线（$\kappa_3=+0.690$，统一选 `w=0.23`，`Full−Six = +2.68×10⁻³`）；中度退化 `L1–L3` 全 `4` 类接收机 `5/5` 过线；有序拆解 `M1` 降幅 `-0.5910` = `28.83%` 刚性相位 + `34.02%` 相对视角对齐 + `37.15%` 子集标定（交互 `-0.1908`, 95% CI `[-0.2528, -0.0871]`） | **失败边界**：强几何融合 `common_pose` 压低 $\kappa_3=+0.157 < 0.224$（`0/5` 过线）；若传感器可互联，等码率 `RS(3,1)` 解析上界反超 `+0.059..+0.165`（不含跨相机协作开销）；仅适用于分布式无互联+强单块实时截止物理域 | **未开启确认集**（待补齐 R26 审计两项文档限定后，拟于外部非 `COIL` 库 `ALOI-VIEW` 执行独立 Phase-B 确认） |
-| **2. 冻结 `EnCodec-24kHz` 零比特信道自适应 RVQ 搜索与瞬态动力学**（L1+L2；`R20 → R21 → R27-P1`） | **开发集**：`LibriSpeech dev-clean` `8+16` 说话人 + `dev-other` `8+20` 说话人（独立单位 = 说话人） | 原生贪心 RVQ（0 额外比特）、全深束搜索 `J4`、恒定 `Const-4cb`、清零 LSTM 态 | `R20` 零额外比特双深度期望搜索在 `16/16` 说话人同时提升 `1.5/3.0 kbps`（`+0.392 / +0.379 dB SI-SDR`）；`R27-P1` 在 `dev-other` 上以 `0.0` 复算误差确立定律 27（均散增强丢包在 `19–20/20` 说话人上单调胜长突发 `-1.53..-2.95 pp` 且证伪自由包伤害） | **失败边界**：`R20` 纯欧氏 `P2` 未降 `Whisper WER`（`+0.402 pp` CI 跨零）且 `B=16` 开销 `12.25×`；`R27-P1` 原突发反超假说反号证伪并归档（`R27` 因果机制与 `S4` 缓解均未确立） | **未开启确认集**（`16` 名 `dev-clean` 确认说话人及 `5` 名 `dev-other` 预留说话人物理 `0` 触碰） |
-| **3. 冻结 `VAR-d16` 轨迹分岔与软信道贝叶斯先验接收机**（L1；`R25-P1`；并列储备 `R12` 在线 `BFCL-V3`） | **开发集**：去重 `COCO2017 val2017` `16` 拟合 + `64` 评估原图（独立单位 = 原始照片） | `Hard-Channel`、`Soft-LLR-Erase-Mean`、`RS(36,32)_SoftFallback`、硬判决 `RS(36,32)/(36,30)`（均严格 `432` 比特 BPSK-AWGN） | `Joint-Bayes-MMSE` 稳健小幅击败 `Hard-Channel`（LPIPS `+0.0021..+0.0064`, PSNR `+0.06..+0.20 dB`，三档 95% CI 全 `>0`）与 `RS(36,32)_SoftFallback`（LPIPS `+0.0049..+0.0051`）；揭示定律 25（`0.001` nat 远端 KL 触发 `175×–365×` 正交轨迹分岔却近乎守恒真图 LPIPS 与 `Qwen2-VL` 类别接地） | **失败边界**：`S2/S3` 均未过原有害溢出/擦除优胜门禁（维持 `KILL_STOP-S2`）；对硬 `RS` 的大额表面优势主要源于译码失败全尺度清零悬崖，且尚未与现代软输入短码 `LDPC/Polar` 正面对决 | **未开启确认集**（`128` 张预留 `COCO` 确认图严格 `0` 评估） |
+| **1. 高阶三阶矩丢包感知与互补-冗余拮抗律**（L2 × `DINOv2-wReg-B`；`R22 → R24-C1 → R25-C1-S3A → R26-C1-P1FIX → R28-C1`） | **开发集**：`COIL-100` `100` 物理对象 × `72` 视角（5 种子；独立单位 = 物理对象）；**外部库准备**：官方 `ALOI-VIEW` `100` `CALIB` / `100` `CONFIRM` | 同 1/2 阶矩六统计量贝叶斯、条件打乱（消除 `>= 128.9%`）、`+1` 块交织、全 `INT8` 等比特编码、解析 `RS(3,1)` | `COIL-100` `M1` 上 `feature_avg` `5/5` 种子过线（$\kappa_3=+0.690$，`w=0.23`，`Full−Six = +2.68×10⁻³`）；中度退化 `L1–L3` 全 `4` 类接收机 `5/5` 过线；有序拆解 `M1` 降幅 `-0.5910` = `28.83%` 刚性相位 + `34.02%` 相对视角对齐 + `37.15%` 子集标定（交互 `-0.1908`, 95% CI `[-0.2528, -0.0871]`） | **失败与未验证边界**：强几何融合 `common_pose` 压低 $\kappa_3=+0.157 < 0.224$（`0/5` 过线）；合作 `RS(3,1)` 仅作不含跨相机协作开销的解析上界（反超 `+0.059..+0.165`）；**`R28-C1` 在 `ALOI-VIEW` 上因 `S1` 超时（`85.08 s / 99.04 s > 60 s`）与预处理等价性失配（`0.9881 < 0.995`）硬停，外部迁移尚未验证** | **未完成外部确认**（`ALOI-CONFIRM` 未见窥视证据，须在独立保管核验与修复 `7` 项 P0 工程隐患前保持封存；`18/18` 历史确认集零开启） |
+| **2. 冻结 `EnCodec-24kHz` + `Whisper` 低码率语音语义通信与自回归时序机理**（L1+L2；`R20 → R21 → R27-P1 → R29-P1`） | **开发集**：`LibriSpeech dev-clean` `8+16` 说话人 + `dev-other` `8+20` 说话人（独立单位 = 说话人） | 原生贪心 RVQ（0 额外比特）、全深束搜索 `J4`、恒定 `Const-4cb`、零比特缓存重置、等码率非自回归 CTC | `R20` 零额外比特双深度期望搜索在 `16/16` 说话人同时提升 `1.5/3.0 kbps`（`+0.392 / +0.379 dB SI-SDR`）；`R27-P1` 以 `0.0` 复算误差确立定律 27（均散增强丢包在 `19–20/20` 说话人上单调胜长突发 `-1.53..-2.95 pp` 且证伪自由包伤害） | **失败边界**：`R20` 纯欧氏 `P2` 未降 `Whisper WER`（`+0.402 pp` CI 跨零）且 `B=16` 开销 `12.25×`；`R27-P1` 突发反超假说反号证伪归档，因果机制待 `R29-P1` 冻结编码器前缀注入实验直接检验 | **未开启确认集**（`16` 名 `dev-clean` 确认说话人及 `5` 名 `dev-other` 预留说话人物理 `0` 触碰） |
+| **3. 冻结 `VAR-d16` 轨迹分岔与软信道贝叶斯接收机**（L1；`R25-P1`；并列 L2 理论储备 `R29-P2` 相关反馈协议与 `R12` `BFCL-V3`） | **开发集**：去重 `COCO2017 val2017` `16` 拟合 + `64` 评估原图（独立单位 = 原始照片） | `Hard-Channel`、`Soft-LLR-Erase-Mean`、`RS(36,32)_SoftFallback`、硬判决 `RS(36,32)/(36,30)`（均 `432` 比特 BPSK-AWGN） | `Joint-Bayes-MMSE` 稳健小幅胜 `Hard-Channel`（LPIPS `+0.0021..+0.0064`, PSNR `+0.06..+0.20 dB`，三档 95% CI 全 `>0`）与 `RS(36,32)_SoftFallback`（LPIPS `+0.0049..+0.0051`）；定律 25 揭示 `0.001` nat KL 诱发 `175×–365×` 正交轨迹分岔却几乎不毁真图 LPIPS 与 `Qwen2-VL` 接地 | **失败边界**：`S2/S3` 未过原溢出/擦除门禁（维持 `KILL_STOP-S2`）；`R28-C2` 因缺乏实测软输入短码库基准资格被 `R28-REV` 暂缓（0 GPU） | **未开启确认集**（`128` 张预留 `COCO` 确认图严格 `0` 评估） |
 
 ---
 
-### 三、近期归档负结果与关键纠偏记录（防重复踩坑）
+### 三、近期归档负结果与工程止损记录（防重复踩坑）
 
-- **R27-P1（冻结 `EnCodec + Whisper` 突发 vs 均散增强层丢包反转 · `LibriSpeech dev-other`）**：经 `--effort xhigh` 跨模型审计（[R27_audit_P1_codex.md](rounds/R27/reviews/R27_audit_P1_codex.md)）维持 **`KILL_STOP-S2`** 并归档（`1,949` 项全量复算误差 `0.0`）——均散丢包在 `19–20/20` 说话人上反号击败突发（`-1.53` 至 `-2.95 pp`）且全部留二说话人/语句检验保号，自由包伤害亦被证伪（`-4.85..-6.27 pp`）；正式撤回因果机制主张并如实记录阶段超时/保留显存越界与 `9` 处表内 `0.01 pp` 舍入笔误。
-- **R26-P1（相关多播下非线性专家分工 · `CIFAR-100`）**：经跨模型审计（[R26_audit_P1_codex.md](rounds/R26/reviews/R26_audit_P1_codex.md)）维持 **`KILL_STOP-S2_GENERALIST_DOMINATED`** 并归档——已知双任务（协议 M）紧算力档 `20K/60K` 虽相对同构基线成立（`+2.82 / +3.52 pp`），但未知单域（协议 U）因 OOD 路由税 `0/4` 全败（`-2.22..-3.99 pp`），且零自适应静态异构代理 `Hybrid-ABGG` 在 `20/24` 格反超因果自适应；正式撤回对静态异构部署的普适优势、24/24 软专化胜出（更正 `21/24` 且 `0/24` 过 `+1 pp`）及 `DINOv2` 跨目标注意力机制归因。
-- **R24-C2（3D 体素导航渗流 · `Moving AI Warframe`）**：经跨模型审计（[R24_audit_C2_codex.md](rounds/R24/reviews/R24_audit_C2_codex.md)）维持 **`KILL_STOP-SCIENTIFIC`**——静态渗流 `H1`（`81.17%`）全面败于 `H0`（`86.08%`）与解码态增量贪心 `H_greedy`（`88.92%`），且审计揭示 `H_greedy` 全部 `+68` 例净胜 `100%` 来自净空端点保全。
+- **R28-C1（`DINOv2` 外部 `ALOI-VIEW` Phase-B 迁移首战）**：经 `--effort xhigh` 法医审计（[R28_audit_C1_codex.md](rounds/R28/reviews/R28_audit_C1_codex.md)）维持 **`INVALID_OR_KILL_STOP` / `KILL_STOP_RESOURCE_BREACH`**——`S1` 未分项启动导入耗时 `66.90 s` 直接突破 `60.0 s` 红线（进程内 `85.08 s` / 外部监管 `99.04 s`），且黑色补边图像预处理-精度等价性 `0.9881 < 0.995` 失败；`ALOI-CONFIRM` 未发现窥视迹象但独立物理隔离与原始追加回执不可变性尚未获认证；同步提前暴露 `7` 项潜在 P0 工程隐患，须全部整改并获全新立项授权后方可再启。
+- **R27-P1（冻结 `EnCodec + Whisper` 突发 vs 均散增强层丢包反转 · `LibriSpeech dev-other`）**：经 `--effort xhigh` 审计（[R27_audit_P1_codex.md](rounds/R27/reviews/R27_audit_P1_codex.md)）维持 **`KILL_STOP-S2`** 并归档（`1,949` 项全量复算误差 `0.0`）——均散丢包在 `19–20/20` 说话人上反号击败突发（`-1.53..-2.95 pp`）且留二检验全部保号，自由包伤害被证伪（`-4.85..-6.27 pp`）。
+- **R26-P1（相关多播下非线性专家分工 · `CIFAR-100`）**：经审计（[R26_audit_P1_codex.md](rounds/R26/reviews/R26_audit_P1_codex.md)）维持 **`KILL_STOP-S2_GENERALIST_DOMINATED`** 并归档——未知单域 OOD 路由税 `0/4` 全败，静态异构代理 `Hybrid-ABGG` 在 `20/24` 格胜因果自适应。
+- **R24-C2（3D 体素导航渗流 · `Moving AI Warframe`）**：经审计（[R24_audit_C2_codex.md](rounds/R24/reviews/R24_audit_C2_codex.md)）维持 **`KILL_STOP-SCIENTIFIC`**——静态渗流 `H1` 全面败于 `H0` 与 `H_greedy`。
 
 ---
 
-### 四、在研进度（R28）
-- 第 28 轮（第 7 循环第 4 轮幸存者挑战与第 7 次四轮导师比较报告）已启动：正在编制涵盖 `R28-C1`（`DINOv2` 定律 22/24A 外部 `ALOI-VIEW` 阶段 3B）、`R28-C2`（`VAR-d16` 定律 25 vs `432` 比特软输入短码）与 `R28-C3`（`EnCodec` 定律 20 感知加权搜索 vs `Greedy + RS UEP`）的挑战案卷，由 `agy-codex --effort xhigh --read-only` 执行 `R28-REV` 严苛审查。
+### 四、在研进度（R29 · 第 8 循环第 1 轮）
+- `R29-A..D` 洁净室发散、`R29-DEDUP` 去重与 `7` 篇近两年 arXiv 全文核验、以及 `R29-REV` 双盲审查（`agy-codex --effort xhigh`）均已完成；将在 R28 远端同步核验后立即执行 `R29-P1`（流式自回归语音接收机短时中断后语言学自条件持续性，`<= 15` GPU-min）与 `R29-P2`（前向-反馈相关擦除信道内容排序与协议边界，纯 CPU `0` GPU-min）。
