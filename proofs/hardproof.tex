@@ -1,0 +1,126 @@
+\section{Proofs at a hard word budget}\label{ap:hard}
+\subsection{Accounting at a fixed delivery price}
+We use summed conditional units throughout both remaining appendices. Fix a law and a switch price $\lambda$. A joint book of total conditional delivery $V$ and loss $E$ has score difference
+\begin{equation}
+ \delta=\lambda V-E-mH_1(\lambda),\qquad s=m-V.
+ \label{eq:draw}
+\end{equation}
+Its difference is at most the cost of any edit to a legal switch. As in Theorem~\ref{th:all}, we use a joint mixture delivering exactly $u$ and an optimal switch price. Thus $\E s=S$ and $\E\delta=m\adv_1(u)$. A positive gap requires $0<\lambda<d-1$. Apply the initial edits in Theorem~\ref{th:threshold}, including singleton promotions. These increase $\delta$ weakly and decrease $s$ weakly. All bounds of the form $\delta\le Gs$ with $G\ge0$ therefore transfer back. We distinguish the original book from the edited one whenever averaging.
+
+Set $v=1+\lambda$ and define
+\begin{align}
+ c&=(1-v/d)/2,\quad p=\frac{c}{\lambda+c},\nonumber\\
+ F_\lambda&=\lambda p=\psi(p),\quad
+ G=\frac{\lambda c}{2\lambda+c}=\gamma(p).
+ \label{eq:fixedprice}
+\end{align}
+The variable $p$ here is the intersection probability at price $\lambda$. A particular row has declared mass $z$ and uses $e$ extras. An edit costing at most $\min\{\lambda z,\tau c(1-z)\}$, $\tau\ge1$, costs at most $\tau F_\lambda$. In units of $G$ the cost plus $z$ is at most
+\begin{equation}
+ \frac{2\tau(\lambda+c)}{\lambda+\tau c}\le2\tau .
+ \label{eq:factor}
+\end{equation}
+Indeed the left side before maximization increases up to the intersection and then decreases. Throughout this calculation the multiplier $\tau$ is independent of the size of the action alphabet.
+
+Let $H$ count violating rows with $e=2$ after the edits and $P$ be their total declared mass. These rows have one declaration and two erasure cells. If $H\ge2$, the two edits of Lemma~\ref{lem:pool} cost at most
+\begin{equation}
+ \min\{\lambda P,c(H-P)\}
+ \le G\{2H-P-|P-Hp|\}.
+ \label{eq:discount}
+\end{equation}
+The slopes of the deficit on either side of $Hp$ have magnitudes $\lambda+G$ and $c-G$, both at least $G$. For $H=1$ and odd $q$ the same bound follows from the lone-row argument. For $H=1$ and even $q$, the harmonic bound of Section~\ref{sec:pool} instead permits the multiplier
+\begin{equation}
+ \tau_+=1+\epsilon,\quad
+ \epsilon=\frac{v}{(2d+1)(d-v)+d}<1.
+ \label{eq:eps}
+\end{equation}
+Write $F_+=\lambda \tau_+c/(\lambda+\tau_+c)$ for the resulting maximum cost.
+
+Every other violation uses $e\ge3$. In the layer argument of Theorem~\ref{th:upper}, an index $j=2$ involves at most $2d$ inputs, since there is an additional cell or an additional declaration. This permits multiplier one. For $j\ge3$ the multiplier can be enlarged to
+\[
+ \max\left\{1,\,
+ \frac{2(j-1)}{j}\frac{(1-jv/(2d+1))_+}{1-v/d}\right\}.
+\]
+Consequently $e-2\tau\ge e/9$ for a suitable multiplier, by $4(j-1)/j^2\le8/9$. In particular the cost is at most $G(e-z-e/9)$.
+
+We now verify that the presence of a larger violation absorbs the possible excess $2\epsilon$ in \eqref{eq:factor} of a lone two-word violation. First pool all violations with exactly two erasure actions whenever there are at least two of them. Apply Lemma~\ref{lem:pool} to \emph{all} those rows, irrespective of the number of declarations. Their bound is \eqref{eq:discount} using their combined count and declared mass, with unused charges for any extras beyond two. Thus only rows with at least three erasure actions need pay for a lone exception.
+
+Consider such a row. If $v\ge d-1$, two cells strictly larger than $v$ would together require $2d$ inputs, leaving at most one input for a third cell. Hence the edit costs at most zero, saving $e-z\ge2$. For $v<d-1$ we have $\epsilon<1/3$. A multiplier one saves at least one. For a multiplier above one with $j\ge3$, direct subtraction gives
+\[
+ e-2\tau\ \ge\ e-j+\frac j9+
+ \frac{8j(jd-2d-1)v}{9(2d+1)(d-v)}
+ >2\epsilon.
+\]
+Thus, apart from a book having just one violation, with $e=2$ and even $q$, we have $\delta\le Gs$. In every case, before or after the initial edits,
+\begin{equation}
+ \delta\le G(s+2).
+ \label{eq:loose}
+\end{equation}
+For an exceptional book we also have $\delta\le F_+$. Similarly $\delta\le mF_\lambda/2$ for every book when $q$ is odd or $m\ge4$. Indeed the same savings $e-2\tau$ apply and $F_+<2F_\lambda$.
+
+\subsection{Excluding one exceptional book}
+Let $\lambda_*=(d-1)/(1+2\sqrt d)$, corresponding to $p=p_2$. The function $G$ peaks at $\lambda_*$, while $F_\lambda$ peaks at $p=p_0$. These facts follow by differentiation, or by \eqref{eq:optprice} and \eqref{eq:tangentsquare} below.
+
+For $0<u<x_2$, let $G_0=\gamma(2u)$. If $\lambda\le \psi(2u)/(2u)$, the all-erasure edit already gives $\E\delta\le\lambda mu\le G_0S$. Otherwise $\lambda>\lambda_*$ and $G_0\ge G$. For $u\ge x_2$ take $G_0=\gamma_*$. In all remaining cases $G_0\ge G$, with $G_0=\gamma_*$ when $\lambda<\lambda_*$. For $u\le p_0/2$ and $m\ge4$ the bound $\delta\le mF_\lambda/2$ suffices in the second price case by monotonicity of $F_\lambda$.
+
+Suppose $S\ge8$ and $\E\delta\ge G_0S$. If any exceptional book after the initial edits has $\delta\ge G_0s$, then $s\le F_+/G_0$. Since $E\le s$ after correcting the actions of declarations,
+\[
+ mH_1(\lambda)\ge \lambda(m-s)-s-F_+.
+\]
+Using $\E\delta\le\lambda mu-mH_1(\lambda)$ gives
+\begin{equation}
+ S\le\frac{F_+}{G_0}\left(1+\frac1{\lambda+G_0}\right)<8 .
+ \label{eq:eight}
+\end{equation}
+Here is the numerical inequality with exact margins.
+
+If $d\ge3$ and $\lambda\ge\lambda_*$, then $F_+\le\tau_+F_\lambda\le2\tau_+G$. Thus the expression is at most $2\tau_+(1+1/\lambda)$. This upper bound is convex in $\lambda$ on $[\lambda_*,d-1]$, since $\tau_+=2d(d-\lambda)/(2d^2-1-(2d+1)\lambda)$ and the product decomposes into a constant and two positive reciprocal terms. At the left endpoint $\tau_+(\lambda_*)\le7/6$ (write $v\le(d+2)/3$ in \eqref{eq:eps}) and $\lambda_*>4/9$. At the right endpoint the product including the factor two is at most six. For $\lambda<\lambda_*$ use $\tau_+\le7/6$, $\gamma_*>1/10$, $\tau_+c\le1/2$ and
+\[
+ \frac{F_+}{\lambda+\gamma_*}
+ \le(1+\sqrt{2\gamma_*})^{-2}.
+\]
+The last bound maximizes $\lambda/[(1+2\lambda)(\lambda+\gamma_*)]$. Thus \eqref{eq:eight} is bounded above by $7/3+10/(1+\sqrt{1/5})^2<8$.
+
+For $d=2$ test $8g(\lambda+g)/F_+-(1+\lambda+g)>0$ at a lower bound $g$ on $G_0$. For $\lambda\ge\lambda_*$ use $g=G$. The expression is
+\[
+ \frac{(1-\lambda)(150\lambda^3+37\lambda^2-\lambda-2)}
+ {(2-\lambda)(7\lambda+1)^2}>0
+\]
+since $\lambda_*>1/4$. For $\lambda<\lambda_*<27/100$ use $g=17/250<\gamma_*$. Multiplication by $31250\lambda(2-\lambda)(1-\lambda)$ gives
+\[
+ (101001-7625\lambda-31250\lambda^2)\lambda^2
+ -28126\lambda+2312>0.
+\]
+The coefficient of $\lambda^2$ in parentheses exceeds $96600$ and the resulting quadratic has negative discriminant. This proves \eqref{eq:eight}. We have excluded any exceptional book attaining or exceeding the proposed line. Averaging the remaining bounds proves \eqref{eq:hardupper}.
+
+\subsection{Attainment, and why randomization cannot fill the line}
+For any $1\le h\le\lfloor m/2\rfloor$ and $p_1\le z<1$ take $h$ pairs of Appendix~\ref{ap:curve} and $m-2h$ constant-action point masses, declaring their atoms. Use
+\[
+ w=2dz/(1-z),\quad v=(d+w)/(1+w).
+\]
+Equation~\eqref{eq:active} holds with $\eta=0$ for \emph{all} $w\ge\sqrt d$ by the same two cases. Indeed $\lambda w=d-v$ and $w\ge v$. Further, $\lambda/\mu=(d-1)(2d+w)/(d+w)\ge1$ protects a point mass. Split one erased light input when $q$ is even. This proves
+\begin{equation}
+ W_1(1-h(2-z)/m)\ge (h/m)\psi(z).
+ \label{eq:family}
+\end{equation}
+Use $h=m/2$ for the middle interval and $z=p_2$ for integer $h_*$. The endpoints $u=0,1$ have zero gap.
+
+Conversely, the supremum at fixed $u$ is attained. Optimize jointly over the conditional simplices, the finite action maps, a joint mixture delivering $u$ and the compact interval $[0,d-1]$ for the switch price. Feasibility is closed, the switch support function is a finite maximum of continuous functions and prices outside this interval give no positive difference. Price zero permits zero worst loss when the supremum is zero.
+
+Consider positive equality on the last line. The strict exclusion above and the unique maximum of $G$ force $\lambda=\lambda_*$. Every positive-weight book must be tight at that price. Singleton promotions cannot change its delivery. Any corrections cannot improve its score. Larger violations have strictly positive savings even after absorbing a possible lone excess, and extra words on two-action violations also give strict savings. Thus each book has only $H$ violations of two extras, with $P=Hp_2$. Every legal row has $e=z$, all words are used and $s=H(2-p_2)$. A book with $s=0$ would require a point mass on every row, giving zero gap for the whole law.
+
+In each tight book, erasing all violating declarations and keeping the actions gives a switch optimum. An active row cannot be a point mass, as a switch could then declare its atom with perfect agreement and strictly improve on that erasure. Suppose two books have different counts. The one with more active rows has fewer one-word declarations of point masses. It must therefore have an unused point mass, meaning a row with zero extras and a point-mass law. For $d\ge3$, drop the former declaration word on an active row of declared mass at most $p_2$. In the all-erasure switch this loses at most $p_2$ and declaring the unused point mass gains $\lambda_*>p_2$. This is impossible.
+
+For $d=2$ use the book with the largest $H$. Its individual declared masses all equal $p_2$. For odd $q$ this follows from individual tightness. For even $q$, $S\ge8$ ensures $H\ge3$ in this book. Pooling all but any one row and erasing the excluded declaration shows that the excluded mass must be at least $p_2$. The average forces equality. On each active row the declared action must differ from both erasure actions. A shared action would free its word at no loss, allowing the unused point mass to be declared. Moreover, in a smaller erasure cell of size two the mass $M$ of correctly served inputs satisfies
+\[
+ (1-v/2)M\ge \lambda_*p_2.
+\]
+Indeed, drop this cell and promote its heaviest correctly served input, erasing all other active declarations in the other rows. This costs at most the left side on the selected row. If there is no correct mass, dropping costs at most zero. Hence $M\ge(1-p_2)/2>\lambda_*$. The declared action also has mass at least $p_2>\lambda_*$. In the book with fewer active rows some such row is inactive with zero extras. Giving it a second erasure action improves agreement by more than $\lambda_*$. A declared point mass can supply this word for cost $\lambda_*$. This contradicts optimality of that book's all-erasure edit.
+
+Consequently $H$ is fixed through the mixture, hence $H=S/(2-p_2)$. This proves Theorem~\ref{th:exact}.
+
+\subsection{Proof of Proposition~\ref{pr:two}}
+Take $z=2u$ in the indicated interval, $w=2dz/(1-z)$ and $\lambda=(d-1)/(1+w)$. Use one pair. At $d\ge3$ the defining root satisfies $1\le\chi\le(d-1)/2$ by substitution. Thus $w\ge1$, $v=1+\lambda\le(d+1)/2$ and $z\ge\lambda/q$ since these hold at $p_c$. They hold also at $d=2$ by the specified endpoints. Put $T=2d+w$. An ordinary row earns $\lambda T/q$ per extra word in units of $1/T$, with at most two available. This is at most both $w$ and $v$.
+
+With the singleton declared, a switch on the active row without a light promotion scores at most $\lambda w-d=-v$. Another promotion gains at most $v$. With no declaration and one extra it misses at least $\min(w,d)$. With zero extras it misses at least $\min(w+d,2d)\ge2v$. With only $j=1,2$ light declarations the loss is at least $\min(w+d,2d)-j$. Its price score is therefore at most $-(2-j)v$. These cases give $H_1(\lambda)\le0$, proving attainment.
+
+For the short initial segment at $d=2,3$ keep the endpoint source. This gives the lower bound $\chi u$. For a switch price at most $\chi$, erase all declarations to obtain the upper bound. At higher prices a violation must spend both extras. If its declared mass $z\ge p_c$, then $c(1-z)\le\chi z$. When $z<p_c$ and $d=3$, erase the declaration, discard its word and declare the largest mass on the other row. The cost is at most $vz-\lambda/7\le z$. At $d=2$ declare the larger-mass erasure pair and use the remaining action for all other inputs. This costs at most $z+\lambda(z-(1-z)/2)\le z/2$. Average the resulting costs. When singleton promotions precede these last edits, subtract their price improvement $\lambda$ times added delivery, which covers the increase in the bound $\chi z$.

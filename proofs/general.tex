@@ -1,0 +1,69 @@
+\section{Other decision alphabets and budgets}
+\subsection{Exact large-alphabet limit}
+The need for an extra action in the balanced witness could restrict its applicability. For large record alphabets this issue disappears.
+
+\begin{theorem}[Fixed-budget limit]\label{th:limit}
+Fix $m,\pi,K,B,a$. Use $\mathcal I_\infty=\{K+1,\ldots,\min(a,B)\}$ and $c_r=1-K/r$. Then
+\begin{equation}
+ \lim_{q\to\infty}\worst_K(\pi,q,B,a)=
+ \mathcal V(\pi,B;c)=:V_\infty .
+\end{equation}
+If the right side is positive the error is $O(q^{-1/2})$ for the fixed parameters.
+\end{theorem}
+\begin{IEEEproof}
+Theorem~\ref{th:upper} gives the upper bound even at finite $q$. Fix an optimal assignment $(r_x)$ for the limiting problem. Rows with positive indices are called active. Set $R=\max_x r_x$, assume $q-1\ge2R$ and take $0<p<1$. In each active row give a heavy record mass $p$, and distribute the remaining mass equally among $r_x$ distinct action groups. Divide it uniformly within each group, making group sizes differ by at most one. Give the heavy value the first group's action. Other rows are uniform with constant action. Write $P_*$ for the total probability of the active rows. The joint code uses $r_x+1$ words per active row, declares just the heavy values and achieves zero loss at $u=pP_*$.
+
+For a deterministic restricted code let $H$ denote the sum of $\pi_x$ over active rows declaring their heavy value. Define
+\begin{equation}
+ c=\max\left\{\frac1{q-1},\ 
+ \max_{x:r_x>0}\frac{1}{r_x\lfloor(q-1)/r_x\rfloor}\right\},
+ \quad \eta=\pi_{\max}Bc.
+\end{equation}
+The total delivered mass outside these heavy declarations is at most $\eta$. Indeed each active light input has conditional mass at most $c$, and there are at most as many light declarations as extra words, even on completely declared active rows. For ordinary rows use the uniform-row bound from Theorem~\ref{th:threshold}. Thus a mixture satisfying the quota has $P_*-\E H\le\eta/p$.
+
+On each row declaring the heavy input, at most $K$ light actions are available without a declaration. Even crediting every light declaration as an error avoided, the mixture incurs
+\begin{equation}
+ L\ge(1-p)(V_\infty-\eta/p)-\eta .
+ \label{eq:limit}
+\end{equation}
+Here each missing heavy row removes reward at most its probability. Taking $p=\sqrt{\eta}$ for sufficiently large $q$ proves the result. If $V_\infty=0$ the upper bound already suffices.
+\end{IEEEproof}
+
+For uniform $X$ and $B=m$ with $2K$ dividing $m$, this limit is $1/(4K)$ as soon as $a\ge2K$. Assign $2K$ extra words to $m/(2K)$ rows. The converse follows from $(r-K)/r^2\le1/(4K)$. In particular, the limit of one quarter for a switch already holds for binary actions. The optimizing quota in the construction may tend to zero. The next result treats a positive quota fixed independently of both alphabet sizes.
+
+\input{fixed}
+
+\subsection{The first separating alphabet}
+At $q=2K+3$ there is room for just one violation pattern. Put $n=2K+2$, $h=\min(m,\lfloor B/(K+1)\rfloor)$, and let $\rho$ be the total mass of the $h$ heaviest rows.
+\begin{cor}\label{cor:first}
+The gap is at most $\rho/(1+\sqrt n)^2$. For $a\ge K+2$ this is sharp when $B=K+1$ for any marginal, and for uniform $X$ when $B=h(K+1)$. When $a=K+1$ the upper bound improves to $\rho/(1+\sqrt{n+2})^2$ and is sharp at $B=K+1$ for every marginal.
+\end{cor}
+The first statement follows from Theorem~\ref{th:upper} and Proposition~\ref{pr:balanced} at $r=K+1$. The second is proved in Appendix~\ref{ap:binary}. For instance, at $m=2,q=5,B=2$ with uniform payloads, the sharp two-action gap is $0.04202$ and the three-action gap is $0.05556$. With deterministic codebooks alone, the normalization by a convex hull is unavailable. Appendix~\ref{ap:det} gives the distinct deterministic bound.
+
+\subsection{Computing a finite instance}
+\begin{prop}[Exact frontier]\label{pr:dp}
+The following procedure computes the entire optimal curve for a finite table of joint masses under shared randomness.
+\begin{enumerate}
+\item In each row form groups of equal target action. For a group of size $l$ and mass $M$, sort its joint masses in decreasing order. Write $P_j$ for the mass of its first $j$ inputs.
+\item For $0\le j\le l$ take $j$ declarations and either zero or one erasure word for this action. The $(U,A)$ contributions are $(P_j,P_j)$ without the erasure word and $(P_j,M)$ with it. Allow the latter only for $j<l$.
+\item Add contributions within a row indexed by declaration and erasure counts $(s,r)$. Require $r\ge1$ unless $s=q$. For a restricted row impose $r\le K$ whenever $s>0$. The cost is $s+r$.
+\item Add row frontiers by total cost. At identical states keep the upper nondominated convex envelope. Merge costs at most $N$ and take the same envelope. Read off maximal agreement at delivery at least $u$.
+\end{enumerate}
+\end{prop}
+\begin{IEEEproof}
+Each declaration needs a private word. Covering an action on erasure correctly serves every undeclared input of that group. Assign uncovered inputs to any available erasure output. Unused or irrelevant outputs can be removed or relabeled. With a fixed declaration count in a group, exchanging a smaller declared mass for a larger one weakly improves both coordinates. Hence the prefixes suffice. At an identical state a convexly dominated point can be replaced by a mixture of states with identical resources. Every continuation is legal for each component and addition commutes with the mixture. Conversely, disjoint words realize each integral choice. A frontier segment needs at most two complete deterministic codes.
+\end{IEEEproof}
+The hull can be large. This algorithm is for explicit tables. The packet example uses structured ranks in place of enumerating a $48$-bit mandatory alphabet.
+
+\subsection{Fixed record identities and robustness}
+A stronger contract prescribes the same declaration set $S$ in every draw. Let $S_x$ be its row section. The residual budget is
+\begin{equation}
+ b=N-\sum_x\left(|S_x|+\1\{|S_x|<q\}\right).
+\end{equation}
+A negative value is infeasible. In each unfinished row, group undeclared joint masses by action and cover the largest group with the compulsory erasure word. Add those maxima and the mass of $S$ to form $A_0$. Each additional group costs one word. Therefore the joint optimum adds the $b$ largest remaining group masses to $A_0$. Under a cap retain all candidates from nondeclaring rows but only the next $K-1$ per partially declaring row before sorting globally. Every selected group has the same unit cost, proving optimality by exchange. Shared randomness cannot improve a linear maximum for a fixed set.
+
+For fixed $S$ and $f$, changing the source law by total variation $\epsilon$ changes the gap by at most $2\epsilon$. Under a volume constraint one can instead use a supporting line. Suppose $\lambda U-L\le b_0$ on all restricted codes for a reference law, and a pointwise correct joint code delivers $u_0$. Under a new law within $\epsilon$, a restricted mixture matching the joint code's new delivery must have
+\begin{equation}
+ L_{\rm new}\ge\pos{\lambda u_0-b_0-(1+2\lambda)\epsilon}.
+\end{equation}
+Both deliveries can move by $\epsilon$ and the loss by another $\epsilon$. For large prices this guarantee can be fragile. A high worst loss alone gives no evidence that a measured source is near its extremizer.

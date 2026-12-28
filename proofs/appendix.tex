@@ -1,0 +1,48 @@
+\section{The exact two-word construction}\label{ap:lone}
+For even $n$, Proposition~\ref{pr:balanced} already attains the lone-row bound. Suppose $n=2d+1$ with $d\ge2$, and put $e=d+1$. Take the maximizer $\lambda$ in \eqref{eq:G}, $v=1+\lambda$, and
+\begin{equation}
+ w=1/\lambda,\quad x=1/(d-v),\quad y=1/(e-v).
+\end{equation}
+Put $T=w+dx+ey$. On a maximum-probability row give one action to a single input of weight $w$, a second action to $d$ inputs of weight $x$ each, and a third to $e$ inputs of weight $y$ each. Normalize by $T$. Ordinary rows are uniform and constant. The joint code declares the singleton, achieving zero loss at $u=\pi_{\max}w/T$. Call the singleton the heavy input.
+
+We show that $\lambda U\le L$ for any switch. The stationarity condition and its consequences are
+\begin{align}
+ \lambda^2(dx^2+ey^2)&=1,\qquad \lambda x\le1/\sqrt d,\nonumber\\
+ \frac{d-1}{1+\sqrt n}&\le\lambda\le\sqrt d-1 .
+ \label{eq:station}
+\end{align}
+The lower bound uses $y\le x$, and the upper uses $\lambda x\le1/\sqrt d$. Consequently $w\ge vx$, since $v^2\le d$. Let $\mu=\lambda T/n$. By Cauchy--Schwarz and the lower bound in \eqref{eq:station},
+\begin{equation}
+ \mu\le\frac{1+\sqrt n}{n}
+ \le\frac{d+\sqrt n}{1+d\sqrt n}\le vy .
+\end{equation}
+An ordinary row with $c$ extra words contributes at most $c\mu$ to the conditional price objective in units of $1/T$. We check that if the special row uses $3-c$ words, its objective $\lambda V-E$ in these units is at most $-c\mu$. Unused words may be discarded.
+
+\emph{Heavy declared.} At most one light input can also be declared. With none, omitting a light group of size $j$ and per-input weight $z$ gives $\lambda V-E\le1-jz=-vz\le-\mu$. With one promotion in the omitted group the gain is at most $vz$. A promotion in the retained group gains at most $\lambda x\le vy$, where the last inequality is equivalent to $\lambda\le d-v$ and follows from \eqref{eq:station}. This covers $c=0$.
+
+\emph{Heavy erased.} With no declarations each omitted action loses at least $\min(w,dx,ey)\ge\mu$. With $s=1$ or $2$ light declarations the switch omits two actions. If $d\ge3$, all three group weights are at least $vx$. Indeed $ey\ge vx$ is equivalent to $(e-v)^2\ge e$, which follows from $v\le\sqrt d$ and $\sqrt d+\sqrt{d+1}\le d+1$. Each promotion improves the score by at most $vx$, so $\lambda V-E\le -(2-s)vx\le-c\mu$. If $d=2$, the error is at least $\min(w,(5-s)y)$, according to whether the heavy action is omitted or retained. This is at least $3/2$, since $w\ge1/(\sqrt2-1)$ and $y\ge1/2$. For $s=2$, $2\lambda x\le\sqrt2$. For $s=1$, $\lambda x+\mu\le1/\sqrt2+(1+\sqrt5)/5<3/2$. This proves the claim in every case.
+
+Weighting ordinary rows by at most $\pi_{\max}$ gives the desired inequality after mixing. Hence $L\ge\lambda u=\pi_{\max}/T=\pi_{\max}G(n)$, completing part 1 of Theorem~\ref{th:switch}.
+
+\section{The minimum action alphabet at the threshold}\label{ap:binary}
+Fix $a=K+1$ and $n=2K+2$. After the initial edits a violation consists of one declaration and $K+1$ erasure pairs. The singleton shares its decoded action with one pair. Let $p$ be its mass and $z$ the lightest mass among paired inputs. All probabilities here are conditional on the row.
+
+Declare an entire pair different from the one sharing the singleton action. The old singleton can use that shared action on erasure. This preserves every old action and delivers mass $b\ge2z$. If $b<p$, use a second code keeping the singleton and declaring the partner of the lightest input, sending the lightest to another action. This delivers at least $p+z$ at extra loss at most $z$. Interpolating to $p$ costs at most $tz/(t+z)$ with $t=p-b$ and $t+(n+2)z\le1$. Maximizing gives $1/(1+\sqrt{n+2})^2$. If $b\ge p$ the first code suffices. At most $h$ rows violate the cap.
+
+For sharpness at $B=K+1$ take $a_0=\sqrt{n+2}$ and $T=n+2+a_0$. The special row of mass $\pi_{\max}$ has singleton weight $2+a_0$ and $K+1$ unit-weight pairs, each input of a pair having weight one. The singleton shares its action with one pair. Divide by $T$. Other rows are uniform and constant. The joint code is perfect at $u=\pi_{\max}(2+a_0)/T$.
+
+In special-row units write $t=K+1-r$ with $r$ erasure actions and $s$ declarations. At most $c=1+t-s$ extra words remain. For $t\ge1$,
+\begin{equation}
+ V-(1+a_0)E\le2-(2+a_0)c.
+\end{equation}
+Indeed if the singleton is erased, $V=s$ and $E\ge2t-s$. Otherwise $V=s+1+a_0$ and $E\ge2t-s+1$. In either case the residual is bounded by $a_0(1-t)$. Ordinary delivery in these units is at most $Tc/n\le(2+a_0)c$. When $t=0$ the cap forces $s=0$, leaving just one word worth at most $T/(n+1)\le2$ units elsewhere. Thus $U-(1+a_0)L\le2\pi_{\max}/T$, proving the lower bound $\pi_{\max}/(1+a_0)^2$.
+
+\section{Deterministic optima at the threshold}\label{ap:det}
+With no shared draw and $q=2K+3$, the analogous gap is at most $\rho/q$. In a violating row, if the singleton is at least as heavy as the lightest paired input, keep it, declare that input's partner and risk only the lightest input. Otherwise promote a whole pair, erase the old singleton and risk its mass alone. Each edit delivers at least the original mass and costs at most the least of $q$ probabilities.
+
+For uniform $X$, $B=K+1$ and $a\ge K+2$, give one special row a singleton action and $K+1$ distinct paired actions, all inputs equiprobable. Other rows are uniform with constant action. The joint code is perfect at $1/(mq)$. A lossless nondeclaring special row exhausts the extra words. A lossless declaring switch with cap $K$ must fully declare at least two action groups, spending at least one more than $K+2$ words on this row. Hence a feasible deterministic restricted code misses at least one input of mass $1/(mq)$.
+
+\input{curveproof}
+
+\input{hardproof}
+\input{integerproof}

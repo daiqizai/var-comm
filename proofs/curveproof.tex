@@ -1,0 +1,95 @@
+\section{Proof details for the full delivery curve}\label{ap:curve}
+\subsection{A price inequality for each row}
+Fix a row as in \eqref{eq:rowbound}. Legal rows contribute at most zero. Merge redundant words and correct all actions on declarations. This can only increase the left side when using the smaller word count. Concavity and $\Phi_d(0)=0$ imply that $e\Phi_d(p/e)$ is nondecreasing in $e$. For $e>0$ this follows by writing the argument at a larger count as a convex combination of $p/e$ and zero. We can therefore work with the reduced count. A violating row has at least one declaration and $r\ge2$ erasure actions, so $e\ge r$. Keep singleton erasure cells in this argument.
+
+Write $D_*$ for the left side of \eqref{eq:rowbound}, $t=r-1$ and $\ell$ for the mean size of the $t$ smallest erasure cells. Write $P_i,k_i$ for the mass and size of cell $i$. Erasing the declarations preserves the actions. Erasing and discarding their words saves at least one word at additional loss at most $p$. These two edits give
+\[
+ D_*\le\min\{(v-1)p,vp-\mu\}.
+\]
+To drop a cell we may discard its word or declare the entire cell. The respective costs are bounded by $P_i-\mu$ and $(k_i-1)\mu-(v-1)P_i$. Their minimum is at most $(k_i/v-1)\mu$ by averaging with weights $(v-1)/v$ and $1/v$. First drop the $t$ lightest cells by mass with no promotions. Separately take the $t$ smallest by size and apply the cheaper edit to each. In both cases use the sole remaining action for all displaced inputs. Thus
+\begin{equation}
+ D_*\le\min\{t(1-p)/r-t\mu,\ t(\ell/v-1)\mu\}.
+\end{equation}
+If $v\ge\ell$ we are done. For $v<\ell$, intersect the increasing line with each decreasing line to eliminate $\mu$. This gives
+\begin{align}
+ D_*&\le\min\left\{(v-1)p,\ R(v)p,\ \frac tr(1-p)(1-v/\ell)\right\},\nonumber\\
+ R(v)&=v\left(1-\frac{v}{t\ell-(t-1)v}\right).
+ \label{eq:R}
+\end{align}
+
+\emph{Two erasure actions.} Here $\ell\le d$. For $y=p/2$ the resulting bound on $D_*/2$ is
+\begin{align}
+ B(v,y)=\min\big\{&(v-1)y,\ v(1-v/d)y,\nonumber\\
+                 &(1-v/d)(1-2y)/4\big\}.
+ \label{eq:three}
+\end{align}
+For $0\le y\le1/2$ and $1\le v\le d$, $B(v,y)\le\Phi_d(y)$. To see this, the minimum of the first two slopes is $v-1$ up to $b=\sqrt d$, then $v(1-v/d)$. Its maximum is $s_d$ at $\max(b,d/2)$. As $y$ increases from zero, the last term first binds at that maximizer at $x_0$. Next the optimal $v$ moves down the increasing side of the slope curve, at equality with the last term. It is $(1-2y)/(4y)$ until $x_1$ if $d>4$, then $1+(d-1)(1-2y)/(1+(4d-2)y)$. This gives the first three formulas of \eqref{eq:phi}. From $x_2$ onward the tangent dominates the third formula.
+
+\emph{Three or more actions.} We show that \eqref{eq:R}, divided by $r$, is at most $B(v',p/r)$ for some $v'\in[1,d]$. We have
+\[
+ \ell\le (2d+1)/r\le d,\qquad t/r^2\le1/4 .
+\]
+Consequently the last term of \eqref{eq:three} suffices whenever $v'\le dv/\ell$, since $1-p\le1-2p/r$.
+
+For $d=2,3$ take $v'=v$. If $v\le b$, the first term suffices for the two slope constraints. If $v>b$, then
+\[
+ t\ell-(t-1)v\le\frac{(2d+1)t}{t+1}-(t-1)b\le d.
+\]
+The derivative of the middle expression is $(2d+1)/(t+1)^2-b<0$ for $t\ge2$, and the inequality holds at two. Hence $R(v)\le v(1-v/d)$.
+
+For $d\ge4$ and $v\le\ell/2$, take $v'=dv/\ell$. Then $v'\ge v$ and
+\begin{align*}
+ R(v)&=v(1-v/\ell)\frac{t\ell}{t\ell-(t-1)v}\\
+     &\le v(1-v/\ell)\frac{2t}{t+1}\le v'(1-v'/d).
+\end{align*}
+The last inequality uses $(2d+1)/d\le9/4\le r^2/(2t)$.
+
+For $d\ge4$ and $v>\ell/2$, take $v'=d/2$. The smaller slope in \eqref{eq:three} is $d/4$. Writing $h=\sqrt t$, the difference between $t\ell/(1+h)^2$ and $R(v)$ is
+\[
+ \frac{t((h+1)v-h\ell)^2}
+ {(1+h)^2(t\ell-(t-1)v)}.
+\]
+Thus
+\[
+ \max_{0\le v\le\ell}R(v)=\frac{t\ell}{(1+\sqrt t)^2}.
+\]
+This is at most $d/4$ for $t\ge3$, since $t/((t+1)(1+\sqrt t)^2)$ decreases for $t\ge1$ and $(2d+1)/d\le9/4$. For $t=2$ the same argument works when $d\ge6$. When $d=5$, the smaller two counts sum to at most seven, which suffices. When $d=4$ they sum to at most six. Use $v-1\le1$ for $v\le2$. For $v>2$ use $R(v)\le v(1-v/(6-v))\le1$. This completes the row proof.
+
+\subsection{A matching construction with a hard budget}
+We first use $q=2d+1$. A pair consists of an active row with one input of weight $w$ and two light groups of $d$ unit-weight inputs each, and an ordinary uniform row with a constant action. Use three distinct actions on the active row, one per group including the singleton. Write $T=2d+w$, $p=w/T$, $\lambda=v-1$ and $\mu=v/T$. The joint code spends two extra words on the active row, delivering $p$ conditionally without error, and none on the ordinary row. Use the following two families, whose endpoints agree,
+\begin{align}
+ \min(2,b)\le w\le b &: \quad v=d/w,\nonumber\\
+ b\le w\le 2b &: \quad v=(d+w)/(1+w).
+ \label{eq:vw}
+\end{align}
+Only the second family is needed for $d\le4$. For both families $1\le v\le d$ and $\lambda w\le d$. Put $\eta=(v-w)_+/T$.
+
+In any switch code, write $p',l'$ and $e'$ for conditional delivery, loss and excess words on a row. The argument of Proposition~\ref{pr:balanced} gives on the active row
+\begin{equation}
+ \lambda p'-l'\le\mu(e'-2)+\eta .
+ \label{eq:active}
+\end{equation}
+Indeed, after multiplying by $T$ and subtracting $v(e'-2)$ the score is at most $\lambda w-(d-v)$ when the singleton is declared and at most $(v-w)_+$ when it is erased. The former equals $v-w$ in the first family and zero in the second. An ordinary row contributes at most $\mu e'$ since $\lambda T\le2dv$. Thus each pair gives a guaranteed gap contribution of $\lambda p-\eta=(d-v)/T$ in summed conditional units, provided the joint code meets the quota exactly and the other rows are accounted for at the same word price.
+
+\emph{Middle intervals.} For even $m$ use $m/2$ pairs, setting $p=2u$ so $w=4du/(1-2u)$. As $u$ ranges from $x_0$ to $x_2$, these are exactly the families in \eqref{eq:vw}. Summing \eqref{eq:active} and the ordinary bounds and dividing by $m$ gives $\Phi_d(u)$ as a lower bound.
+
+\emph{First interval.} For even $m$ fix $w=\min(2,b)$ and the associated $v$. Then $p=2x_0$ and $(\lambda p-\eta)/p=s_d$. Use $h=\lceil mu/p\rceil$ pairs. On each of the remaining $m-2h$ rows use a uniform record with two actions on groups of sizes $d$ and $d+1$. One extra word delivers zero with perfect agreement on this row. A switch satisfies
+\begin{equation}
+ \lambda p'-l'\le\mu(e'-1).
+ \label{eq:neutral}
+\end{equation}
+With no extra word it loses at least $d/(2d+1)$. With $s$ declarations short of complete delivery it has $e'\ge s$ and loses at least $(d-s)_+/(2d+1)$. It suffices to check $s=0,d$, and the complete row separately. Indeed, on either side of $d$ the inequality is linear and $\lambda/(2d+1)\le\mu$. The endpoint conditions
+\[
+ \mu\le\frac d{2d+1},\quad
+ \frac{\lambda d}{2d+1}\le\mu(d-1),\quad
+ \lambda\le\mu(2d-1)
+\]
+follow by inserting $w=v=b$ for $d\le4$ and $w=2,v=d/2$ otherwise. Thus the joint delivery is at least $u$ and the restricted loss at least $\lambda u-h\eta/m\ge\Phi_d(u)-\eta/m$.
+
+\emph{Last interval.} For any $m$ use $w=2b$, $h=\lfloor m(1-u)/(2-p)\rfloor$ pairs and $g=m-2h$ constant-action rows. On these $g$ rows give one distinguished value masses $z_i\in[0,1]$ totaling $mu-hp$. This sum is nonnegative since $u\ge p/2$. It is at most $g$ and differs from $g$ by less than $2-p$. At most two $z_i$ need differ from one. Spread the remaining mass uniformly on the other letters. Declare each distinguished value with one extra word, meeting $u$ exactly. For $z_i=1$ a switch has
+\[
+ \lambda p'-l'\le\lambda+\mu(e'-1)
+\]
+since $\lambda\ge\mu$. For a modified row, $\lambda p'-l'\le\lambda z_i+\mu e'$ since $\lambda/(2d)\le\mu$. Summing, the loss is at least $(h\lambda p-2\mu)/m$. Now $\lambda p/(2-p)=(d-1)/(1+2b)^2$ and $\lambda p+2\mu=(d+v)/T\le1$, proving the lower bound.
+
+For odd $m$ in the first three intervals use the even construction on $m-1$ rows and one modified constant-action row with $z_i=u$. This costs at most $(\Phi_d(u)+\eta+\mu)/m$ relative to the curve. The numerator is below one since $\Phi_d\le1/4$, $\eta=0$ for $d\le4$, $\mu<1/2$ and $\mu\le1/4$ for $d\ge4$. For $m=1$ the lower bound is trivial. If $q=2d+2$, split an undeclared light letter in each row as in Theorem~\ref{th:switch}. This preserves the joint delivery and the switch lower bound. All constructions obey the hard budget.

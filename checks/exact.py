@@ -1,0 +1,109 @@
+"""Certified rational interface for uniform X, N=2m, one fallback, a>=3.
+Usage: python exact.py 281474976710656 65536 1/4
+Fraction inputs only. No floats are used to decide branches, compare neighbors, or report a rational result.
+"""
+from fractions import Fraction as F
+from decimal import Decimal,localcontext,ROUND_FLOOR,ROUND_CEILING
+from math import isqrt
+import json,sys
+
+def sign(x):
+    return (x>0)-(x<0)
+def quadratic(x,y,d):
+    """Sign of x+y sqrt(d)."""
+    if x*y>=0:return sign(x or y)
+    return sign(x)*sign(x*x-y*y*d)
+def vs_p(y,d,L=1):
+    return quadratic(y-1,L*y,d)
+def neighbors(S,d,m):
+    """Two closest bracketing integers of S(1+sqrt d)/(1+2 sqrt d)."""
+    def cmp(h):return quadratic(S-h,S-2*h,d)
+    l,r=0,m+1
+    while r-l>1:
+        j=(r+l)//2
+        if cmp(j)>=0:l=j
+        else:r=j
+    return sorted(h for h in ({l} if cmp(l)==0 else {l,r}) if 1<=h<=m//2)
+def f(d,p):
+    return (d-1)*p*(1-p)/(1+(2*d-1)*p)
+def upperline(d,u):
+    # At most one unit of error in the bracket for sqrt(d), in the 95th decimal place.
+    c=10**95; a=isqrt(d*c*c)
+    b=F(a,c);B=F(a+(a*a!=d*c*c),c)
+    return ((d-1)*(1-u)/(1+2*B)**2,(d-1)*(1-u)/(1+2*b)**2)
+def phi(d,u):
+    if vs_p(2*u,d,2)<=0:
+        if d<=4:
+            c=10**95;a=isqrt(d*c*c)
+            return ((F(a,c)-1)*u,(F(a+(a*a!=d*c*c),c)-1)*u)
+        if u*(2+2*d)<=1:z=d*u/4
+        else:z=(1-2*u)/4*(1-(1-2*u)/(4*d*u))
+    elif vs_p(2*u,d)<=0:z=f(d,2*u)/2
+    else:return upperline(d,u)
+    return z,z
+def calc(m,q,u):
+    if type(m)!=int or type(q)!=int or m<1 or q<1 or isinstance(u,float):
+        raise ValueError('Require positive integers m,q and exact quota (fraction or decimal string).')
+    u=F(u)
+    if not 0<=u<=1:raise ValueError('u must lie in [0,1].')
+    ans=dict(m=m,q=q,u=u)
+    candidates=[]
+    def exact(val,why):
+        return dict(ans,status='exact',lower=val,upper=val,reason=why,candidate_sources=candidates)
+    if m==1 or q<5 or not u or u==1:return exact(F(0),'threshold or endpoint')
+    d=(q-1)//2;S=m*(1-u);z=2*u
+    pm=vs_p(z,d,2); ph=vs_p(z,d); pp=vs_p(z,2*d)
+    a,b=phi(d,u)
+    lo=max(F(0),a-F(1,m));hi=min(F(1,4),b+(1+F(d-1,q))/m,(d-1)*u)
+    # Thm 2 for all m. Appendix E after (66) sharpens the odd number of light letters for m>=4.
+    n=2*d if q%2 or m>=4 else q-1
+    scale=10**95
+    hi=min(hi,F(n-2,4)/(1+F(isqrt(n*scale*scale),scale))**2)
+    regime=(q%2==1 or S>=8)
+    if m%2==0 and ph<=0 and (d<=4 or (d+1)*z>=1):
+        lo=max(lo,a)
+    if m==2 and q%2 and ph<=0:
+        if (z>=F(1,5) if d==2 else (2*d-1)*(q*z)**2+3*d*q*z-q*(d-1)>=0):
+            return exact(f(d,z)/2,'Proposition 10, central formula')
+        if d in (2,3):
+            return exact(u*(d-1)/2,'Proposition 10, initial line')
+    if ph<=0 and (regime or (m>=4 and pp<=0)):
+        value=f(d,z)/2
+        if pm>=0 and m%2==0:
+            return exact(value,'Theorem 9, central interval')
+        hi=min(hi,value)
+    if ph>=0:
+        if regime:hi=min(hi,b)
+        for h in neighbors(S,d,m):
+            p=2-S/h
+            if vs_p(p,d,2)<0 or p>=1:continue
+            val=F(h,m)*f(d,p)
+            candidates.append(dict(h=h,p=p,value=val))
+            lo=max(lo,val)
+            if regime and quadratic(S-h,S-2*h,d)==0:
+                return exact(val,'Theorem 9, contact')
+        threshold=2**(28 if d==2 else 16)
+        if quadratic(S-threshold,-threshold,d)>=0:
+            val=max(x['value'] for x in candidates)
+            ans['h']=next(x['h'] for x in candidates if x['value']==val)
+            return exact(val,'Theorem 11, integer optimum')
+    assert lo<=hi,(ans,lo,hi)
+    if lo==hi:return exact(lo,'matching bounds')
+    return dict(ans,status='bounds',lower=lo,upper=hi,reason='unresolved by these sufficient conditions',
+                strict_below_final_line=bool(ph>=0 and regime),candidate_sources=candidates)
+def show(z,n=50,rounding=None):
+    with localcontext() as ctx:
+        ctx.prec=n
+        if rounding:ctx.rounding=rounding
+        return str(Decimal(z.numerator)/Decimal(z.denominator))
+def describe(data):
+    a={**data,'lower_decimal':show(data['lower'],rounding=ROUND_FLOOR),'upper_decimal':show(data['upper'],rounding=ROUND_CEILING)}
+    if data['q']>=5 and vs_p(2*data['u'],(data['q']-1)//2)>=0:
+        L,U=upperline((data['q']-1)//2,data['u'])
+        gap=L-data['upper']
+        if data.get('strict_below_final_line'):gap=max(F(0),gap)
+        a['line_minus_value_decimal_interval']=[show(gap,rounding=ROUND_FLOOR),show(U-data['lower'],rounding=ROUND_CEILING)]
+    return json.dumps(a,indent=2,default=str)
+if __name__=='__main__':
+    if len(sys.argv)!=4:raise SystemExit('python exact.py M Q U  (exact rational U, e.g. 1/4)')
+    print(describe(calc(int(sys.argv[1]),int(sys.argv[2]),sys.argv[3])))

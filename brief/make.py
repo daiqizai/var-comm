@@ -1,0 +1,175 @@
+"""Build the Chinese research note using the supplied font directory and the verified rational calculator."""
+from pathlib import Path
+import sys,math
+from fractions import Fraction as F
+from reportlab.pdfgen.canvas import Canvas
+from reportlab.lib.pagesizes import A4
+from reportlab.pdfbase import pdfmetrics as fm
+from reportlab.pdfbase.ttfonts import TTFont
+from reportlab.lib.colors import HexColor
+here=Path(__file__).resolve().parent
+sys.path.insert(0,str(here.parent/'checks'))
+from exact import calc,phi,show
+fonts=Path(sys.argv[1])
+for name,filename in [('reg','z430.ttf'),('bold','z680.ttf')]:
+    fm.registerFont(TTFont(name,str(fonts/filename)))
+W,H=A4; L=43;R=W-L
+ink='#152940';teal='#006B68';accent='#B44420';gray='#516678';line='#CFDADF';wash='#EDF6F5';paper='#FFFFFF'
+pdf=Canvas(sys.argv[2],pagesize=A4,invariant=1,pageCompression=1)
+pdf.setTitle('缺档时只给一种判决，有限规模下会损失多少？')
+pdf.setAuthor('研究工作稿 · 待独立复核')
+def text(x,y,s,size=10.7,col=ink,b=False,align='left'):
+    font='bold' if b else 'reg'
+    w=fm.stringWidth(s,font,size)
+    if align=='right':x-=w
+    if align=='center':x-=w/2
+    assert x>=10 and x+w<=W-10,(s,w,x)
+    assert all(ord(g) in fm.getFont(font).face.charToGlyph for g in s if g!=' '),s
+    pdf.setFont(font,size);pdf.setFillColor(HexColor(col));pdf.drawString(x,H-y,s)
+def rule(x,y,x2,y2,col=line,width=.7):
+    pdf.setStrokeColor(HexColor(col));pdf.setLineWidth(width);pdf.line(x,H-y,x2,H-y2)
+def box(x,y,w,h,color):
+    pdf.setFillColor(HexColor(color));pdf.rect(x,H-y-h,w,h,fill=1,stroke=0)
+def para(y,ss,size=10.7,step=18,x=L,col=ink):
+    for k,s in enumerate(ss):
+        width=fm.stringWidth(s,'reg',size)
+        assert x+width<R+7,(s,width,R-x)
+        text(x,y+k*step,s,size,col)
+def title(i,sub,heading):
+    text(L,39,'语义通信   /   有限规模分析',9,teal,True)
+    text(R,39,sub,9,gray,False,'right');rule(L,51,R,51)
+    text(L,91,heading,22.8,ink,True)
+    rule(L,791,R,791)
+    text(L,810,'研究工作稿     2026.12.27     ·     推导与复算均有 AI 辅助，待独立审阅',8.4,gray)
+    text(R,810,'0%d    /    03'%i,9,teal,True,'right')
+def h(y,s):text(L,y,s,14,ink,True)
+def formula(y,s):text(L+14,y,s,11.6,teal,True)
+def chart():
+    x1=81;x2=R-15;y1=259;y2=425
+    def X(u):return x1+(x2-x1)*(u-.07)/.03
+    def Y(p):return y2-(y2-y1)*(p-.08)/.04
+    text(L,237,'最坏判决错误率增量（百分点）',9,gray)
+    for x,col,s,dash in [(326,teal,'两行精确值',False),(431,accent,'大规模曲线',True)]:
+        if dash:pdf.setDash(4,2)
+        rule(x,233,x+19,233,col,1.9);pdf.setDash()
+        text(x+25,237,s,9,col,True)
+    for j in range(8,13):
+        y=Y(j/100);rule(x1,y,x2,y,'#DCE3E8')
+        text(x1-10,y+3,str(j),9,gray,False,'right')
+    for j in [7,8,9,10]:
+        x=X(j/100);rule(x,y2,x,y2+4)
+        text(x,y2+17,str(j)+'%',9,gray,False,'center')
+    text((x1+x2)/2,462,'最低留档率 u',9,gray,False,'center')
+    u0=1/12
+    xs=[F(7,100)+F(i,10000) for i in range(301)]
+    pts=[]
+    for u in xs:
+        a=calc(2,11,u)
+        assert a['status']=='exact'
+        b=phi(5,u)
+        pts.append((float(u),float(a['lower']),float(b[0])))
+    for i,color in [(1,teal),(2,accent)]:
+        if i==2:pdf.setDash(4,3)
+        path=pdf.beginPath();path.moveTo(x1,H-Y(pts[0][i]))
+        for row in pts[1:]:path.lineTo(X(row[0]),H-Y(row[i]))
+        pdf.setStrokeColor(HexColor(color));pdf.setLineWidth(2 if i==1 else 1.6)
+        pdf.drawPath(path,fill=0,stroke=1);pdf.setDash()
+    x=X(u0);a=Y(1/9);b=Y(5/48)
+    rule(x,a,x,b,gray,1.3)
+    for y,c in [(a,teal),(b,accent)]:
+        pdf.setFillColor(HexColor(c));pdf.setStrokeColor(HexColor(paper));pdf.setLineWidth(.8)
+        pdf.circle(x,H-y,3.5,fill=1,stroke=1)
+    text(x-9,a-8,'1/9',11,teal,True,'right');text(x+8,b+14,'5/48',11,accent,True)
+    text(x,415,'u = 1/12',9.5,gray,True,'center')
+    pdf.setDash(1.5,2);rule(x,b+4,x,401,gray,.6);pdf.setDash()
+def page1():
+    title(1,'定理 8 复核  /  命题 10','两行就能看出有限规模的影响')
+    para(120,['同样的码字预算和最低留档率下，如果一行里有记录可以留档，那么该行缺档时只允许给出',
+              '一种判决，最多会多错多少？这里比较双方重新优化后的结果，取所有允许信源中的最坏值。'])
+    box(L,158,R-L,49,wash)
+    text(L+12,179,'m = 2，q = 11，最低留档率为 1/12',11,teal,True)
+    text(L+12,196,'精确最坏损失为 1/9，即 11.1111 个百分点，比大规模曲线高 0.6944 个百分点。',10.4,ink)
+    chart()
+    para(487,['图中只画了已证明的局部区间。两条曲线在约 9.14% 的留档率处接合。数值表示相对不限制',
+              '缺档判决数量时，限制为一种判决所引入的额外错误。'],9.4,15,L,gray)
+    h(540,'为什么这次能说“最坏”')
+    para(564,['上一版给出一张损失为 1/9 的信源表。这证明直接套用渐近曲线会低估损失，但当时没能',
+              '排除另一张表上的损失更大。新证明先给任意信源表统一上界，再由同一张表取到它。'])
+    para(615,['第一行的 11 种记录等概率，判决相同。第二行的权重是 2 和十个 1，归一化后总质量为 1。',
+              '权重为 2 的记录独占一种判决，其余记录每五个共享一种。共四个码字，第一行只用一个，',
+              '第二行用三个，恰能留住高权重记录并区分另两种判决。'])
+    h(697,'结论的适用范围')
+    para(719,['必传字段 X 均匀取 m 个值，每行有 q 种记录，码字总数为 2m，至少有三种判决。每次抽到',
+              '的码本都要满足硬预算。双方可预先共享随机性，留档率只需平均达标。判决准确性按发送端',
+              '的目标计算。这些最坏值不能当作实测数据上的收益。'],10.3,17)
+    pdf.showPage()
+def page2():
+    title(2,'定理 9  /  定理 11','哪些参数已经有精确答案')
+    para(121,['设 d 是 (q − 1)/2 的整数下取整，b = √d，S = m(1 − u)。以下假定 q ≥ 5。用一个函数',
+              '表示在一行中以概率 p 留住关键记录所对应的最坏损失。'])
+    box(L,157,R-L,36,wash);formula(180,'ψ(p) = (d − 1)p(1 − p) / [1 + (2d − 1)p]')
+    h(226,'01    峰值附近有整段精确解')
+    para(250,['当 m 为偶数，且 q 为奇数或 S ≥ 8 时，下面整个区间都能取到精确值。'])
+    formula(275,'1/(2 + 4b) ≤ u ≤ 1/(2 + 2b)          W(u) = ψ(2u) / 2')
+    para(300,['以 48 位必传字段、16 位可选记录为例，这一段从约 0.1377% 到 0.2747%，覆盖最坏',
+              '损失的峰值。对偶数 q 和偶数 m ≥ 4，峰值及其左侧子区间还可去掉 S ≥ 8 的条件。'],10.2,16)
+    h(351,'02    高留档率时，整数决定能不能碰到上界')
+    para(375,['当 u ≥ 1/(2 + 2b)，且 q 为奇数或 S ≥ 8，直线上界为 (1 − u)(d − 1)/(1 + 2b)²。',
+              '仅当 h* = S(1 + b)/(1 + 2b) 为整数时才达到它。若 u < 1 且满足下列规模条件，',
+              '比较 h* 向下和向上取整的两个候选就能算出精确值，删去小于 1 或大于 m/2 的候选。'])
+    box(L,431,R-L,65,wash)
+    text(L+13,451,'充分条件     d ≥ 3 时要求 S ≥ 65,536(1 + b)，d = 2 时要求 S ≥ 268,435,456(1 + b)。',10.2,ink,True)
+    text(L+13,476,'对每个候选 h，算 p = 2 − S/h。取 h ψ(p) / m 的较大值。',11.3,teal,True)
+    h(531,'03    48 位必传字段，16 位记录，最低留档率 25%')
+    data=calc(2**48,65536,F(1,4));assert data['status']=='exact'
+    xx=[L,L+198]
+    text(xx[0],558,'使用两枚额外码字的行数 h',9,gray)
+    text(xx[1],558,'与直线上界相差的概率',9,gray)
+    rule(L,568,R,568)
+    from exact import upperline
+    G=upperline(32767,F(1,4))[0]
+    for j,s in enumerate(data['candidate_sources']):
+        col=teal if s['h']==data['h'] else ink
+        text(xx[0],587+j*26,f"{s['h']:,}",11,col,j==1)
+        mantissa,exponent=show(G-s['value'],7).split('E-')
+        text(xx[1],587+j*26,mantissa+'  ×  10',11,col,j==1)
+        text(xx[1]+fm.stringWidth(mantissa+'  ×  10','bold' if j==1 else 'reg',11)+1,582+j*26,'−'+exponent,8.2,col,j==1)
+        if j==1:text(R,613,'取这个值',9.6,teal,True,'right')
+        rule(L,594+j*26,R,594+j*26)
+    text(L,650,'精确分数',10,gray)
+    text(L+62,650,str(data['lower']).replace('/',' / '),10,ink,True)
+    text(L,678,'换成百分点约为 18.6462768420。两项用整数分数比较，普通双精度无法可靠区分。',10.6,teal,True)
+    para(712,['为何随机混合仍有整数限制？不同码本必须作用于同一个信源。若最坏损失接近上界，',
+              '可以从信源中数出一类特殊行。每次抽到的码本中，使用两个额外码字的违规行数一旦偏离',
+              '这个数，就会拉大损失与上界的差距。由此可以排除其余整数。'],10.3,17)
+    pdf.showPage()
+def page3():
+    title(3,'证明审计  /  可复算结果','定理 8 的复核结论与证据边界')
+    para(120,['逐段重推后，未发现必须更改定理 8 结论的问题。旧式适用于全部留档率，误差在概率',
+              '单位下小于 1.5/m。这里列出最可能影响结论的四个环节。'])
+    for i,(key,a,b) in enumerate([
+      ('留档率','对联合码，把已声明的记录改成缺档并保持其判决。与原码按比例混合，','就能把超额留档降至目标值，同时保持原错误率。'),
+      ('整数预算','先把每行预算放宽成平均预算。基本最优解最多有一行混合。取整时，','整行全部留档可多声明一个记录，额外质量至多为 1/q，原界已计入。'),
+      ('逐行不等式','重算两种以上缺档判决的消元，检查 d 为 2、3、4、5 的边界。把价格','函数与其极大值的差写成平方，显式验证两段曲线的斜率与相接位置。'),
+      ('下界构造','分别核对均匀行、中性行和点质量行的价格。奇数行数的补行会消耗预算。','偶数 q 需拆分一个未声明记录，合并时按原概率预先抽取副本。')]):
+        y=180+i*63;rule(L,y-16,R,y-16)
+        text(L,y+2,key,10.6,teal,True);para(y+2,[a,b],10.15,17,L+93)
+    h(450,'复算做了什么')
+    para(475,['独立程序按声明子集枚举，使用整数质量与分数运算。它不调用上一版的前沿求解器。'])
+    for i,(n,s) in enumerate([
+        ('37 + 17','原定理与新证明的符号恒等式或符号检查。'),
+        ('562,002','逐行比较，另检查 3,163 次整数预算与平均预算之差，其中 201 次严格为正。'),
+        ('202,468','九组小规模网格上的信源表，未发现违反所用上界的网格点。'),
+        ('431','构造的损失均与公式一致，其中 368 项有全局最优证明。'),
+        ('2,160','针对 d = 2 的三、四、五行分组压力测试，包含近等号情形。'),
+        ('479','大规模参数例，共核对 9,101 个候选值，检查整数选择与分数计算。')]):
+        y=505+i*23;text(L,y,n,10.4,teal,True);text(L+72,y,s,9.7)
+    rule(L,639,R,639)
+    h(672,'仍然没有覆盖的部分')
+    para(697,['极低留档率、奇数 m 的部分中间区间，以及 S 较小时两处相等点之间的一般精确值仍待解。',
+              '定理 11 的门槛是保守的充分条件。枚举能发现反例，不能替代对连续信源空间的证明。',
+              '本轮没有新增无线设备测量，也没有经过独立同行审阅。'],10.3,17)
+    text(L,769,'可复算包内运行     python checks/exact.py 281474976710656 65536 1/4',9.8,teal,True)
+    pdf.showPage()
+for f in (page1,page2,page3):f()
+pdf.save()

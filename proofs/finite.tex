@@ -1,0 +1,71 @@
+\subsection{Which finite sources attain the curve?}\label{sec:finite}
+The previous proof allowed one row to mix word counts before enforcing the hard budget. To track equality we now work on complete codebooks. Retain the hypotheses of Theorem~\ref{th:all}. Put
+\begin{align}
+ p_1&=2x_1,\quad p_2=2x_2,\quad p_0=1/(1+\sqrt{2d}),\nonumber\\
+ \psi(p)&=\frac{(d-1)p(1-p)}{1+(2d-1)p},\quad
+ \gamma(p)=\frac{\psi(p)}{2-p},\nonumber\\
+ \gamma_*&=\gamma(p_2)=\frac{d-1}{(1+2\sqrt d)^2},\quad S=m(1-u).
+ \label{eq:finitefunctions}
+\end{align}
+Here $S$ measures how much of the extra budget remains after subtracting the target delivery, in summed conditional units. The scalar reward is per active row.
+
+\begin{theorem}[Exact interval and equality on the final line]\label{th:exact}
+Suppose $q$ is odd or $S\ge8$. Then
+\begin{equation}
+ W_1(u)\le
+ \begin{cases}
+ \psi(2u)/2 & 0\le u\le x_2,\\
+ \gamma_*(1-u)& x_2\le u\le1.
+ \end{cases}
+ \label{eq:hardupper}
+\end{equation}
+On $[x_1,x_2]$ equality holds for every even $m$. For even $q$ and $m\ge4$ the first bound still holds throughout $[0,p_0/2]$ even if $S<8$. It is attained throughout $[x_1,p_0/2]$ if $m$ is even.
+
+On $[x_2,1]$, under the original condition that $q$ is odd or $S\ge8$, equality holds \emph{if and only if}
+\begin{equation}
+ h_*=S/(2-p_2)\quad\text{is an integer}.
+ \label{eq:lattice}
+\end{equation}
+\end{theorem}
+
+\begin{prop}[Two payloads]\label{pr:two}
+For $m=2$ and $q=2d+1$, define $\chi=1/2$ and $p_c=1/5$ when $d=2$. For $d\ge3$ let $\chi$ be the positive root of
+\[
+ (2d-1)\chi^2+3d\chi-(2d+1)(d-1)=0
+\]
+and set $p_c=\chi/q$. Then $W_1(u)=\psi(2u)/2$ for $p_c/2\le u\le x_2$. If $d=2$ or $3$, then $W_1(u)=\chi u$ also for $0\le u\le p_c/2$.
+\end{prop}
+For example, the earlier $m=2$, $q=11$, $u=1/12$ instance is globally extremal at its quota. Its loss $1/9$ exceeds the asymptotic curve by exactly $1/144$.
+
+\begin{theorem}[Two integers suffice at high delivery]\label{th:integer}
+Suppose $x_2\le u<1$ and put $k=1+\sqrt d$. Assume the following conservative size bound
+\begin{equation}
+ S\ge
+ \begin{cases}
+ 2^{28}k & d=2,\\
+ 2^{16}k & d\ge3 .
+ \end{cases}
+ \label{eq:thresholdlarge}
+\end{equation}
+Keep the floor and ceiling of $h_*$ in \eqref{eq:lattice}, discarding values outside $[1,\lfloor m/2\rfloor]$. For each retained $h$ set $p_h=2-S/h$. The finite answer is
+\begin{equation}
+ \boxed{\displaystyle
+ W_1(u)=\max_h\frac{h}{m} \psi(p_h)
+        =(1-u)\max_h\gamma(p_h).}
+ \label{eq:integer}
+\end{equation}
+In particular,
+\[
+ 0\le\gamma_*(1-u)-W_1(u)
+ \le \frac{50 k\gamma_*}{mS}.
+\]
+\end{theorem}
+
+For $m=2^{48}$, $q=65\,536$ and $u=1/4$, the larger candidate $h=105\,843\,869\,650\,722$ wins. In lowest terms the result is
+\begin{equation}
+ W_1(1/4)=\frac{\input{numerator}}{\input{denominator}} .
+ \label{eq:exactexample}
+\end{equation}
+The probability differs from the straight line by about $1.19\cdot10^{-29}$. Here a small numerical correction detects a structural restriction. The shared draw may change the allocation, yet the law of the input is fixed across all draws.
+
+Appendices~\ref{ap:hard} and~\ref{ap:integer} give the proofs. These results leave open parts of the low-quota range, the middle range with odd $m$, and high quotas with small $S$ between equality points. They do not require taking a limit.

@@ -1,0 +1,84 @@
+\section{Packet results and limits}
+\subsection{The benefit depends on the comparator}
+Table~\ref{tab:packet} separates sender agreement from correct labels. At the first attempt, the optimized joint code avoids $1.391$, $1.237$ and $1.265$ mismatches per thousand total queries relative to the separately optimized switch with the same declarations. All 27 held-out participants have a positive difference. Against the optimized 42-policy mixture the margins are $1.391$, $1.237$ and $1.265$ after rounding. The DSADS mixture picks a switch that reserves half the baseline interval widths before optimization. Letting every fold use its own mixture under one aggregate quota reduces the three margins to $1.377$, $1.237$ and $1.238$.
+
+\begin{table}[!t]
+\centering
+\caption{First-attempt outcomes per 1,000 total queries. Gains are joint minus comparator for agreement or label correctness. Brackets give paired participant intervals.}
+\label{tab:packet}
+\footnotesize\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+& MHEALTH&PAMAP2&DSADS\\
+\midrule
+Eligible&68.549&67.645&67.345\\
+Added records &45.901&48.384&55.212\\
+Annotated&19.406&46.010&67.345\\
+\midrule
+Joint errors &0.893&0.345&0.193\\
+Switch errors &2.284&1.582&1.459\\
+Agreement gain&1.391&1.237&1.265\\
+&[1.225, 1.538]&[1.050, 1.422]&[0.922, 1.618]\\
+Label vs.\ switch&0.077&0.119&0.082\\
+&[0.040, 0.124]&[0.067, 0.178]&[$-$0.066, 0.214]\\
+Label vs.\ binary&0.012&0.013&$-$0.024\\
+&[$-$0.011, 0.037]&[$-$0.024, 0.042]&[$-$0.126, 0.068]\\
+\midrule
+Action only, errors&0.287&0.103&0.055\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The binary alternative uses the flag to let the sender select either of the first two actions of the old reader. Every interval for the true-label improvement over this dedicated choice includes zero. The separately optimized action-only variant assigns the whole address range to alternative actions and delivers no records. It has fewer sender mismatches on all three sources. The case for joint coding requires value for \emph{both} services.
+
+The finite-table optimum cannot be inferred from this packet comparison. Even with the same declaration support, the concatenated held-out keys consisting of fold, $O,X,R_0$ give only zero, one and two distinct keys with conflicting target decisions on supported erasures. A hindsight lookup's unavoidable mismatch contributions there are $0$, $0.00048$ and $0.00060$ per thousand. Generalization to new keys matters much more than this empirical floor.
+
+\begin{figure}[!t]
+\centering
+\fig{packet}
+\caption{Two sensitivities of the packet result, in events per thousand total queries. A. Excess mismatches relative to the unrestricted fitted code as more feasible actions are admitted in the old ranking. Error bars give paired participant intervals. B. Added records still unique at each virtual deadline on a logarithmic scale. Small horizontal offsets separate sources.}
+\label{fig:packet}
+\end{figure}
+
+\subsection{How many fallbacks are useful?}
+Fix the joint addresses and the literal default. On supported rows allow the first $K-1$ feasible alternatives in the old ranking. The sender selects the full reader's favorite from the resulting list. Unsupported rows keep all their choices. At $K=1$ the excess mismatches are $1.542$, $1.281$ and $1.299$. At $K=2$ they are $0.381$, $0.254$ and $0.393$. At $K=4$ only $0.037$, $0.015$ and $0.043$ remain. Eight choices reproduce the observed unrestricted mismatch rate in all three cases (Fig.~\ref{fig:packet}A).
+
+This family differs from the independently fitted switch of Table~\ref{tab:packet}. In another family we replace the literal's default with the ridge prediction on supported erasures and rank feasible alternatives by its predicted scores. Four choices leave $0.291$, $0.311$ and $0.296$ extra mismatches. Even allowing every feasible alternative leaves a residual because the former literal action may no longer have any address. An action count alone does not identify which decisions the code can actually convey.
+
+\subsection{Records and a subsequent question}
+By the fourth attempt, only $0.495$, $0.522$ and $0.596$ incremental records remain per thousand queries (Fig.~\ref{fig:packet}B). The intersection with first-attempt incremental records has rates $0.447$, $0.471$ and $0.537$. About 99 percent of first-attempt additions become redundant. The counts at the fourth attempt include records first obtained later. The matched switch's excess disagreements likewise fall to $0.0150$, $0.0134$ and $0.0137$. On a declaration both codes already know $D$. The decision margin arises on other inputs.
+
+For a second use, estimate $\log(1+S)$ where $S$ is the standard deviation of chest or torso acceleration magnitude in the window ending at $t-1$ second. These sensor values enter neither transmission nor action training. Both readers get the old features, the delivered action and a 24-dimensional prediction of the added features. A ridge model predicts this proxy from old features and action, using three participant groups for out-of-fold development predictions and the whole development fold for held-out predictions. One reader additionally sees the actual 16 bits and eight distances. Both use standardized ridge regression with penalty 100 and nonnegative predictions, fitted to observed development declarations. The comparison conditions on incremental declarations with observed targets.
+
+\begin{table}[!t]
+\centering
+\caption{Fourth-attempt auxiliary prediction. Both readers get the proxy. Error is mean squared error on the log target. Net saving is total squared error avoided per thousand queries.}
+\label{tab:reuse}
+\footnotesize\setlength{\tabcolsep}{3.2pt}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+&MHEALTH&PAMAP2&DSADS\\
+\midrule
+Scored per 1,000&0.4955&0.5080&0.5960\\
+Control error&0.06379&0.06746&0.09309\\
+With record&0.05598&0.06153&0.07878\\
+Reduction (\%)&12.26&8.79&15.37\\
+&[9.93, 14.47]&[6.92, 10.86]&[11.88, 18.76]\\
+People improving&10/10&9/9&8/8\\
+Net saving&0.00387&0.00301&0.00853\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:reuse} reports one minus the ratio of weighted squared errors on common events. The small absolute savings put the conditional percentages in context. Without the proxy, relative ridge reductions are $12.00$, $8.69$ and $13.70$ percent. Locally fitted extremely randomized trees with the proxy give $16.53$, $12.80$ and $17.44$ percent. Transferring that tree reader from PAMAP2 to MHEALTH instead \emph{increases} error by $9.31$ percent, with interval $[2.30,15.66]$. In this diagnostic the two sources share an eight-group activity mapping and only the auxiliary reader is transferred. The reverse transfer reduces error by $8.31$ percent. Cross-source improvement is model dependent.
+
+\subsection{Synchronization and computation}
+Ten packet designs per fold across the two primary classes gave 4\,857\,600 held-out codec checks, with no error in the mandatory fields or declared records under the assumed context. This count includes repeated checks on the same windows. A separate native sender and receiver test used up to 512 held-out candidates per person, sampled without link weighting. After one warm-up pass, five passes on an Intel Xeon Platinum 8350C yielded median combined packing and inversion times of $28.3$, $30.1$ and $31.0$ microseconds, with 95th percentiles $46.3$, $32.1$ and $53.7$. This includes rebuilding rank counts, searching feasible alternatives from supplied orderings and restoring bytes. It excludes feature extraction, learned inference, cache maintenance and transport. The two sender rank objects alone total 279\,200 bytes on this build. Embedded feasibility remains untested.
+
+Changing the expected echo rejected all 13\,704 sampled packets. Flipping a single uniformly selected bit in the cached $O$ while retaining the echo passed the check on all packets. Of the 10\,563 nonliteral packets, 10\,562 then restored an incorrect mandatory payload and every one corrupted the payload or the record. This is a fault injection, with no estimate of fault incidence. A parity bit for $O$ detects each such single-bit mismatch. Charging one address bit for it and shrinking every nonliteral range proportionally leaves $44.04$, $46.70$ and $53.67$ first-attempt records per thousand. Charging 16 bits for the full anchor leaves $21.23$, $24.56$ and $30.64$. These are address-budget sensitivities. Detection alone does not restore a lost payload. Without a shared role and verified cache, the safe agreed literal mode gives zero incremental records.
+
+\input{uncached}
+\section{Conclusion}
+An erasure flag can conceal decisions that the word budget could still convey. For uniform payloads the single-fallback cost depends on how many words can move between rows and on how much delivery is required. With a doubled word budget, the scale $1/q$ separates negligible loss from substantial loss as both alphabets grow. For fixed record alphabet and fixed delivery in the final regime, the finite correction is eventually of order at most $m^{-2}$. An integer count determined by the source law controls that correction.
+
+The packet study shows that a fitted receiver can retain this benefit without a cache. How records are selected affects the measured margin. If the task values only decisions, a dedicated binary choice can be preferable. Open cases include low quotas, odd payload counts in the middle interval and small remaining budgets between equality points. The sufficient size conditions in Theorem~\ref{th:integer} may be loose. For an implementation, the most useful evidence would be measurements of actual request deadlines and the memory and time required by the full decision and coding path.

@@ -1,0 +1,120 @@
+\section{Why only two integers are needed}\label{ap:integer}
+This appendix proves Theorem~\ref{th:integer}. A key step is to find a number of active rows from the \emph{law}, common to all codebooks. Rounding separately in each draw would allow spurious interpolation between integers.
+
+\subsection{Localizing the price}
+Use the notation of Appendix~\ref{ap:hard}. For a variable $y\in[0,1]$ put $t=ky$ and $\alpha=(2d-1)/k=2k-4+1/k$. Direct subtraction gives
+\begin{align}
+ R(y)&=1-\gamma(y)/\gamma_*=
+ \frac{2(t-1)^2}{Q(t)},\nonumber\\
+ Q(t)&=(1+\alpha t)(2-t/k).
+ \label{eq:tangentsquare}
+\end{align}
+The ratio $R$ decreases up to $y=p_2$ and increases thereafter. For $|t-1|\le1/50$ we have
+\begin{equation}
+ k\le Q(t)\le5k,\quad |Q'(t)|\le4k,\quad
+ |R'(y)|\le5|t-1| .
+ \label{eq:localderivative}
+\end{equation}
+For example $(1+0.98\alpha)/k$ is at least $0.9$ at $k=1+\sqrt2$ and increases thereafter. The bounds follow using $k\ge1+\sqrt2$ in the factors, and differentiating.
+
+Take either neighbor of $h_*$ in range. There is at least one since $h_*\le m/2$ and $S$ satisfies \eqref{eq:thresholdlarge}. We have $h\ge S/2-1$ and $|p_h-p_2|\le5/S$. In particular $p_1\le p_h<1$. Equations~\eqref{eq:family} and~\eqref{eq:tangentsquare} give
+\begin{equation}
+ m W_1(u)\ge\gamma_* S(1-50k/S^2).
+ \label{eq:neighbor}
+\end{equation}
+Consider a maximizing law, joint mixture and price. By \eqref{eq:loose}, $m W_1(u)\le G(S+2)$. Thus $R(p)\le3/S$. At either boundary $|t-1|=1/50$, the right side of \eqref{eq:tangentsquare} is at least $2/(12500k)>3/S$. Monotonicity gives $|kp-1|<1/50$. Since
+\[
+ \frac{\lambda}{\lambda_*}=
+ \frac{k-kp}{k-1}\frac{1+\alpha}{1+\alpha kp},
+\]
+we have $\lambda\ge0.43$ for $d\ge3$ and $0.25\le\lambda\le0.271$ for $d=2$.
+
+\subsection{A deficit on each book}
+For one draw use $s,\delta$ of \eqref{eq:draw} \emph{after} the initial edits. Denote the corresponding original quantities by $s^o,\delta^o$. Write
+\[
+ A=s-\delta/G,\qquad A^o=s^o-\delta^o/G.
+\]
+Then $A^o\ge A+s^o-s$. On every edited draw, $E\le s$ and \eqref{eq:loose} apply. Also $mH_1(\lambda)\le\lambda mu$ since the gap is positive. Consequently
+\[
+ s\ge\frac{\lambda S-2G}{1+\lambda+G}>512,
+\]
+using $\lambda\ge1/4$, $G<1/4$ and the size condition. This bound applies even to a book with arbitrarily small mixing weight.
+
+Call a violating row of two extras active. Let $H,P$ again be the count and total declared mass of these rows. Let $B'$ be the total extra words on all other violations. Write $L'$ for the number of unused extras plus the sum of $e-z$ on legal rows. Then
+\begin{equation}
+ A\ge0.9L'+0.1B'+|P-Hp|.
+ \label{eq:stab}
+\end{equation}
+Indeed \eqref{eq:discount} and the $e/9$ savings in Appendix~\ref{ap:hard} give $L'+B'/9+|P-Hp|$ except possibly when $H=1$. For a lone row subtracting three suffices by \eqref{eq:factor} and $|P-p|\le1$. In this case $L'+B'\ge s-2>510$ absorbs the three. Writing $s=2H-P+L^\prime+\sum_{\text{other violations}}(e-z)$, we obtain
+\begin{align}
+ |s-H(2-p)|&\le L'+B'+|P-Hp|\le10A,\label{eq:track}\\
+ 0\le\overline A:=\E A^o
+ &=S-mW_1(u)/G\le51k/S .\label{eq:avg}
+\end{align}
+The last inequality uses \eqref{eq:neighbor} and $G\le\gamma_*$. Nonnegativity also implies $R(p)\le50k/S^2$, hence $|kp-1|\le12k/S$.
+
+Let $J$ count legal rows with positive extra budget. Write $m=2H+J+T'$ where $0\le T'\le L'+B'$ counts all further extras, including any unused ones. There are at most $H+T'$ rows of zero extras.
+
+\subsection{A common count when $d\ge3$}
+Mark each row with a record of conditional mass at least $0.95$. The number $K'$ of marked rows depends on the law alone. On a given book let $Y$ count the marked active rows and $Z$ the marked rows with zero extras. We claim
+\begin{equation}
+ Y\le4A,\qquad \min(H,Z)\le2A .
+ \label{eq:marked}
+\end{equation}
+Handle each marked active row separately. If its large record is declared, the cost from dropping one erasure action is at most $2c(1-z)\le0.1c$. Here $c/G=2+c/\lambda<3.2$. If the large record is erased, promote it and drop that erasure cell, at cost at most $1-0.95v<0$. Each such row therefore saves at least $0.65G$ against $G(2-z)$. Pool the other active rows, with excess at most $2G$ if just one remains. This gives $Y\le4A$ directly unless one remains and $Y<5$. In that event $H\le5$, and \eqref{eq:stab} with $L'+B'\ge s-2H$ is more than sufficient.
+
+For the second claim, pair $j=\min(H,Z)$ active rows with distinct marked rows of zero extras. On the active row free a word either by erasing and discarding its declaration or by dropping a lighter erasure cell without promotion. The cost is at most
+\[
+ \min\{vz,(1-z)/2\}\le v/(1+2v)<0.95\lambda
+\]
+for $\lambda\ge0.43$. Spend the word declaring the large atom on the paired row while retaining the old fallback. Each pair saves at least $G$. Again there can be an excess of $2G$ if one active row remains. If this happens with $j<4$, use \eqref{eq:stab} as above. This proves \eqref{eq:marked}.
+
+Among the $J$ rows, at most $20L'$ are unmarked. Indeed a single extra can only declare one record and any additional extra costs at least one unit of deficit. There are at most $B'/3$ other violations and $Z\le\min(H,Z)+T'$. Thus
+\begin{align*}
+ (m-K')-2H &\le21L'+B'\le24A,\\
+ 2H-(m-K')&\le Y+\min(H,Z)+B'/3\le10A .
+\end{align*}
+If $m-K'$ were odd, every draw would have $24A\ge1$, contradicting \eqref{eq:avg}. Hence $h=(m-K')/2$ is an integer. By \eqref{eq:track},
+\begin{equation}
+ |s-h(2-p)|\le34A .
+ \label{eq:common}
+\end{equation}
+
+\subsection{A common count when $d=2$}
+The previous transfer need not pay for itself for this small alphabet. Instead, mark a row if two distinct \emph{true actions} each have conditional probability at least $0.28$. Write $K'$ for the number marked and put $h=\min(K',\lfloor m/2\rfloor)$.
+
+First, at most $20000A$ active rows are unmarked. For $H<3$ this follows from \eqref{eq:stab} and $s>512$. Otherwise partition them into blocks of sizes $r=3,4,5$ (all integers at least three are sums of these sizes). In a block let $M_i,N_i$ be the correctly served masses of the smaller and larger erasure cells by cardinality. The smaller has size two. Let $P_b$ be the total declared mass, $D_b$ the smallest cost of editing this block alone to a switch within its budget, and $a_b=2r-P_b-D_b/G$. By \eqref{eq:discount}, $a_b\ge|P_b-rp|$. Editing blocks independently gives $\sum_b a_b\le A$.
+
+Put $\beta=1-v/2=2c$. Cost upper bounds for the block include
+\begin{align*}
+ C_0&=\beta\sum_i M_i,\\
+ C_{ij}&=C_0+N_i-\beta M_i-(1-\beta)M_j\quad(i\ne j).
+\end{align*}
+For $C_0$, drop each smaller cell and promote one of its most probable correct inputs, using any input if there are no correct ones. For $C_{ij}$ instead drop the larger cell on $i$ without promotion and promote both members of the smaller cell on $j$. With weights $1-rc$ on $C_0$ and $c/(r-1)$ on each $C_{ij}$, their mean is $c\sum_i(M_i+N_i)\le c(r-P_b)$. The mean exceeds $D_b$ by at most $c a_b$ using $|P_b-rp|\le a_b$. Since $c\le3/16$, every bound is within $4a_b$ of $D_b$ and $|C_{ij}-C_0|\le4a_b$.
+
+Comparing two choices of $j$ at a common $i$ gives $|M_j-M_{j'}|\le13a_b$ because $1-\beta\ge5/8$. Inserting this into $C_{ij}$ gives $|N_i-M_i|\le13a_b$. Further $C_0\ge D_b\ge cr(1-p)-2Ga_b$, and $2G\le c$. Thus each of $M_i,N_i$ is at least $(1-p)/2-27a_b$. Since $p\le1.02/(1+\sqrt2)$, the whole block is marked if $a_b\le1/4000$. Counting at most five rows per remaining block gives the assertion.
+
+Second, among the $J$ rows call one strong if it has one extra and $z>0.995$. There are at most $200L'$ others. Strong rows are unmarked. Pair as many strong rows as possible with distinct marked rows of zero extras. A strong row can surrender its extra by predicting its dominant action at cost at most $\lambda+0.005$. The recipient gains at least $0.28$ by using two erasure actions. The net gain is at least $0.004$ per pair and can be added to the edits proving \eqref{eq:stab}. Thus there are at most $G A/0.004\le63A$ pairs. Write $J_s$ for the number strong and $Z$ for the number of marked rows of zero extras. We have
+\begin{align*}
+ K'-H&\le Z+200L'+B',\\
+ m-2H&\le J_s+201L'+B'.
+\end{align*}
+Taking the smaller right side gives $h-H\le63A+201L'+B'\le300A$. In the other direction $H-h\le20000A$ by the marked-block count. Together with \eqref{eq:track} this proves
+\begin{equation}
+ |s-h(2-p)|\le40010A .
+ \label{eq:commontwo}
+\end{equation}
+
+\subsection{Finishing the integer optimization}
+Take $C=34$ for $d\ge3$ and $C=40010$ for $d=2$. Equations~\eqref{eq:common} and~\eqref{eq:commontwo} also hold with $s^o,A^o$ because $A^o\ge A+s^o-s$. Now average, using that $h$ is a single integer independent of the draw. Then
+\[
+ |S-h(2-p)|\le C\overline A\le51Ck/S<1/4 .
+\]
+In particular $h\ge S/3$, $|p_h-p|\le1/S$ and $|kp_h-1|\le13k/S$. These imply $p_1\le p_h<1$. By \eqref{eq:localderivative} along this short segment,
+\begin{align*}
+ S\big(G-\gamma(p_h)\big)
+ &\le 65k\gamma_* |p-p_h|\\
+ &\le (195Ck/S)\gamma_*\overline A
+ \le G\overline A .
+\end{align*}
+The final step uses \eqref{eq:thresholdlarge} and $G\ge\gamma_*/2$. Hence $mW_1(u)=G(S-\overline A)\le S\gamma(p_h)$. The parameter $p_h$ increases with $h$, and $\gamma$ increases to $p_2$ then decreases. The maximum over integers is attained at a retained neighbor of $h_*$. Both neighbors in range are feasible by \eqref{eq:family}. This proves \eqref{eq:integer}, and \eqref{eq:neighbor} proves the stated error bound.

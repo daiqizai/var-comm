@@ -1,0 +1,45 @@
+\section{Introduction}
+\IEEEPARstart{A}{n} instrument must send a mandatory payload. Its receiver also wants an immediate decision and, for some inputs, an exact record for later use. A single status value says that the record is missing. Should every message with that status lead to the same decision once the mandatory fields are fixed?
+
+Consider two equally likely payloads and four available words. One payload has a constant decision and five equiprobable records. On the other payload the record probabilities are proportional to $(2,1,1,1,1)$ and the actions are $(0,1,1,2,2)$. Give the first payload one word. Use the remaining three to declare the most likely record and to distinguish the other two actions without declaring their records. This attains zero decision error with delivery probability $1/6$. A receiver with a single fallback on every payload supporting a declaration loses at least $1/18$ in agreement even with shared randomness and permission to change which records it delivers. In particular, the comparison survives optimizing the fallback and moving the declarations.
+
+\subsection{The question and the answer}
+We study this difference at the same hard word budget and the same \emph{minimum} probability of an exact record. The cap is a property of the interface. For example, a module that sees only the mandatory fields and a null record on a payload that supports recording has one fallback. A local tag with $K$ values can distinguish at most $K$ fallback decisions there. A payload that never supports a declaration can be routed to an unrestricted action decoder. We grant both systems that freedom. All tag information must fit in the counted word. If the application already uses arbitrary distinct fallback actions it belongs to the unrestricted class.
+
+Five results describe the cost of this restriction.
+\begin{itemize}
+\item A strict loss needs at least $2K+3$ record values, $K+1$ words beyond compulsory recovery and $K+1$ actions. A full-support example reaches all three thresholds simultaneously.
+\item For one fallback we obtain the exact worst loss for uniform mandatory payloads and an even number of extra words up to twice the number of payloads, given three available actions. A change in the answer between one and two affected rows comes from redistributing words across rows. With one extra word per payload on average, the worst loss approaches a quarter of all decisions as the record alphabet grows.
+\item For arbitrary caps we give a finite upper bound, constructions attaining it in balanced cases and the exact large-alphabet limit for any fixed marginal and budget. The limiting optimization allocates words among payloads. We also determine the limit for arbitrary caps at fixed positive delivery.
+\item With one fallback and twice as many words as uniform payloads, we approximate the worst loss at \emph{every} quota within $1.5/m$, where $m$ is the number of payloads. This resolves a discontinuity. With $q$ record values, the limiting loss for large alphabets is zero at quota zero, $1/8$ at quota $1/q$ and $3/16$ at quota $2/q$.
+\item At finite sizes we give an exact interval around the loss peak and identify which quotas on the final line can attain it, subject to explicit size conditions. In the final regime, when $m(1-u)$ is sufficiently large relative to $\sqrt q$, the exact answer is a maximum over at most two integers. Even an independent shared draw cannot interpolate freely between source laws.
+\end{itemize}
+The single-fallback constructions use three actions. The upper bounds permit larger alphabets. A packet replay then asks a narrower question. Does allowing more fallback actions help \emph{fitted} codes when the same records are actually delivered? We repeat the comparison without a receiver cache and separate the effect of selecting which records to deliver. The data show how soon ordinary retransmissions erase the opportunity. Neither the extremal laws nor the service weights are fitted to each other.
+
+\subsection{Related work}
+Joint fidelity criteria are established in goal-oriented communication \cite{stavrou}. Yang et al.\ \cite{yang} analyze finite-block coding of an observed and a hidden source under two distortion criteria. Wang et al.\ \cite{wang} combine reconstruction, perception and classification, and Liu et al.\ \cite{liu} quantify the cost of classifying a composite source before compression. In the present problem the sender knows the target action exactly. The auxiliary sensor in our experiment is evaluated after coding. It does not determine which records are sent.
+
+Universal lossy representations \cite{zhang} let a fixed description serve several decoding requirements. Zero-error functional coding with designed side information \cite{charpenay} treats the role of information available to the encoder and decoder. Here the shared context is fixed before coding. Variable packet-error coding \cite{kong} concerns recovery despite packet corruption. Our erasure is a deliberate answer about a record in a correctly received word. Recent preprints address deterministic semantic targets \cite{armstrong} and general one-shot tools including erasure decoding \cite{elkayam}.
+
+An inputwise distortion can assign infinite cost to a false declaration. The additional restriction here couples decoder outputs across inputs. If two erased inputs separately admit either of two actions, an inputwise test on those same outputs permits using different actions for the two. Our single-fallback interface forbids this assignment when another input in the row is declared. One can incorporate the restriction by optimizing over codebooks. Our results evaluate the resulting extremal gap. We make no general separation claim for semantic and conventional compression.
+
+\subsection{Model and notation}\label{sec:model}
+Fix a context available at both ends. The sender observes $(X,Z)$ on a product alphabet of size $m$ by $q$. Its reference action is $D=f(X,Z)$ in an alphabet of size $a$. A deterministic encoder sends one of $N\ge m$ words. The decoder returns $(\widehat X,\widehat Z,\widehat D)$. For \emph{every} input, including null-probability inputs, we impose
+\begin{equation}
+ \widehat X=X,\qquad \widehat Z\in\{Z,\er\}.
+\end{equation}
+Call $\widehat Z\ne\er$ a declaration. Define delivery $U=\Pp(\widehat Z\ne\er)$, loss $L=\Pp(\widehat D\ne D)$ and agreement $A=1-L$. A row is the set of inputs with common $x$. Hard recovery makes the word sets for different rows disjoint. Write $\pi_x=\Pp(X=x)$ and $B=N-m$ for the number of extra words.
+
+In a $K$-restricted code, for each row with at least one declaration,
+\begin{equation}
+ \big|\{\widehat D(x,z):\widehat Z(x,z)=\er\}\big|\le K,
+ \quad K\ge1 .
+\end{equation}
+Call $K=1$ a switch. A joint code has no cap. In either class the parties may draw a complete deterministic codebook using shared randomness independent of $(X,Z)$. Each draw obeys the word budget and any cap. All expectations include this draw. Input-dependent signaling of the draw is excluded.
+
+For a feasible delivery quota $u$, let $L_K(u)$ and $L_{\J}(u)$ be the minimum losses subject to $U\ge u$. Both classes have the same delivery range up to downward closure, since any joint code can keep all declarations and merge all erasure words within each row. Set
+\begin{align}
+ \adv_K(u)&=L_K(u)-L_{\J}(u),\\
+ \worst_K(\pi,q,B,a)&=\sup_{P_{Z|X},f,u}\adv_K(u).
+\end{align}
+The supremum includes all feasible quotas. A formula for it describes an adversarial source and a quota chosen together. Our results concern agreement with $D$. Agreement with an external label is a separate measurement.

@@ -1,0 +1,63 @@
+\subsection{Removing the receiver cache}\label{sec:without}
+We ran a separate exploratory study to remove the failure mode above. Both endpoints assign the current fragment to the first slot and its companion to the second, with no adaptive ordering. No previous packet is needed to identify the address or evaluate the receiver. Slot identity, models and packet integrity are still assumed. At each position the two cost tables indexed by the old bit now have identical entries fitted from pooled counts. Consequently both rank and inverse rank are independent of the cached prefix for every input. Receiver classifiers use 62 old features and 22 additional features after dropping all bits and distances involving $O$. We retain the same candidate windows and folds as before. Each candidate now receives equal development weight.
+
+Reintegrating the same calendar and links with fixed slots gives $104.647$ current-only arrivals per thousand queries at the first attempt and $1.159$ at the fourth, before requiring a complete source window. Exchanging the two slots gives $115.741$ and $1.493$. We kept the first assignment. Static slots change which packets create opportunities. The original cache-conditioned trial weights are also evaluated separately.
+
+\begin{table}[!t]
+\centering
+\caption{First attempt without a receiver cache, per 1,000 total queries. The advantage is the excess number of sender mismatches incurred by the comparator. Each comparison has identical declarations.}
+\label{tab:free}
+\footnotesize\setlength{\tabcolsep}{3.4pt}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+& MHEALTH&PAMAP2&DSADS\\
+\midrule
+\multicolumn{4}{@{}l}{\emph{Both endpoints omit the old prefix}}\\
+Added records &57.973&63.085&69.432\\
+Joint errors &2.614&1.282&0.756\\
+Advantage over ridge &2.742&2.401&3.652\\
+Over selected switch &2.709&2.377&3.553\\
+\midrule
+\multicolumn{4}{@{}l}{\emph{Original sender, require agreement to declare}}\\
+Added records &52.819&56.838&64.458\\
+Joint errors &3.297&2.601&1.100\\
+Advantage over ridge &6.054&7.613&7.945\\
+Over selected switch &5.792&6.901&7.560\\
+\midrule
+\multicolumn{4}{@{}l}{\emph{Original sender, admit every fitting record}}\\
+Added records &57.973&63.085&69.432\\
+Joint errors &8.328&8.546&6.080\\
+Advantage over ridge &3.348&3.341&4.403\\
+Over selected switch &3.233&3.259&4.273\\
+& [2.84, 3.59] & [2.84, 3.64] & [3.64, 4.83]\\
+Binary choice errors &5.339&5.295&5.356\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:free} distinguishes three cases. First, refit both endpoints without $O$. This changes the sender decision. Second, preserve the original sender, including $O$, and allow a declaration only when the receiver's full prediction would agree with that sender. Apply the switch restriction on every row geometrically supporting a declaration, even if this extra check might exclude all declarations there. Third, remove the check and count the intervening errors on declarations against both codes. The last two cases give the sender private context and are empirical extensions of the model.
+
+The agreement check removes $5.154$, $6.248$ and $4.975$ declarations per thousand. Without the check exactly these declarations incur decision errors despite carrying the correct records. Both designs refit the fallback tables when eligibility changes. With the earlier cache-conditioned weights, the second case would add $34.684$, $37.324$ and $42.329$ records. Thus an increase in total record delivery under fixed slots can coexist with less efficient use of a common set of opportunities.
+
+To stress the comparison we let each test participant retain the best of six switch predictions in hindsight. They use the literal default, ridge or logistic regression, an extremely randomized tree ensemble, or logistic or tree prediction of the sender's position in the receiver ranking. The learned defaults use development erasures on rows supporting declarations. The last two predictors also see the receiver's first action. The selection minimizes disagreements and is unavailable at deployment. On the third task all 27 participants retain a positive advantage for the joint code. Keeping the joint code itself outside supported erasures leaves advantages of $3.174$, $3.221$ and $4.210$. The intervals in the table resample participants with their selected predictors. The corresponding empirical lookup floors on supported erasures are only $0.0034$, $0.0051$ and $0.0344$ per thousand.
+
+Without the agreement check, the binary choice with no records makes fewer sender errors than the joint code on all three sources. Across all three cases, the participant intervals for the true-label advantage over the binary choice include zero. The largest agreement margin therefore depends on the selection rule and on the value of keeping records.
+
+For each of the three cases and two fitted codes we passed all held-out windows through native packing and inversion. Across $2\,914\,560$ checks, the mandatory bytes, any declared record and the encoded action choice matched the intended outputs. A second decoder using the earlier implementation with every bit of the old prefix complemented also recovered all fields and action indices. Both paths share the rank primitives. The new receiver has no cache input. Its precomputed rank objects occupy $1.68$--$2.65$ MB per endpoint in this implementation, excluding classifiers. These software checks do not measure over-the-air performance.
+
+\subsection{An independent inverse with bounded storage}
+We also inverted the same byte streams without materializing the suffix tables. For the 16 token positions, subtract each position's minimum cost from its costs $c_{it}$ and let
+\[
+ P_i(z)=\sum_t z^{c_{it}} .
+\]
+A coefficient of $\prod_{j>i}P_j$ counts completions at a required cost after token $i$. Start with the 15-factor suffix after the first position. Its degree is at most $15\cdot64$ and its total mass at most $16^{15}=2^{60}$. Find the cost of the addressed word by subtracting counts from the ordinal, one first-token contribution at a time. This avoids forming a potentially unrepresentable count of $16^{16}$ tied strings. Select the first token in lexicographic order within that cost.
+
+To advance, divide out the next factor. Given a product $C=P Q$ and $P_0>0$, recover its quotient in increasing degree using
+\[
+ Q_k=(C_k-\sum_{j=1}^{\min(k,\deg P)}P_j Q_{k-j})/P_0 .
+\]
+The quotient coefficients overwrite the product in place. All subtractions are bounded by the original coefficient because the factors have nonnegative integer coefficients. The same procedure applies to an alternative interval with eight tokens per position. This implementation has no dependency on the earlier rank routines.
+
+One workspace uses $961$ unsigned 64-bit counts, or $7\,688$ bytes. For $a$ actions, the cost vectors and 64-bit cumulative interval ends take $256+128(a-1)+8a$ bytes. Together they require $10\,400$ bytes at $a=19$, excluding the model descriptor, other stack variables, input and output buffers, classifiers and executable code. All $2\,914\,560$ comparisons matched the reference. An independent arbitrary-precision implementation supplied an additional 600 synthetic and $1\,689$ fitted-model checks including interval boundaries.
+
+For each of 12 folds we sampled $2\,048$ windows from the first case in Table~\ref{tab:free}, using its joint code. After one warm-up and over five measured passes on the same Xeon host, median inversion times were $27.1$, $34.4$ and $28.8$ microseconds. These are receiver-only host timings through the action index. They exclude the decision models and are not comparable to the earlier combined timings.

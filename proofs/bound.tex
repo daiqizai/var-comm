@@ -1,0 +1,114 @@
+\section{The first separation and a finite upper bound}
+\subsection{When can the cap matter?}
+\begin{theorem}[Simultaneously sharp thresholds]\label{th:threshold}
+If $q\le2K+2$, $B\le K$ or $a\le K$, then $\adv_K(u)=0$ for every source and feasible quota. Conversely, for each $q\ge2K+3$ there is a full-support source with $m=K+1$, $B=K+1$ and $a=K+1$ giving a strict gap.
+\end{theorem}
+\begin{IEEEproof}
+In any joint code, correct the action on each declaration and merge erasure words with the same action in a row. Whenever a violating row has a singleton erasure cell, turn it into a declaration with its correct action. This weakly improves both coordinates. Continue until every violating row has $s\ge1$ declarations and $r>K$ erasure actions, each on at least two inputs. Such a row needs $s+2r\le q$, $s+r-1\le B$ and $r\le a$. Apply this edit separately to every shared draw. The possibility of exceeding the quota is essential.
+
+For the converse take $X$ uniform. On $K$ ordinary rows the record is uniform and the action is constant. On one special row the record has a heavy value of mass $1/2$ and $q-1$ light values of mass $g=1/[2(q-1)]$ each. Assign $K$ distinct actions to $K$ disjoint light pairs. All other inputs in the row share action zero. Every action has at least two light values.
+
+Measure delivery and loss in units $g/m$, writing $V=mU/g$ and $E=mL/g$. On the special row let $s,r$ count declarations and residual actions, and set $t=K+1-r$. With $c$ extra words used on ordinary rows, $s+c\le 1+t$. A uniform row with $e$ extra words can deliver at most $e/(q-1)$ conditionally, including the case of complete declaration. Ordinary rows therefore contribute at most $2c$ to $V$.
+
+If the heavy value is erased, $E\ge2t-s$ and $V\le s+2c\le2+E$. If declared, $E\ge2t+1-s$ and $V\le q-1+(s-1)+2c\le q-1+E$. In the latter case a restricted code has $t\ge1$ and $E\ge t\ge1$. Thus all joint codes satisfy $V\le q-1+E$, and all restricted codes satisfy $V\le2+(q-2)E$. Both inequalities survive averaging.
+
+Use one word per ordinary row. On the special row declaring a whole pair and distinguishing all remaining actions gives $(V,E)=(2,0)$. Declaring the heavy value and keeping all $K+1$ actions gives $(q-1,0)$ in the joint class. Declaring the heavy value and one member of a pair, dropping that pair's action, gives $(q,1)$ in either class. Interpolating, for $0\le u\le qg/m$,
+\begin{align}
+ L_{\J}(u)&=\pos{u-1/(2m)},\nonumber\\
+ L_K(u)&=\pos{u-2g/m}/(q-2).
+ \label{eq:threshold}
+\end{align}
+The difference is positive at $u=1/(2m)$.
+\end{IEEEproof}
+For $K=1,q=5$ this two-action witness loses $1/24$ at delivery $1/4$. The three-action example in the introduction has a larger loss at a different quota. We now optimize over the law and quota.
+
+\subsection{A price for declaring a record}
+For a class $\mathcal F$ define $H_{\mathcal F}(\lambda)=\max(\lambda U-L)$, the maximum over its deterministic codes. The performance set under shared randomness is their finite convex hull. Linear programming duality yields
+\begin{equation}
+ L_{\mathcal F}(u)=\max_{\lambda\ge0}
+ \{\lambda u-H_{\mathcal F}(\lambda)\}.
+ \label{eq:price}
+\end{equation}
+Indeed one is minimizing a weighted sum of losses over the probability simplex with one extra inequality. At a maximizing price for the restricted class it follows that
+\begin{equation}
+ \adv_K(u)\le H_{\J}(\lambda)-H_K(\lambda).
+ \label{eq:compare}
+\end{equation}
+Equality of the suprema over quotas and prices also follows by taking a joint maximizer at any price and setting $u$ to its delivery. In the other direction $\lambda u-H_K(\lambda)$ is then a lower bound on $L_K(u)$. This avoids imposing identical declaration sets or identical delivery in each draw.
+
+Put $n=q-1$. For $K<r\le\min(a,\lfloor n/2\rfloor)$ define
+\begin{equation}
+ C_r(n,K)=\frac{(r-K)(n/r-1)}{(\sqrt n+\sqrt{r-K})^2}.
+ \label{eq:constant}
+\end{equation}
+For any list of nonnegative rewards $c_r$, write
+\begin{equation}
+ \mathcal V(\pi,B;c)=
+ \max_{\substack{r_x\in\{0\}\cup\mathcal I\\\sum_x r_x\le B}}
+       \sum_x\pi_x c_{r_x},\quad c_0=0,
+\end{equation}
+where $\mathcal I$ is the indicated index range. Empty ranges give zero. The index of a row is a charge in extra words and can be smaller than the actual number of words used beyond the first.
+
+\begin{theorem}[Finite allocation bound]\label{th:upper}
+For $\mathcal I=\{K+1,\ldots,\min(a,\lfloor n/2\rfloor)\}$,
+\begin{equation}
+ \worst_K(\pi,q,B,a)\le \mathcal V(\pi,B;C).
+ \label{eq:knap}
+\end{equation}
+In particular, for uniform $\pi$ the bound is at most
+\begin{equation}
+ \frac Bm\max_{r\in\mathcal I}\frac{C_r(n,K)}r
+ \ \le\ \frac{B}{4Km}.
+\end{equation}
+\end{theorem}
+\begin{IEEEproof}
+Take a joint maximizing code for \eqref{eq:compare} and apply the edits of Theorem~\ref{th:threshold}. Fix a remaining violating row. Work conditionally, ignoring zero-mass rows which can be made legal at no cost in the objective. Let $p$ be the total declared mass. Let $d_i\ge2$ and $P_i$ be the number and mass of inputs in erasure cell $i$, for $1\le i\le r$. Then $\sum_i d_i\le n$ and $\sum_iP_i=1-p$. Throughout we bound increased loss by the mass whose decoded action changes. This remains valid when the old action was already wrong.
+
+First, erase all declarations while preserving all actions, at price cost $\lambda p$. A nondeclaring row can use all its old words. Alternatively drop $r-K$ erasure actions, promote the heaviest input of each dropped cell to a truthful declaration, and send the rest of that cell to a surviving action. This uses one freed word per dropped cell. Put $v=1+\lambda$. The decrease in $\lambda U-L$ from dropping cell $i$ is at most
+\begin{equation}
+ P_i-v\max_{z\text{ in }i}P(z\mid x)
+ \ \le\ b_i=P_i\pos{1-v/d_i}.
+\end{equation}
+Choose the $r-K$ smallest $b_i$.
+
+To bound their sum, for $y>0$ let $J_y=\{i:b_i\ge y\}$ and $j=|J_y|$. Integration of indicator functions gives
+\begin{align}
+ \sum_{\text{smallest }r-K} b_i &=\int_0^\infty (j-K)_+\,dy,\nonumber\\
+ \int_0^\infty\sum_{i\in J_y}\frac{d_i}{d_i-v}\,dy&\le 1-p .
+ \label{eq:layer}
+\end{align}
+Only $d_i>v$ appear in the second integral. Convexity and monotone decrease of $z/(z-v)$ on $z>v$ give a lower bound of $j/(1-vj/n)$ on its integrand for $j>0$. Thus the cost of the second edit is at most $(1-p)\max_{K<j\le r} c_j(\lambda)$, where
+\begin{align}
+ c_j(\lambda)&=(1-K/j)\pos{1-vj/n}\nonumber\\
+ &=\pos{b-\alpha\lambda}.
+\end{align}
+Here $b=(j-K)(1/j-1/n)$ and $\alpha=(j-K)/n$. For any maximizing $j$ the cheaper edit costs at most
+\begin{equation}
+ \min\{\lambda p,c_j(1-p)\}
+ \le\frac{\lambda c_j}{\lambda+c_j}
+ \le\frac{b}{(1+\sqrt\alpha)^2}=C_j(n,K).
+ \label{eq:optprice}
+\end{equation}
+Use zero for a zero denominator. The first maximum occurs when the two lines meet. Differentiation gives the second at $\lambda=b/(\alpha+\sqrt\alpha)$. Each edited row uses at most its original words and the index $j$ is at most $r\le s+r-1$. Summing proves \eqref{eq:knap}. Finally $C_r/r\le(r-K)/r^2\le1/(4K)$.
+\end{IEEEproof}
+
+\subsection{A matching code and a converse with word transfers}
+\begin{prop}[Balanced rows]\label{pr:balanced}
+Suppose $n=rd$ with $d\ge2$, $r>K$ and $a\ge r+1$. For uniform $X$ and $B=hr$, $1\le h\le m$, there is a full-support example with gap $(h/m)C_r(n,K)$. If $r$ maximizes $C_j(n,K)/j$, this is the exact worst gap. For $B=r$ the example on a highest-probability row gives $\pi_{\max}C_r(n,K)$ for any marginal.
+\end{prop}
+\begin{IEEEproof}
+Set $t=r-K$, $w=\sqrt{tn}$ and $T=n+w$. On each of $h$ special rows give a single heavy value weight $w$ and its own action. The other $n$ values have unit weight and form $r$ action groups of size $d$. Divide all weights by $T$. Each ordinary row is uniform with constant action. The joint code declares the heavy value and distinguishes the $r$ light actions with $r+1$ words. For uniform $X$ this gives zero loss at $u=hw/(mT)$.
+
+Write $V,E$ for conditional delivery and loss multiplied by $T$, and $\delta$ for words used on a special row minus $r+1$. Set
+\begin{equation}
+ \lambda=\frac{t(d-1)}{w+t},\qquad v=1+\lambda .
+\end{equation}
+Then $v\le d$, $v\le w$, and $\lambda w=t(d-v)$. We claim that a restricted row satisfies
+\begin{equation}
+ \lambda V-E\le v\delta .
+ \label{eq:balanced}
+\end{equation}
+Merge duplicate erasure actions and relabel any irrelevant ones. Let $i$ light actions be absent from the erasure outputs and let $s$ be the number of light declarations. If the heavy input is declared, then $i\ge t$, $\delta=s-i$, $V=w+s$, and $E\ge di-s$. Subtracting $v\delta$ gives at most $\lambda w-(d-v)i\le0$. If it is erased let $b$ indicate absence of its action. Now $\delta=s-i-b$, $V=s$ and $E\ge di-s+bw$. The difference is at most $(v-d)i+(v-w)b\le0$.
+
+On an ordinary row with $e$ extra words, $\lambda V\le\lambda Te/n\le ve$ since $\lambda w\le n$. The sum of all excess words is nonpositive. Hence $\lambda U\le L$ even under mixing, and $\lambda u=(h/m)C_r(n,K)$. For one special row of maximal probability the ordinary gains carry weights at most $\pi_{\max}$, so the same argument works. To see attainment on this source, erase the heavy value and retain all actions in one code. In a second, declare it and one light input from each of $t$ dropped groups. Use the second with probability $w/(w+t)$. This gives exactly the claimed loss at the quota.
+\end{IEEEproof}

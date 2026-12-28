@@ -1,0 +1,3 @@
+# 109 · bounded storage and independent packet reconstruction
+
+After seeing the packet results, implement a second rank inversion algorithm using only the current packet, fixed slot role, expected seven-bit echo and the cost vectors and interval ends for its fitted fold. Test all 12 folds, three settings and both codes on exactly the byte streams from rounds 106 and 108. Refit independently and compare digests. Include literal packets, records, and every nonzero interval boundary. Test ties, all costs zero, maximum costs, random costs and invalid echoes. Measure host-only time separately from correctness. Report explicit coefficient storage and cost arrays, with memory exclusions. No claim of hardware performance.

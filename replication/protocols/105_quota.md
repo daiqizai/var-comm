@@ -1,0 +1,3 @@
+# 105 · Fixed positive quotas
+
+The worst gap over quotas is attained at small delivery on the 16-bit construction. Charge each violating row its spare words less its delivered mass. Optimize the price bound for this new cost. For K=1 test a high-quota construction with active rows, rows carrying a fixed record and ordinary rows. Check the resulting finite sandwich at the 16-bit alphabet and fixed quotas including one quarter, one half and three quarters. Use exact integer hulls for finite-source checks and independently evaluate the price inequalities. The fixed-quota example permits point masses. This is a theorem and adversarial illustration, not an estimate of the wearable distribution.

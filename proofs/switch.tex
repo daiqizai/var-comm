@@ -1,0 +1,94 @@
+\section{Exact worst loss for a single fallback}\label{sec:pool}
+For $K=1$ write $d=\lfloor n/2\rfloor$ and $e=n-d$. For $n\ge4$ define
+\begin{align}
+ F(d)&=\frac{d-1}{(1+\sqrt{2d})^2}=C_2(2d,1),\label{eq:F}\\
+ G(n)&=\max_{0<\lambda<d-1}
+ \left(\frac1\lambda+\frac{d}{d-1-\lambda}
+       +\frac{e}{e-1-\lambda}\right)^{-1}.
+ \label{eq:G}
+\end{align}
+The reciprocal objective in \eqref{eq:G} is strictly convex before inversion and diverges at both ends. Its unique minimizer is easily found by bisection. For even $n$, $G(n)=F(n/2)$.
+
+\begin{theorem}[One fallback]\label{th:switch}
+Suppose $a\ge3$ and $q\ge5$.
+\begin{enumerate}
+\item For $B=2$ and any marginal, $\worst_1=\pi_{\max}G(n)$.
+\item For uniform $X$, $B=2h$ and $2\le h\le m$,
+\begin{equation}
+ \boxed{\displaystyle\worst_1=\frac hm F\big(\lfloor(q-1)/2\rfloor\big).}
+ \label{eq:main}
+\end{equation}
+\end{enumerate}
+The examples attaining these bounds have positive conditional mass on every record. For $q\le4$ the gap vanishes.
+\end{theorem}
+
+With $m$ even, $m\ge4$ and $N=2m$, \eqref{eq:main} becomes $F(d)/2$. At $q=65\,536$ this equals $0.248050660$ at a witnessing quota $0.001945555$. The high loss at a small quota reflects the expense of obtaining \emph{any} comparable record volume elsewhere. The unrestricted optimum has zero action loss at this quota. As $q$ grows, the worst gap approaches $1/4$. The extremal law uses three actions even if many more are available.
+
+\begin{figure}[!t]
+\centering
+\fig{envelope}
+\caption{Extremal loss for a single fallback. Left, the normalized cost of an active row when the budget allows one such row or several. The two curves split at even record alphabet sizes. Right, the worst loss for uniform payloads with one extra word per payload on average, even $m\ge4$, and at least three actions. The horizontal line is the limit.}
+\label{fig:extreme}
+\end{figure}
+
+\subsection{The lone violating row}
+At $B=2$ the only uncorrected violation after the edits of Theorem~\ref{th:threshold} has one declaration and two erasure cells. Let their sizes be $k,l$ with $k+l=n$, both at least two. At price $\lambda$ drop the cheaper cell and promote one input. For $v=1+\lambda$ and $\min(k,l)\le v$ this costs at most zero. Otherwise the smaller of the two costs is at most
+\begin{equation}
+ (1-p)\left(\frac{k}{k-v}+\frac{l}{l-v}\right)^{-1}.
+\end{equation}
+Indeed, if both costs exceeded this, their masses would sum to more than $1-p$. The denominator is minimized at the balanced integers $d,e$. Comparing with the all-erasure edit of cost $\lambda p$ gives \eqref{eq:G} after maximizing over $p$ and $\lambda$. This proves the upper bound in part 1. Appendix~\ref{ap:lone} gives the attaining weights and checks lending of the two words to ordinary rows.
+
+\subsection{Redistributing the freed words}
+We prove part 2. For even $n$ the finite bound suffices, because
+\begin{equation}
+ \frac{C_r(n,1)}r=
+ \frac{r-1}{r^2}\frac{1-r/n}{(1+\sqrt{(r-1)/n})^2}
+ \label{eq:rate}
+\end{equation}
+decreases for integers $r\ge2$. For odd $n$, replacing $n$ in this bound by $n-1$ requires an additional argument.
+
+\begin{lemma}[Pooled promotions]\label{lem:pool}
+Fix $\lambda\ge0$. If $H\ge2$ violating rows each have two erasure actions after the initial edits, one can make all of them legal within their combined budget at a decrease in price objective of at most $HF(d)$ in the sum of conditional units.
+\end{lemma}
+\begin{IEEEproof}
+Each row can have several declarations. Call the smaller erasure cell in row $i$ small, breaking ties arbitrarily, and write $k_i$ for its size. Then $2\le k_i\le d$. Dropping one action per row frees $H$ words in total. Write $p_i$ for the original total declaration probability on that row.
+
+If $v=1+\lambda\ge d$, drop each small cell and declare its heaviest input. This has nonpositive cost. Otherwise put
+\begin{equation}
+ b=(1+v/d)/2,\qquad c=1-b.
+\end{equation}
+Round $Hb$ at random to a neighboring integer $J$ with $\E J=Hb$. Choose $J$ rows uniformly without replacement. In these rows drop the small action. In every other row drop the large action. Divide the $H$ freed words among the chosen rows as evenly as possible, randomly assigning the remainder. Each chosen row promotes a uniformly sampled subset of its small cell of the allocated size, clipped to $k_i$. Use the surviving erasure word for every remaining undeclared input. All draws meet the combined budget.
+
+Let $M_i$ be the number promoted in row $i$, zero if unchosen. Conditional on $J$,
+\begin{equation}
+ \E[M_i\mid J]=\frac{J}{H}\min\{H/J,k_i\}\ge k_i/d .
+ \label{eq:clip}
+\end{equation}
+For the equality use uniform rounding and the integer clipping point. For the inequality, $J\ge\lfloor H/2\rfloor\ge H/3$. Thus no clipping is necessary for $k_i\ge3$. For $k_i=2$ and $d\ge3$ the expectation is at least $2/3$. For $d=2$, $b\ge3/4$ ensures $J\ge H/2$ for every $H\ge2$.
+
+Per unit mass, the price decrease is at most $1-b=c$ on a large cell. On a small cell it is at most
+\begin{equation}
+ b-v\,\E M_i/k_i\le b-v/d=c.
+\end{equation}
+Consequently the expected cost is at most $c\sum_i(1-p_i)$. Erasing all declarations while keeping all actions would instead cost $\lambda\sum_i p_i$. Taking the better of these edits and applying \eqref{eq:optprice} to the mean of the $p_i$, with $j=2$ and $n$ replaced by $2d$, gives $HF(d)$. An average at fixed price also bounds the best deterministic edit.
+\end{IEEEproof}
+
+\begin{IEEEproof}[Completion of Theorem~\ref{th:switch}, part 2]
+Charge $F(d)/2$ per extra word. For $n=2d+1$ and $r\ge3$ the proof of Theorem~\ref{th:upper} permits an index $j$ \emph{smaller} than the actual number of actions. For $j\ge3$,
+\begin{equation}
+ C_j(n,1)/j\le (8/9)F(d)/2
+ \label{eq:slack}
+\end{equation}
+by \eqref{eq:rate}, since $3/n\ge2/(n-1)$ and $2/n\ge1/(n-1)$. For $j=2$ and $n\ge7$ we have $C_2(n,1)\le(7/6)F(d)$. Indeed the ratio equals
+\begin{equation}
+ \left(1+\frac{2}{n(n-3)}\right)
+ \left(\frac{1+1/\sqrt{n-1}}{1+1/\sqrt n}\right)^2.
+\end{equation}
+Both factors decrease and their product is less than $7/6$ at seven. Thus every actual $r\ge3$ row saves at least $F(d)/6$ of the proposed charge, including when the selected index is two.
+
+If there are at least two actual two-action violations, use Lemma~\ref{lem:pool}. None need special treatment if there are zero. A lone two-action violation costs at most $C_2(n,1)$. For $n\ge7$ its possible excess $F(d)/6$ is covered by any larger violation or by the unused charge when no such row exists. For $n=5$ a larger violation is impossible and $C_2(5,1)<2F(2)$. Here we used $2h\ge4$. Divide the total conditional cost by $m$.
+
+For attainment apply Proposition~\ref{pr:balanced} at $n'=2d$, $r=2$. If $n=n'+1$, split one light input in each row into two positive parts of identical action, leaving the joint code unchanged on the new copies. The selected light input is erased by the witnessing joint code. Any restricted code for the enlarged source can be simulated on the old one by drawing in advance which copy to use in each row with the split probabilities, and collapsing declared copies at the output. This preserves the delivery and loss in expectation. Removing a copy cannot introduce a cap violation. Thus the lower bound survives splitting.
+\end{IEEEproof}
+
+For example, at $q=6$ a lone active row costs $G(5)\simeq0.12977$ in conditional units. With at least two active rows the sharp normalized value drops to $F(2)=1/9$. Simply replicating the one-row optimizer gives only about $0.07369$ per row for two such rows with no ordinary rows. The cap constrains actions locally, while the word budget is global.

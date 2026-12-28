@@ -1,0 +1,125 @@
+\subsection{What if the minimum delivery is fixed in advance?}
+The small witnessing quota of Theorem~\ref{th:switch} raises a different question. Does a substantial worst loss persist when a fixed fraction of records must be delivered? Write $W_K(u)$ for the supremum over conditional laws and action maps \emph{at that quota}, using uniform $X$ and retaining only feasible laws.
+
+\begin{theorem}[Fixed delivery]\label{th:quota}
+Assume $q\ge2$. For $\mathcal I$ as in Theorem~\ref{th:upper} set
+\begin{equation}
+ \Gamma_j(n,K)=
+ \frac{(j-K)(1/j-1/n)}
+ {(\sqrt j+\sqrt{(j-1)(j-K)/n})^2}.
+\end{equation}
+For uniform $X$ and any feasible $u$,
+\begin{equation}
+ W_K(u)\le(B/m-u)\max_{j\in\mathcal I}\Gamma_j(n,K),
+ \label{eq:fixedup}
+\end{equation}
+with a zero maximum on the empty set.
+For $B=m$, fixed $0<u<1$, $a>K$ and $r=\min(a,2K)$,
+\begin{equation}
+ \lim_{m,q\to\infty} W_K(u)=(1-u)\frac{r-K}{r^2}.
+ \label{eq:fixedlim}
+\end{equation}
+The two alphabet sizes can diverge at arbitrary relative speeds.
+\end{theorem}
+\begin{IEEEproof}
+Start directly from a joint optimum at $u$. At a dual optimal price $\lambda$ for the restricted class, the loss difference is at most the price decrease incurred by editing this mixture into a restricted one. Indeed $\lambda u-L_{\J}(u)\le\lambda U-L_{\J}(u)$ for its actual delivery $U$. The initial edits can only increase delivery and improve the objective.
+
+For each realized row let $p$ be the post-edit declaration probability before dropping any nonsingleton actions, and $e$ the extra words on that row. Always $e\ge p$, since a declaring row uses at least two words for $q\ge2$. On any violating row, the index $j$ in \eqref{eq:optprice} satisfies $j\le e$. Divide the cheaper edit's cost by $j-p$. The bound becomes
+\begin{equation}
+ \frac{\min\{\lambda p,c_j(1-p)\}}{j-p}
+ \le\frac{\lambda c_j}{j\lambda+(j-1)c_j}
+ \le\Gamma_j(n,K).
+\end{equation}
+The first maximum occurs at the intersection as before. With $c_j=(b-\alpha\lambda)_+$, the interior maximum in price solves $(j-1)c_j^2=j\alpha\lambda^2$. Thus the cost is at most $(e-p)\max_j\Gamma_j$. Sum over rows and average over the original draw. The mean delivery is at least $u$ and the mean extra budget at most $B/m$, proving \eqref{eq:fixedup}.
+
+For \eqref{eq:fixedlim} the upper bound follows by maximizing $(j-K)/j^2$. To attain the limit set $g=\lceil mu\rceil$, $h=\lfloor(m-g)/r\rfloor$. Use $h$ active rows of Theorem~\ref{th:limit} with $r$ groups, each with heavy mass $p=q^{-1/2}$. On $g$ constant-action rows put mass $(mu-hp)/g$ on one value and spread the rest uniformly over the other letters. This is a valid mass for all sufficiently large $q$. All remaining rows are uniform and constant. Declare those $g$ distinguished values and the $h$ active heavy values, using $g+hr\le m$ extra words. The quota is met exactly and loss is zero.
+
+Each extra word delivers at most $O(1/q)$ conditional mass outside the distinguished and heavy values, including for complete rows after counting their one distinguished or heavy value separately. The mean extra budget is one. A restricted code matching $u$ can therefore fail to declare the active heavy input on at most $O(1/(pq))$ of the rows in expectation. Its loss is at least
+\begin{equation}
+ (1-K/r)(1-p)\big(h/m-O(1/(pq))\big)-O(1/q).
+\end{equation}
+Since $h/m\to(1-u)/r$, the lower bound follows. At $u=0$ the gap is exactly zero by erasing every declaration while keeping its action. Thus the limit for fixed positive quotas is nonuniform near zero.
+\end{IEEEproof}
+
+\subsection{A uniform answer, including vanishing quotas}
+For a switch we can track the entire curve. The two alphabet sizes and the quota may change together. The relevant scale close to zero is one over the number of records.
+
+Write $d=\lfloor(q-1)/2\rfloor\ge2$, $b=\sqrt d$, and define
+\begin{align}
+ x_1&=\frac1{2+4b},\qquad x_2=\frac1{2+2b},\nonumber\\
+ x_0&=\min\{x_1,1/(2+2d)\},\nonumber\\
+ s_d&=\begin{cases}b-1&d\le4,\\d/4&d>4.\end{cases}
+\end{align}
+Define a continuous function on $[0,1]$ by
+\begin{equation}
+ \Phi_d(u)=\begin{cases}
+ s_d u & 0\le u\le x_0,\\[2pt]
+ \dfrac{1-2u}4\left(1-\dfrac{1-2u}{4du}\right)&x_0<u<x_1,\\[5pt]
+ \dfrac{(d-1)u(1-2u)}{1+(4d-2)u}&x_1\le u\le x_2,\\[6pt]
+ \dfrac{(d-1)(1-u)}{(1+2b)^2}& x_2<u\le1 .
+ \end{cases}
+ \label{eq:phi}
+\end{equation}
+The second interval is empty for $d\le4$.
+
+\begin{theorem}[All delivery quotas]\label{th:all}
+For uniform mandatory payloads, $N=2m$, $q\ge5$ and $a\ge3$,
+\begin{equation}
+ -\frac1m\le W_1(u)-\Phi_d(u)\le\frac{1+(d-1)/q}{m}
+ \label{eq:uniform}
+\end{equation}
+for every $0\le u\le1$. In particular, if $m,q\to\infty$ and $qu\to z<\infty$, then
+\begin{equation}
+ W_1(u)\ \longrightarrow\
+ \begin{cases}
+  z/8&0\le z\le 1,\\[2pt]
+  1/4-1/(8z)&z\ge1.
+ \end{cases}
+ \label{eq:critical}
+\end{equation}
+If $qu\to\infty$ and $u\to0$, the limit is $1/4$.
+\end{theorem}
+
+\begin{figure}[!t]
+\centering
+\fig{quota}
+\caption{Worst loss at a prescribed delivery. A. The horizontal coordinate is $q$ times the minimum delivery, on a logarithmic scale. The dashed reference is \eqref{eq:critical}. B. The ordinary delivery scale shows the decrease at substantial quotas. Curves for finite $q$ use \eqref{eq:phi}, with absolute error below $1.5/m$ in probability units.}
+\label{fig:quota}
+\end{figure}
+
+For a 16-bit record the curve rises to $12.4996$ percentage points already at $u=1/65\,536$. Its maximum of $24.8051$ points is attained near $0.1946\%$ delivery. At $m=2^{48}$ and $u=1/4$, \eqref{eq:uniform} bounds the loss probability by the following outward-rounded interval
+\[
+ [0.186462768420120,\ 0.186462768420130].
+\]
+Theorem~\ref{th:integer} below gives the exact value at this quota. These numbers describe the worst source at each quota. They do not predict a gain for a measured source.
+
+\begin{IEEEproof}
+We give the reduction and the rounding argument here. Appendix~\ref{ap:curve} proves the row inequality and constructs the matching sources.
+
+We can take a joint optimum that delivers exactly $u$. To reduce excess delivery, mix with the code obtained by erasing all declarations and retaining their actions. Fix a maximizing price $\lambda$ for the switch in \eqref{eq:price}. If $\lambda\ge d-1$, there is no gap. In each violation keep a largest erasure cell by cardinality. Every other cell has at most $d$ inputs. Replace its word by a declaration of the heaviest input, sending the rest to the retained action. This has nonpositive price cost. Hence take $v=1+\lambda\le d$.
+
+At this price relax the switch's budget to hold in expectation across rows. This is the linear multiple-choice knapsack problem \cite{zemel}. One choice is a legal deterministic code for that row, with duplicate words merged. Within each row mix choices freely, and constrain the sum of mean extra words to be at most $m$. Denote the relaxed optimum in probability units by $\overline H$. If $p,l,e$ are conditional delivery, conditional loss and extra words, define
+\[
+ h_x(\mu)=\max_{\text{switch choices on }x}(\lambda p-l-\mu e).
+\]
+Duality gives $\overline H=\mu+m^{-1}\sum_x h_x(\mu)$ at an optimal word price $\mu\ge0$.
+
+A basic optimum has at most one mixed row, since the $m$ normalization equalities and one budget inequality permit at most $m+1$ positive variables. Let $k$ be the integer number of extra words remaining for this row, clipped at $q-1$. At $k=q-1$ declare everything. Otherwise declare its $k$ most probable inputs and use one fallback. The cumulative mass of the largest $j$ inputs is concave in $j$ under linear interpolation. Each choice with $e$ extras declares at most $e$ inputs, except that a complete declaration with $e=q-1$ adds the least mass, at most $1/q$. In detail, let $M(j)$ be the mass of the first $j$ inputs in this order. For the mixed choice, $\E p\le\E M(e)+1/q\le M(k)+1/q$. This bound uses the integral residual budget after fixing the other rows. Thus the replacement loses at most $1/q$ in conditional delivery and at most one in agreement. This proves
+\begin{equation}
+ 0\le\overline H-H_1(\lambda)\le(1+\lambda/q)/m.
+ \label{eq:round}
+\end{equation}
+
+On a row of a joint draw with $e$ extra words, the appendix shows
+\begin{equation}
+ \lambda p-l-\mu e-h_x(\mu)\le e\,\Phi_d(p/e),
+ \label{eq:rowbound}
+\end{equation}
+with zero on the right for $e=0$. The function $\Phi_d$ is concave and nonnegative. To check this, the middle formulas have negative second derivatives. At $x_0<x_1$ the first two slopes agree. At $x_1$ the right slope is $(b-1)/(2(b+1))$, at most the left slope $1/2+1/b$ for $d>4$, or $b-1$ otherwise. The last piece is tangent at $x_2$.
+
+Average \eqref{eq:rowbound} over rows and joint draws. The weights $e/m$ sum to at most one in expectation. Add the unused weight at argument zero. Their mean argument is $u$, so Jensen's inequality bounds the price difference $\lambda u-L_{\J}(u)-\overline H$ by $\Phi_d(u)$. With \eqref{eq:round} this proves the upper bound. The lower bound follows from the constructions in Appendix~\ref{ap:curve}. The limits follow by substitution, since $qx_0\to1$ and $qx_1\to\infty$. When $qu\to\infty$ and $u\to0$, every remaining piece tends to $1/4$.
+\end{IEEEproof}
+
+The finite correction is necessary. Take $m=2$, $q=11$ and $u=1/12$. Use one uniform constant-action row and one row with weights $(2,1,\ldots,1)$, divided by 12. Give the singleton its own action and the light inputs two actions in groups of five. The joint code is perfect. At price $4/3$, the maximum conditional switch scores on the special row with zero, one and two extra words are $-7/12,-2/12,0$. The ordinary row earns at most $4/33$ per extra word here. Hence the switch loss is at least $1/9$. Mixing the lossless all-erasure code with a code declaring the singleton and one light letter, using the latter with probability $2/3$, attains $1/9$. This exceeds $\Phi_5(1/12)=5/48$.
+
+\input{finite}
