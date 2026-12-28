@@ -3,12 +3,12 @@
 ## 评审入口（实例 C · 统一审阅与复算索引）
 
 - **实例与任务标识**：实例 `C` ｜任务 `semcom-research-lead` ｜工作树目录名 `var-comm-semcom-lead-20261227` ｜本地与远端分支 `explore/semcom-lead-20261227`
-- **已完成并审计轮次**：**R1–R29（共 29 轮，完整覆盖第 1–7 大循环全部 7 份四轮导师比较报告及第 8 循环第 1 轮）**
-- **当前在研阶段**：**R30（第 8 循环第 2 轮：通信之外跨学科机制迁移）**——`R30-A..D` 四路洁净室跨学科迁移发散正在并行交卷（`R30-A/B/D` 已完成），即将进入去重文献核验与双盲反方审查。
+- **已完成并审计轮次**：**R1–R30（共 30 轮，完整覆盖第 1–7 大循环全部 7 份四轮导师比较报告及第 8 循环第 1–2 轮）**
+- **当前在研阶段**：**R30 已完成审计并收口，即将启动 R31（第 8 循环第 3 轮：推翻常见直觉与寻找反例/异常）**。
 - **累计算力消耗与统计窗口**：
-  - 已完结统计窗口（R1–R29）：**`1.7395 / 6.00` A800 GPU 小时（`104.37 / 360` GPU 分钟，配额余量 `71.0%`）**（第 29 轮 `R29-P1` 两轮外部监管累计 `859.75 s` = `14.329` GPU 分钟 <= `15.0` 上限，`R29-P2` 纯 CPU `0.0` GPU 分钟，全部审查与审计均为 `0.0` GPU 分钟）。
-- **独立确认集（Holdout）隔离状态**：原有 **`18` 组独立锁定确认集严格保持 `0 / 18` 零开启**；`R29` 新增 `LibriSpeech test-other/test-clean` `37` 名预留说话人物理 `0` 字节未下载、`CORD-v2 train` `60` 个预留模板簇锁存且 `CORD-V2-TEST100` 零触碰；`R28` 官方 `ALOI-VIEW` `ALOI-CONFIRM`（`100` 对象）未见窥视迹象并保持封存（`800` 预留对象物理未解压）。
-- **远端发布状态**：遵循实例 C 脱敏白名单快进规则（方案 A，不改写本地原始历史）：`R1–R28` 已同步至远端同名分支 `refs/heads/explore/semcom-lead-20261227`（已核验基线 `4e7b1cb9c04059e9916caca72ea353703bc0f0d5`），`R29`（含 `R29-P1`/`R29-P2` 双项法医审计与零晋级归档）正随本轮闭环快进发布。
+  - 已完结统计窗口（R1–R30）：**`1.7395 / 6.00` A800 GPU 小时（`104.37 / 360` GPU 分钟，配额余量 `71.0%`）**（第 30 轮 `R30-P1` 全程纯 CPU `0.2799 / 45.0` 核分钟、`0.0` GPU 分钟、`14.64 / 512` MiB 受限 HTTP 区间读取；全部审查与法医审计均为 `0.0` GPU 分钟）。
+- **独立确认集（Holdout）隔离状态**：原有 **`18` 组独立锁定确认集严格保持 `0 / 18` 零开启**；`R30` 新增 `PDEBench 1D Burgers` `256..9999` 轨迹未进入保存切片；`R29` `LibriSpeech` `37` 名预留说话人物理 `0` 字节未下载、`CORD-v2 train` `60` 个预留模板簇锁存且 `CORD-V2-TEST100` 零触碰；`R28` 官方 `ALOI-VIEW` `ALOI-CONFIRM`（`100` 对象）未见窥视迹象并保持封存（`800` 预留对象物理未解压）。
+- **远端发布状态**：遵循实例 C 脱敏白名单快进规则（方案 A，不改写本地原始历史）：`R1–R29` 已同步至远端同名分支 `refs/heads/explore/semcom-lead-20261227`（已核验基线 `c27178f409096702db398044517e9ff8f9b65aa7`），`R30`（含 `R30-P1` `PDEBench` 纯 CPU 实验与 `R30-AUDIT-P1` `xhigh` 全量重构法医审计）正随本轮闭环快进发布。
 
 ### 一、周期导师报告与核心轮次导航（纯相对路径）
 
@@ -22,7 +22,8 @@
 | **第 21–24 轮（周期 6）** | [第 6 次四轮导师报告 (R21–R24)](rounds/R24/summary/ADVISOR_REPORT_R21_R24_zh.md) ｜ [R24 摘要](rounds/R24/summary/R24_summary_zh.md) | [fig_R24](rounds/R24/summary/fig_R24_most_explanatory.png) | [R24-C1 审计](rounds/R24/reviews/R24_audit_C1_codex.md) ｜ [R24-C2 审计](rounds/R24/reviews/R24_audit_C2_codex.md) | [R24-C1](experiments/R24-C1_dinov2_law22/PILOT_REPORT.md) ｜ [R24-C2](experiments/R24-C2_3d_percolation_warframe/PILOT_REPORT.md) |
 | **第 25–28 轮（周期 7）** | **[第 7 次四轮导师报告 (R25–R28)](rounds/R28/summary/ADVISOR_REPORT_R25_R28_zh.md)** ｜ [R25](rounds/R25/summary/R25_summary_zh.md) ｜ [R26](rounds/R26/summary/R26_summary_zh.md) ｜ [R27](rounds/R27/summary/R27_summary_zh.md) ｜ [R28](rounds/R28/summary/R28_summary_zh.md) | [fig_R28](rounds/R28/summary/fig_R28_most_explanatory.png) | [R27-P1 审计](rounds/R27/reviews/R27_audit_P1_codex.md) ｜ [R28-C1 审计](rounds/R28/reviews/R28_audit_C1_codex.md) | [R25-P1](experiments/R25-P1_var_causal_spillover/PILOT_REPORT.md) ｜ [R26-C1](experiments/R26-C1_dinov2_s3a_p1fix/PILOT_REPORT.md) ｜ [R28-C1](experiments/R28-C1_aloi_phaseb_dinov2/PILOT_REPORT.md) |
 | **第 29 轮（周期 8·R1）** | [R29 摘要](rounds/R29/summary/R29_summary_zh.md) | [fig_R29](rounds/R29/summary/fig_R29_most_explanatory.png) | [R29-REV 盲审](rounds/R29/reviews/R29_adversarial_review.md) ｜ [R29-P1 审计 (`xhigh`)](rounds/R29/reviews/R29_audit_P1_codex.md) ｜ [R29-P2 审计 (`xhigh`)](rounds/R29/reviews/R29_audit_P2_codex.md) | [R29-P1 报告](experiments/R29-P1_speech_self_conditioning/PILOT_REPORT.md) ｜ [R29-P2 报告](experiments/R29-P2_corr_feedback_protocol/PILOT_REPORT.md) |
-| **第 30 轮（周期 8·R2）** | *在研中（通信之外跨学科机制迁移）* | *待生成* | *`R30-A..D` 洁净室发散中，待去重与 `R30-REV` 盲审* | *待审查放行后启动* |
+| **第 30 轮（周期 8·R2）** | [R30 摘要](rounds/R30/summary/R30_summary_zh.md) | [fig_R30](rounds/R30/summary/fig_R30_most_explanatory.png) | [R30-REV 盲审](rounds/R30/reviews/R30_adversarial_review.md) ｜ [R30-P1 审计 (`xhigh`)](rounds/R30/reviews/R30_audit_P1_codex.md) | [R30-P1 报告](experiments/R30-P1_pde_signed_cancellation/REPORT.md) ｜ [per_trajectory_eval.csv](experiments/R30-P1_pde_signed_cancellation/per_trajectory_eval.csv) |
+| **第 31 轮（周期 8·R3）** | *在研中（推翻常见直觉与寻找反例）* | *待生成* | *即将启动 `R31-A..D` 洁净室发散、去重与 `R31-REV` 盲审* | *待审查放行后启动* |
 
 - **跨轮数据集台账**：[DATASETS.csv](DATASETS.csv)
 
@@ -40,6 +41,7 @@
 
 ### 三、近期归档负结果与工程止损记录（防重复踩坑）
 
+- **R30-P1（物理 PDE 符号化预测误差抵消打包 · `PDEBench 1D Burgers`）**：经 `--effort xhigh` 全量重构审计（[R30_audit_P1_codex.md](rounds/R30/reviews/R30_audit_P1_codex.md)）裁定 **`VALID_WITH_MINOR_NOTES`**（`384/384` 轨迹 `max_abs_diff = 0.0`、`43,008/43,008` XOR 恢复零误码、自助法 `2.11×10⁻¹⁵`），维持 **`STOP_S2_INSUFFICIENT_HEADROOM`** + `S3`/`S4` 失败归档——尽管在严格不变输入 MSE（极差 `4.16×10⁻¹⁷`）下中心化无缩放符号预测解释力极高（主机制 `Q = +0.7389`、副机制 `Q = +0.9524`、`Signed` 捕获 `93.7%` 神谕空间并驳斥能量均衡），但全知神谕绝对空间仅 `+0.65% < 5.0%`（`S2`）且被等 `384` 比特因果自适应省略 + `64` 比特 XOR 校验压制 `-20.60%`（`LB95 = -26.10%`，`S4`）。
 - **R29-P1（语音短时中断后语言学自条件持续性 · `LibriSpeech`）**：经 `--effort xhigh` 审计（[R29_audit_P1_codex.md](rounds/R29/reviews/R29_audit_P1_codex.md)）裁定 **`INVALID_CONFOUND_FOUND` 并停止投入**——`2,400` 条对齐复算误差 `0.0`，捕获 `Whisper` 控制标记泄漏污染评分与历史注入（剔除后 `C1` 整体 WER `12.15% → 6.13%`、`C2` `15.72% → 9.75%`、`C3` `18.67% → 6.60%`）；仅保留标记无关的离线 `2–4 s` 描述性负结果（`-0.152 / 0.000 pp < +1.0 pp`），撤回因果中介、时间衰减、`S3` 及 `S4` 主张。
 - **R29-P2（前向-反馈相关擦除信道排序反转与反馈语义 · `CORD-v2 train`）**：经 `--effort xhigh` 审计（[R29_audit_P2_codex.md](rounds/R29/reviews/R29_audit_P2_codex.md)）裁定 **`INVALID_BUG_FOUND`**——`52,160` 条收据损失复算精度 `1.11e-16`，捕获主实验误用正金额替代预注册存在性及 `S1` 缺失块漏检；独立按预注册存在性重算严格队列证实排序反转（`+0.0326 / +0.0324`）与意图价值（`+0.0247`）仍存在，但对共享反馈增益严格为 `0.0`，永久终止自适应反馈主张。
 - **R28-C1（`DINOv2` 外部 `ALOI-VIEW` Phase-B 迁移首战）**：经审计（[R28_audit_C1_codex.md](rounds/R28/reviews/R28_audit_C1_codex.md)）维持 **`INVALID_OR_KILL_STOP` / `KILL_STOP_RESOURCE_BREACH`**——`S1` 超时（`85.08 s / 99.04 s > 60 s`）与预处理等价性失配（`0.9881 < 0.995`），提前拦下 `7` 项 P0 隐患，`ALOI-CONFIRM` 保持封存。
@@ -47,5 +49,5 @@
 
 ---
 
-### 四、在研进度（R30 · 第 8 循环第 2 轮）
-- 因 R29 零晋级，已立即切换至第 30 轮“通信之外跨学科机制迁移”，4 路洁净室提案（`R30-A..D`）正在并行交卷，将在 R29 远端 Plan-A 同步核验后立即启动 `R30-DEDUP` 与 `R30-REV` 盲审。
+### 四、在研进度（R31 · 第 8 循环第 3 轮）
+- 因 R30 无项目晋级确认集（仅保留 `R30-P1` 机制实证并终止其工程路线），本轮按方案 A 完成远端同步核验后立即启动第 31 轮“推翻常见直觉与寻找反例/异常”，并行派发 `R31-A..D` 四路洁净室 `--effort xhigh` 发散任务。
