@@ -67,19 +67,19 @@ def main() -> None:
     ax.bar(x - w, ps0, width=w, color=PALETTE["neutral"], label="Coarse 0-Bit (PS / Marginal)")
     ax.bar(x, ps1, width=w, color=PALETTE["red_strong"], label="Fine 1-Bit Posterior Sampling")
     ax.bar(x + w, ot1, width=w, color=PALETTE["blue_main"], label="Fine 1-Bit Dist-Preserving OT")
-    ymax_a = max(max(ps0), max(ps1), max(ot1)) * 1.28
+    ymax_a = max(max(ps0), max(ps1), max(ot1)) * 1.34
     ax.set_ylim(0, ymax_a)
     for i in range(len(cats)):
         a_pp = ps1[i] - ps0[i]
         b_pp = ps1[i] - ot1[i]
-        ax.text(x[i], max(ps0[i], ps1[i], ot1[i]) + ymax_a * 0.025,
+        ax.text(x[i], max(ps0[i], ps1[i], ot1[i]) + ymax_a * 0.022,
                 f"PS deg: {a_pp:+.2f} pp\nOT gain: {b_pp:+.2f} pp",
                 ha="center", va="bottom", fontsize=8.3, fontweight="bold")
     ax.set_xticks(x)
     ax.set_xticklabels(cats)
     ax.set_ylabel("Normalized semantic risk (%)")
     ax.set_title("(a) EXP-R9-01: +1 Bit Hurts Posterior Sampling, OT Fixes It")
-    ax.legend(loc="upper left")
+    ax.legend(loc="upper right")
 
     # Panel B: EXP-R9-01 BSC(eps) Quadratic Attenuation (1 - 2*eps)^2 across Noise Levels
     ax = axes[0, 1]
@@ -116,29 +116,35 @@ def main() -> None:
     ax.set_title("(c) EXP-R9-02: Critical-Fact Error Jumps as Channel Improves")
     ax.legend(loc="best")
 
-    # Panel D: EXP-R9-02 Exact 1,679,616 Fixed Soft vs Adaptive Soft vs Monotonic-Safe LP
+    # Panel D: EXP-R9-02 Exact 1,679,616 Fixed Soft vs Adaptive Soft vs Monotonic-Safe LP (MNIST & AI4I)
     ax = axes[1, 1]
     m_pr = s2["mnist4_primary"]["protocol_weighted_losses"]
-    p_labels = ["Hard\nRep (R)", "Hard\nMux (M)", "Best Hard\n(256)", "Best Soft\n(1.68M)", "Adaptive\nSoft", "Monotonic\nSafe LP"]
-    p_vals = [
-        m_pr["Fixed_Hard_Repetition_R"],
-        m_pr["Fixed_Hard_Multiplex_M"],
-        m_pr["Best_Fixed_Hard_256"],
-        m_pr["Best_Fixed_Soft_1679616"],
-        m_pr["Adaptive_Soft_Exact1296"],
-        m_pr["MonotonicSafe_Randomized_LP"],
+    a_pr = s2["companion_uci_ai4i601_tool_disjoint"]["protocol_weighted_losses"]
+    d_cats = [
+        f"MNIST Val (N={s2['mnist4_primary']['n_sources']})\n[J = +0.0000, cliff shifted < 0.02]",
+        f"AI4I Tool-Disjoint Val (N={s2['companion_uci_ai4i601_tool_disjoint']['n_sources']})\n[J = +0.0292, mono tax = +0.0290]",
     ]
-    colors_d = [PALETTE["neutral"], PALETTE["neutral"], PALETTE["teal"], PALETTE["red_strong"], PALETTE["blue_main"], PALETTE["green_3"]]
-    xd = np.arange(len(p_labels))
-    ax.bar(xd, p_vals, width=0.56, color=colors_d)
-    ymax_d = max(p_vals) * 1.18
+    v_hard = [m_pr["Best_Fixed_Hard_256"], a_pr["Best_Fixed_Hard_256"]]
+    v_soft = [m_pr["Best_Fixed_Soft_1679616"], a_pr["Best_Fixed_Soft_1679616"]]
+    v_adap = [m_pr["Adaptive_Soft_Exact1296"], a_pr["Adaptive_Soft_Exact1296"]]
+    v_mono = [m_pr["MonotonicSafe_Randomized_LP"], a_pr["MonotonicSafe_Randomized_LP"]]
+    xd = np.arange(len(d_cats))
+    wd = 0.19
+    ax.bar(xd - 1.5 * wd, v_hard, width=wd, color=PALETTE["neutral"], label="Best Fixed Hard (256)")
+    ax.bar(xd - 0.5 * wd, v_soft, width=wd, color=PALETTE["red_strong"], label="Best Fixed Soft (1.68M)")
+    ax.bar(xd + 0.5 * wd, v_adap, width=wd, color=PALETTE["blue_main"], label="Adaptive Soft (Exact 1296)")
+    ax.bar(xd + 1.5 * wd, v_mono, width=wd, color=PALETTE["green_3"], label="Monotonic-Safe LP")
+    ymax_d = max(v_hard) * 1.28
     ax.set_ylim(0, ymax_d)
-    for xi, pv in zip(xd, p_vals):
-        ax.text(xi, pv + ymax_d * 0.02, f"{pv:.4f}", ha="center", va="bottom", fontsize=8.3, fontweight="bold")
+    for gi in range(len(d_cats)):
+        for off, arr in [(-1.5 * wd, v_hard), (-0.5 * wd, v_soft), (0.5 * wd, v_adap), (1.5 * wd, v_mono)]:
+            ax.text(xd[gi] + off, arr[gi] + ymax_d * 0.015, f"{arr[gi]:.3f}",
+                    ha="center", va="bottom", fontsize=7.6, fontweight="bold")
     ax.set_xticks(xd)
-    ax.set_xticklabels(p_labels, fontsize=8.6)
+    ax.set_xticklabels(d_cats, fontsize=8.6)
     ax.set_ylabel("Equal-prior total Bayes risk (unnorm.)")
-    ax.set_title("(d) EXP-R9-02: MNIST Val Total Risk & Monotonic Safety Tax")
+    ax.set_title("(d) EXP-R9-02: Exact 1.68M Soft Baseline & Safety Tax")
+    ax.legend(loc="upper left")
 
     fig.suptitle("Round 9 Generative RDP Geometry & Single-Shot Protection Withdrawal Diagnostics", fontsize=13, fontweight="bold", y=0.975)
     out_dir = REPO_ROOT / "rounds/round9/reports"
