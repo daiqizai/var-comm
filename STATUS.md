@@ -3,12 +3,12 @@
 ## 评审入口（实例 C · 统一审阅与复算索引）
 
 - **实例与任务标识**：实例 `C` ｜任务 `semcom-research-lead` ｜工作树目录名 `var-comm-semcom-lead-20261227` ｜本地与远端分支 `explore/semcom-lead-20261227`
-- **已完成并审计轮次**：**R1–R30（共 30 轮，完整覆盖第 1–7 大循环全部 7 份四轮导师比较报告及第 8 循环第 1–2 轮）**
-- **当前在研阶段**：**R30 已完成审计并收口，即将启动 R31（第 8 循环第 3 轮：推翻常见直觉与寻找反例/异常）**。
+- **已完成并审计轮次**：**R1–R31（共 31 轮，完整覆盖第 1–7 大循环全部 7 份四轮导师比较报告及第 8 循环第 1–3 轮）**
+- **当前在研阶段**：**R31 已按 `0 / 7` 审查门槛闭环收口（零算力浪费），即将进入 R32（第 8 循环第 4 轮：幸存者集中挑战 + 第 8 份四轮导师比较报告）**。
 - **累计算力消耗与统计窗口**：
-  - 已完结统计窗口（R1–R30）：**`1.7395 / 6.00` A800 GPU 小时（`104.37 / 360` GPU 分钟，配额余量 `71.0%`）**（第 30 轮 `R30-P1` 全程纯 CPU `0.2799 / 45.0` 核分钟、`0.0` GPU 分钟、`14.64 / 512` MiB 受限 HTTP 区间读取；全部审查与法医审计均为 `0.0` GPU 分钟）。
-- **独立确认集（Holdout）隔离状态**：原有 **`18` 组独立锁定确认集严格保持 `0 / 18` 零开启**；`R30` 新增 `PDEBench 1D Burgers` `256..9999` 轨迹未进入保存切片；`R29` `LibriSpeech` `37` 名预留说话人物理 `0` 字节未下载、`CORD-v2 train` `60` 个预留模板簇锁存且 `CORD-V2-TEST100` 零触碰；`R28` 官方 `ALOI-VIEW` `ALOI-CONFIRM`（`100` 对象）未见窥视迹象并保持封存（`800` 预留对象物理未解压）。
-- **远端发布状态**：遵循实例 C 脱敏白名单快进规则（方案 A，不改写本地原始历史）：`R1–R29` 已同步至远端同名分支 `refs/heads/explore/semcom-lead-20261227`（已核验基线 `c27178f409096702db398044517e9ff8f9b65aa7`），`R30`（含 `R30-P1` `PDEBench` 纯 CPU 实验与 `R30-AUDIT-P1` `xhigh` 全量重构法医审计）正随本轮闭环快进发布。
+  - 已完结统计窗口（R1–R31）：**`1.7395 / 6.00` A800 GPU 小时（`104.37 / 360` GPU 分钟，配额余量 `71.0%`）**（第 31 轮 `R31-REV` 零放行、零数据下载、`0.0` GPU 分钟；第 30 轮 `R30-P1` 全程纯 CPU `0.0` GPU 分钟）。
+- **独立确认集（Holdout）隔离状态**：原有 **`18` 组独立锁定确认集严格保持 `0 / 18` 零开启**；`R31` 零样本下载；`R30` `PDEBench` `256..9999` 未进入切片；`R29` `LibriSpeech` `37` 名预留说话人物理 `0` 字节未下载、`CORD-v2 train` `60` 个预留模板簇锁存且 `CORD-V2-TEST100` 零触碰；`R28` 官方 `ALOI-VIEW` `ALOI-CONFIRM`（`100` 对象）未见窥视迹象并保持封存（`800` 预留对象物理未解压）。
+- **远端发布状态**：遵循实例 C 脱敏白名单快进规则（方案 A，不改写本地原始历史）：`R1–R30` 已同步至远端同名分支 `refs/heads/explore/semcom-lead-20261227`（已核验基线 `32a36be39113c4a0582e7dc8ad39426c2d781151`），`R31`（含 `12` 项反例提案、近两年 `arXiv` 全文核验及 `R31-REV` `xhigh` 零放行双盲审查）正随本轮闭环快进发布。
 
 ### 一、周期导师报告与核心轮次导航（纯相对路径）
 
@@ -23,7 +23,8 @@
 | **第 25–28 轮（周期 7）** | **[第 7 次四轮导师报告 (R25–R28)](rounds/R28/summary/ADVISOR_REPORT_R25_R28_zh.md)** ｜ [R25](rounds/R25/summary/R25_summary_zh.md) ｜ [R26](rounds/R26/summary/R26_summary_zh.md) ｜ [R27](rounds/R27/summary/R27_summary_zh.md) ｜ [R28](rounds/R28/summary/R28_summary_zh.md) | [fig_R28](rounds/R28/summary/fig_R28_most_explanatory.png) | [R27-P1 审计](rounds/R27/reviews/R27_audit_P1_codex.md) ｜ [R28-C1 审计](rounds/R28/reviews/R28_audit_C1_codex.md) | [R25-P1](experiments/R25-P1_var_causal_spillover/PILOT_REPORT.md) ｜ [R26-C1](experiments/R26-C1_dinov2_s3a_p1fix/PILOT_REPORT.md) ｜ [R28-C1](experiments/R28-C1_aloi_phaseb_dinov2/PILOT_REPORT.md) |
 | **第 29 轮（周期 8·R1）** | [R29 摘要](rounds/R29/summary/R29_summary_zh.md) | [fig_R29](rounds/R29/summary/fig_R29_most_explanatory.png) | [R29-REV 盲审](rounds/R29/reviews/R29_adversarial_review.md) ｜ [R29-P1 审计 (`xhigh`)](rounds/R29/reviews/R29_audit_P1_codex.md) ｜ [R29-P2 审计 (`xhigh`)](rounds/R29/reviews/R29_audit_P2_codex.md) | [R29-P1 报告](experiments/R29-P1_speech_self_conditioning/PILOT_REPORT.md) ｜ [R29-P2 报告](experiments/R29-P2_corr_feedback_protocol/PILOT_REPORT.md) |
 | **第 30 轮（周期 8·R2）** | [R30 摘要](rounds/R30/summary/R30_summary_zh.md) | [fig_R30](rounds/R30/summary/fig_R30_most_explanatory.png) | [R30-REV 盲审](rounds/R30/reviews/R30_adversarial_review.md) ｜ [R30-P1 审计 (`xhigh`)](rounds/R30/reviews/R30_audit_P1_codex.md) | [R30-P1 报告](experiments/R30-P1_pde_signed_cancellation/REPORT.md) ｜ [per_trajectory_eval.csv](experiments/R30-P1_pde_signed_cancellation/per_trajectory_eval.csv) |
-| **第 31 轮（周期 8·R3）** | *在研中（推翻常见直觉与寻找反例）* | *待生成* | *即将启动 `R31-A..D` 洁净室发散、去重与 `R31-REV` 盲审* | *待审查放行后启动* |
+| **第 31 轮（周期 8·R3）** | [R31 摘要](rounds/R31/summary/R31_summary_zh.md) | [fig_R31](rounds/R31/summary/fig_R31_most_explanatory.png) | [R31-REV 盲审 (`xhigh`, `0/7` 放行)](rounds/R31/reviews/R31_adversarial_review.md) | [R31 去重与全文核验](rounds/R31/literature/R31_dedup_and_lit.md) ｜ *`0.0` GPU 零浪费止损* |
+| **第 32 轮（周期 8·R4）** | *在研中（幸存者集中挑战 + 第 8 份四轮导师报告）* | *待生成* | *即将编制幸存者挑战卷宗并派发 `R32-REV` (`xhigh`)* | *待审查放行后启动* |
 
 - **跨轮数据集台账**：[DATASETS.csv](DATASETS.csv)
 
@@ -41,6 +42,7 @@
 
 ### 三、近期归档负结果与工程止损记录（防重复踩坑）
 
+- **R31（推翻常见直觉与反例探索 · `0 / 7` 审查拦停）**：经 `--effort xhigh` 独立双盲审查（[R31_adversarial_review.md](rounds/R31/reviews/R31_adversarial_review.md)）严格拦停全部 `7` 项（`4` 毙 `3` 暂缓，最高 `24/40`，`0.0` GPU、`0` 字节下载）——分别以每步过滤第 2 轮自动恢复 + Gonzalez 2011 击穿 `Blind-1`、以同档位枢纽-叶分层抽样（`50% > 32%`）+ Fryer 2021 暂缓 `Blind-2`、以 `100` 码等价与无物理三阶噪声暂缓 `Blind-3`、以 `651` 核 Körner–Marton 伴随式码击穿 `Blind-4`、以 `(A⊕B,A,A)` 非唯一性击穿 `Blind-5`、以同量化混合年龄对 `(0,2)` 全区间支配双陈旧组且在 `q=0.6, 0.9` 双胜新鲜组暂缓 `Blind-6`、以 Le Lan & Dinh 2020 + 边缘后验排序击穿 `Blind-7`。
 - **R30-P1（物理 PDE 符号化预测误差抵消打包 · `PDEBench 1D Burgers`）**：经 `--effort xhigh` 全量重构审计（[R30_audit_P1_codex.md](rounds/R30/reviews/R30_audit_P1_codex.md)）裁定 **`VALID_WITH_MINOR_NOTES`**（`384/384` 轨迹 `max_abs_diff = 0.0`、`43,008/43,008` XOR 恢复零误码、自助法 `2.11×10⁻¹⁵`），维持 **`STOP_S2_INSUFFICIENT_HEADROOM`** + `S3`/`S4` 失败归档——尽管在严格不变输入 MSE（极差 `4.16×10⁻¹⁷`）下中心化无缩放符号预测解释力极高（主机制 `Q = +0.7389`、副机制 `Q = +0.9524`、`Signed` 捕获 `93.7%` 神谕空间并驳斥能量均衡），但全知神谕绝对空间仅 `+0.65% < 5.0%`（`S2`）且被等 `384` 比特因果自适应省略 + `64` 比特 XOR 校验压制 `-20.60%`（`LB95 = -26.10%`，`S4`）。
 - **R29-P1（语音短时中断后语言学自条件持续性 · `LibriSpeech`）**：经 `--effort xhigh` 审计（[R29_audit_P1_codex.md](rounds/R29/reviews/R29_audit_P1_codex.md)）裁定 **`INVALID_CONFOUND_FOUND` 并停止投入**——`2,400` 条对齐复算误差 `0.0`，捕获 `Whisper` 控制标记泄漏污染评分与历史注入（剔除后 `C1` 整体 WER `12.15% → 6.13%`、`C2` `15.72% → 9.75%`、`C3` `18.67% → 6.60%`）；仅保留标记无关的离线 `2–4 s` 描述性负结果（`-0.152 / 0.000 pp < +1.0 pp`），撤回因果中介、时间衰减、`S3` 及 `S4` 主张。
 - **R29-P2（前向-反馈相关擦除信道排序反转与反馈语义 · `CORD-v2 train`）**：经 `--effort xhigh` 审计（[R29_audit_P2_codex.md](rounds/R29/reviews/R29_audit_P2_codex.md)）裁定 **`INVALID_BUG_FOUND`**——`52,160` 条收据损失复算精度 `1.11e-16`，捕获主实验误用正金额替代预注册存在性及 `S1` 缺失块漏检；独立按预注册存在性重算严格队列证实排序反转（`+0.0326 / +0.0324`）与意图价值（`+0.0247`）仍存在，但对共享反馈增益严格为 `0.0`，永久终止自适应反馈主张。
@@ -49,5 +51,5 @@
 
 ---
 
-### 四、在研进度（R31 · 第 8 循环第 3 轮）
-- 因 R30 无项目晋级确认集（仅保留 `R30-P1` 机制实证并终止其工程路线），本轮按方案 A 完成远端同步核验后立即启动第 31 轮“推翻常见直觉与寻找反例/异常”，并行派发 `R31-A..D` 四路洁净室 `--effort xhigh` 发散任务。
+### 四、在研进度（R32 · 第 8 循环第 4 轮）
+- 第 31 轮因双盲审查 `0 / 7` 零放行严格止损归档，本轮按方案 A 同步核验后即刻进入第 32 轮（幸存者集中挑战 + 周期 `R29–R32` 第 8 份四轮导师比较报告）。
