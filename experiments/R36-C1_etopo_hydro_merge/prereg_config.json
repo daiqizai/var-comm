@@ -1,0 +1,81 @@
+{
+  "experiment_id": "R36-C1",
+  "title": "NOAA ETOPO 2022 Surface-Topography Storage Merge-Tree vs Component-Volume & DEM Replay Challenge",
+  "prereg_review_source": "rounds/R36/reviews/R36_adversarial_review.md",
+  "dataset": {
+    "name": "NOAA ETOPO 2022 60-arc-second surface elevation GeoTIFF",
+    "official_url": "https://www.ngdc.noaa.gov/mgg/global/relief/ETOPO2022/data/60s/60s_surface_elev_gtif/ETOPO_2022_v1_60s_N90W180_surface.tif",
+    "expected_bytes": 465969062,
+    "expected_shape": [10800, 21600],
+    "license": "NOAA Public Domain"
+  },
+  "spatial_sampling_and_eligibility": {
+    "lat_bounds_deg": [-56.0, 70.0],
+    "tile_size_px": 128,
+    "lattice_stride_px": 248,
+    "min_axis_gap_px": 120,
+    "cyclic_antimeridian_check": true,
+    "min_positive_cell_fraction": 0.90,
+    "nonpositive_impermeable": true,
+    "inlets_64_coords": "(8 + 16*i, 8 + 16*j) for i,j in 0..7",
+    "require_all_64_inlets_single_4conn_positive_component": true,
+    "min_active_component_fraction": 0.90,
+    "min_active_relief_m": 50.0,
+    "impermeable_tile_boundaries": true,
+    "secondary_all_positive_stratum": true,
+    "hash_algo": "sha256",
+    "split_salt": "R36-C1|split_tile|v1",
+    "dev_target_tiles": 40,
+    "holdout_target_tiles": 40,
+    "min_informative_dev_tiles": 30,
+    "holdout_policy": "screened_by_isolated_intake_never_exposed_to_experimentation"
+  },
+  "physics_and_workload": {
+    "connectivity": "4-neighbor",
+    "cell_area": "exact_spherical_zone_area_km2_R_6371_0088",
+    "queries_per_tile": 128,
+    "subset_sizes": [1, 4, 16, 32],
+    "queries_per_subset_size": 32,
+    "stage_interval": "Uniform[q_0.10(z_active), q_0.95(z_active)] (numpy linear quantile on original terrain)",
+    "query_seed_salt": "R36-C1|queries|v1",
+    "near_saddle_displacement_m": 0.5,
+    "knockout_transform": "z_prime_x = c_x = min_{i in I_64} d(i, x)",
+    "knockout_invariance_tol": 0.0,
+    "knockout_preserve_exact_queries_and_denominators": true
+  },
+  "budgets_and_competitors": {
+    "budgets_bits": [4096, 8192],
+    "budgets_bytes": [512, 1024],
+    "independent_subprocess_decoder_verification": true,
+    "challenger": "C1-PROP",
+    "competitive_envelope_B": [
+      "C1-COMP-FIXED",
+      "C1-COMP-ADAPT",
+      "C1-COMP-EVENT",
+      "C1-DEM-DCT",
+      "C1-DEM-HAAR"
+    ],
+    "mechanism_ablation": "C1-ACT-ONLY",
+    "c1_comp_fixed_layout": {
+      "4096": {"prufer": 372, "grid_indices_127x3": 381, "volumes_64x4x13": 3328, "core_subtotal": 4081, "grid_meta_7low_8span": 15, "pad": 0},
+      "8192": {"prufer": 372, "grid_indices_127x4": 508, "volumes_64x8x14": 7168, "core_subtotal": 8048, "grid_meta_7low_8span": 15, "pad": 129}
+    },
+    "c1_comp_event_layout": {
+      "4096": {"prufer": 372, "heights_127x13": 1651, "scales": 32, "event_summaries_127x16": 2032, "pad": 9},
+      "8192": {"prufer": 372, "heights_127x14": 1778, "scales": 32, "event_summaries_127x47": 5969, "pad": 41}
+    }
+  },
+  "bootstrap": {
+    "n_replicates": 10000,
+    "seed_salt": "R36-C1|bootstrap|v1",
+    "lcb_one_based_index": 500
+  },
+  "decision_gates": {
+    "stage1_min_mean_hidden_share": 0.10,
+    "stage1_min_pooled_hidden_share": 0.10,
+    "stage2_min_relative_nmae_gain_both_budgets": 0.15,
+    "stage2_min_paired_95_lcb_both_budgets": 0.05,
+    "require_prop_beats_act_only_both_budgets": true,
+    "stage3_min_knockout_gain_removal_both_budgets": 0.70
+  }
+}

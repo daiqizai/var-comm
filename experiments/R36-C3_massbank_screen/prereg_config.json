@@ -1,0 +1,70 @@
+{
+  "experiment_id": "R36-C3",
+  "title": "MassBank Europe 2026.03 Assignment-Market Upper-Bound Pre-Screen",
+  "scope": "STAGE_1_UPPER_BOUND_PRESCREEN_ONLY",
+  "prereg_review_source": "rounds/R36/reviews/R36_adversarial_review.md",
+  "dataset": {
+    "name": "MassBank Europe 2026.03",
+    "official_url": "https://zenodo.org/records/19073053/files/MassBank/MassBank-data-2026.03.zip/content",
+    "expected_md5": "51904e29ee8717756153a8d31726789d",
+    "license": "CC-BY-4.0"
+  },
+  "eligibility": {
+    "ms_type": "MS2",
+    "allowed_license_substrings": ["CC BY", "CC-BY", "CC0", "PUBLIC DOMAIN"],
+    "forbidden_license_substrings": ["BY-NC", "NC-", "ND"],
+    "ion_mode": "POSITIVE",
+    "require_valid_inchikey27": true,
+    "require_positive_precursor_mz": true,
+    "peak_consolidation_da_decimals": 4,
+    "require_positive_l2_norm": true,
+    "min_peaks_lib_ref": 32,
+    "min_peaks_dev_screen": 38,
+    "cross_block_fingerprint_dedup": {
+      "precursor_decimals": 3,
+      "top_k_peaks": 20,
+      "mz_decimals": 3,
+      "norm_intensity_decimals": 4
+    }
+  },
+  "split": {
+    "independent_unit": "first_14_inchikey_block_merged_with_exact_fingerprint_dups",
+    "hash_algo": "sha256",
+    "split_salt": "R36-C3|split_group|v1",
+    "rep_salt": "R36-C3|rep|v1",
+    "lib_ref_count": 512,
+    "dev_screen_target": 600,
+    "dev_screen_min": 500,
+    "holdout_policy": "screened_by_isolated_intake_never_exposed_to_experimentation"
+  },
+  "matching": {
+    "intensity_normalization": "full_spectrum_l2_before_selection_and_masking",
+    "primary_tolerance_da": 0.02,
+    "sensitivity_tolerance_da": 0.05,
+    "edge_rule": "min(|x_i - y_j|, |(x_i - p_x) - (y_j - p_y)|) <= eps (inclusive, direct+shifted counted once)",
+    "availability_mask_side": "query_reference_spectrum",
+    "availability_prob": 0.70,
+    "peak_counts_k": [8, 18, 38],
+    "workloads": {
+      "Uniform": {"n_refs": 64, "ref_seed_salt": "R36-C3|unif_refs|v1"},
+      "Retrieval": {"n_refs": 20, "rule": "20_closest_precursor_mz_tie_by_accession"},
+      "Window100Da_sensitivity": {"max_abs_delta_precursor_da": 100.0}
+    },
+    "eval_mask_salt": "R36-C3|eval_mask|v1",
+    "diagnostic_greedy_panel_size": 50,
+    "diagnostic_panel_salt": "R36-C3|diag_panel|v1"
+  },
+  "bootstrap": {
+    "n_replicates": 10000,
+    "seed_salt": "R36-C3|bootstrap|v1",
+    "lcb_one_based_index": 500,
+    "ucb_one_based_index": 9500
+  },
+  "decision_gates": {
+    "primary_cells": "3 k values x 2 co-primary workloads (Uniform, Retrieval) at 0.02 Da",
+    "min_relaxed_gap_delta_max": 0.010,
+    "min_three_source_component_mass": 0.05,
+    "require_all_6_primary_cells_for_stage2_reconsideration": true,
+    "nonnegativity_tol": -1e-12
+  }
+}

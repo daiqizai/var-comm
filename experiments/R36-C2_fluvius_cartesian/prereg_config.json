@@ -1,0 +1,83 @@
+{
+  "experiment_id": "R36-C2",
+  "title": "MODERATE Fluvius Exact Contiguous-Range (Q1) vs Single-Hole (Q2) 152-bit Challenge",
+  "prereg_review_source": "rounds/R36/reviews/R36_adversarial_review.md",
+  "dataset": {
+    "name": "MODERATE Fluvius residential meter profiles (Zenodo 20525554)",
+    "official_url": "https://zenodo.org/records/20525554/files/fluvius_wide_format.csv/content",
+    "expected_filename": "fluvius_wide_format.csv",
+    "license": "CC-BY-4.0",
+    "exclude_synthetic_files": true
+  },
+  "intake_and_split": {
+    "independent_unit": "household_meter_dedup_group",
+    "block_length_hours": 72,
+    "n_complete_blocks": 121,
+    "discarded_trailing_hours": 48,
+    "reject_incomplete_nan_blocks": true,
+    "total_order_rule": "lexicographic_descending_on_(x_i, -i)",
+    "hash_algo": "sha256",
+    "split_salt": "R36-C2|split_meter|v1",
+    "train_fit_count": 260,
+    "dev_eval_count": 390,
+    "dev_eval_min": 200,
+    "sealed_holdout_target": 650,
+    "holdout_policy": "literal_column_drop_at_intake_never_exposed_to_experimentation"
+  },
+  "frame_contract": {
+    "total_bits": 152,
+    "total_bytes": 19,
+    "fixed_header_bits": 18,
+    "header_layout": "7-bit block_index (0..120) + 11 zero reserved bits",
+    "payload_bits": 134,
+    "independent_subprocess_decoder_verification": true
+  },
+  "competitors": {
+    "exact_Q1_family_E": [
+      "CT-UNIF-OPPPRE",
+      "CT-UNIF-RANDLE",
+      "CT-COND",
+      "CT-ADAPT"
+    ],
+    "direct_family_D": [
+      "CT-PRUNE5-24",
+      "CT-PRUNE4-20",
+      "CT-PRUNE3-15",
+      "CT-PRUNE2-8",
+      "REPLAY-SCALAR",
+      "REPLAY-DCT",
+      "REPLAY-PCA",
+      "PRIOR-0BIT"
+    ],
+    "challenger_candidates_selected_on_TRAIN_FIT_only": [
+      "4BAND-16-24",
+      "4BAND-OPT-15-17-19-21",
+      "TOPHEAVY-7BAND-1-1-2-4-12-24-28"
+    ],
+    "challenger_selection_rule_on_TRAIN_FIT": "pick lowest TRAIN_FIT Q2 pair error among challengers with TRAIN_FIT Q1 <= 0.05; if none satisfies Q1 <= 0.05 on TRAIN_FIT, select lowest TRAIN_FIT Q1 challenger (still logged & audited honestly on DEV_EVAL)",
+    "ct_adapt_guarantee": "exact integer arithmetic code over all C_72 trees with r_T = floor((2^134 - C_72) * p_model(T)) + 1, sum_T r_T <= 2^134 verified",
+    "ct_prune5_24_guarantee": "110-bit exact enumerative truncated tree (B(72)=1148023103560376177708685339245640) + 24 adaptive TRAIN_FIT-ranked comparison bits; max Q1 errors <= 120/2556 = 4.69484%"
+  },
+  "workloads_and_interventions": {
+    "n_pairs_per_block": 2556,
+    "n_q1_intervals_per_block": 2556,
+    "n_real_single_hole_queries_per_block": 1088430,
+    "h_window_definition": "fraction of all 1,088,430 single-hole queries [l,a] U [b,r] where argmax([l,a]) and argmax([b,r]) are incomparable in the Cartesian tree T",
+    "intervention": "exact_opposing_preorder_value_swap_with_full_tie_and_reversal_audit",
+    "calendar_sensitivity": {
+      "leave_one_quarter_out_quarters": 4,
+      "two_way_bootstrap_calendar_block_days": 28
+    }
+  },
+  "bootstrap": {
+    "n_replicates": 10000,
+    "seed_salt": "R36-C2|bootstrap|v1",
+    "lcb_one_based_index": 500
+  },
+  "decision_gates": {
+    "max_challenger_q1_error": 0.05,
+    "min_delta_E_pp": 0.030,
+    "min_delta_D_pp": 0.010,
+    "require_positive_95_lcb_against_both_E_and_D": true
+  }
+}
