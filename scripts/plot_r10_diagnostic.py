@@ -124,12 +124,20 @@ def main() -> None:
     ]
     ax_b.axvspan(0.0, 0.10, color=PALETTE["green_3"], alpha=0.14, label="Certified Joint TV <= 0.10 Zone")
     ax_b.axvline(0.10, color=PALETTE["green_3"], linestyle="--", linewidth=1.5)
-    for idx_pt, (k, lbl, col, mk) in enumerate(all_d):
+    label_offsets_b = {
+        "D1_Direct_BSC_Generative_Kernel": (0.055, -0.048),
+        "D2_Digital_1Bit_Hamming_PosteriorSampling": (0.032, 0.015),
+        "D5_Raw3D_Global2Means_PosteriorResampling": (0.055, 0.025),
+        "D3_Digital_1Bit_Deterministic_CondMean": (-0.060, 0.032),
+        "D4_Raw3D_Global2Means_Deterministic": (-0.075, 0.026),
+        "D7_Static_NoCSI_ContentProtection_Baseline": (0.055, -0.092),
+        "D6_Independent_Prior_Regeneration_0Bit": (0.028, -0.010),
+    }
+    for k, lbl, col, mk in all_d:
         tv = sc_m[k]["joint_8state_tv_empirical"]
         mse = sc_m[k]["raw3d_mse_per_dim"]
         ax_b.scatter([tv], [mse], color=col, marker=mk, s=95, zorder=4, label=lbl)
-        dy = 0.008 if (idx_pt % 2 == 0) else -0.015
-        dx = 0.012 if tv < 0.60 else -0.14
+        dx, dy = label_offsets_b[k]
         ax_b.annotate(
             lbl.split()[0],
             (tv, mse),
@@ -137,6 +145,7 @@ def main() -> None:
             fontsize=8.8,
             fontweight="bold" if k.startswith("D1") else "normal",
             color=col,
+            arrowprops={"arrowstyle": "-", "color": col, "lw": 0.8, "alpha": 0.65} if abs(dx) >= 0.05 else None,
         )
     tv_ucb_d1 = s1["sc_u3_val_primary"]["distribution_and_generalized_converse_certificate"][
         "d1_joint_tv_simultaneous_ucb975"
@@ -151,10 +160,10 @@ def main() -> None:
     ax_b.set_xlabel("Joint 8-State Total Variation Distance TV(P, Q)")
     ax_b.set_ylabel("Raw 3D Innovation MSE (per dim)")
     all_mse = [sc_m[k]["raw3d_mse_per_dim"] for k, _, _, _ in all_d]
-    ax_b.set_xlim(-0.02, 0.86)
-    ax_b.set_ylim(min(all_mse) * 0.82, max(all_mse) * 1.24)
+    ax_b.set_xlim(-0.02, 0.88)
+    ax_b.set_ylim(min(all_mse) * 0.72, max(all_mse) * 1.30)
     ax_b.set_title("(b) EXP-R10-01: Continuous 3D Distortion-Perception Frontier")
-    ax_b.legend(loc="upper right", fontsize=8.3, ncol=2)
+    ax_b.legend(loc="upper right", fontsize=8.2, ncol=1)
 
     # Panel (c): EXP-R10-02 Retail #352 Cal Clopper-Pearson UCB vs Val Empirical FWER across F1..F7
     ax_c = axes[1, 0]
@@ -218,9 +227,10 @@ def main() -> None:
     ax_d.axhline(0.0, color="#444444", linewidth=1.0)
     for rect in b_ret:
         h = rect.get_height()
-        va = "bottom" if h >= 0 else "top"
-        off = 0.25 if h >= 0 else -0.35
-        ax_d.text(rect.get_x() + rect.get_width() / 2.0, h + off, f"{h:+.2f}", ha="center", va=va, fontsize=8.0)
+        va = "bottom"
+        off = 0.25 if h >= 0 else 0.18
+        y_pos = h + off if h >= 0 else 0.18
+        ax_d.text(rect.get_x() + rect.get_width() / 2.0, y_pos, f"{h:+.2f}", ha="center", va=va, fontsize=8.0)
 
     all_y_d = gains + sim_lcbs + iso_gains + [1.5, -0.5]
     ymin_d = min(all_y_d)
