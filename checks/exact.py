@@ -10,10 +10,12 @@ import json,sys
 if __package__:
     from .even import even_pair
     from .low import low_pair
+    from .slope import larger_pair
     from .finite import terminal, initial, two_payloads
 else:
     from even import even_pair
     from low import low_pair
+    from slope import larger_pair
     from finite import terminal, initial, two_payloads
 
 def sign(x):
@@ -125,6 +127,8 @@ def calc(m,q,u):
             return {**ans,**initial(d,u)}
     if m==2 and q in (12,13,14):
         return {**ans,**low_pair(q,z)}
+    if m==2 and q>=15:
+        return {**ans,**larger_pair(q,z)}
     if m%2 and (q%2 or m>=5):
         h=m//2
         y=m*u/h

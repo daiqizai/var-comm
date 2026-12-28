@@ -114,7 +114,7 @@ def _at_root(p, a, b, tests, fractions):
                 if dl<=0:
                     break
                 vals.append([ll/(du if ll>=0 else dl), lu/(dl if lu>=0 else du)])
-            if len(vals)==len(fractions) and max(hi-lo for lo,hi in vals)<F(1,10**57):
+            if len(vals)==len(fractions) and max((hi-lo for lo,hi in vals),default=0)<F(1,10**57):
                 return a,b,vals
         # One distinct root, possibly multiple, remains in the isolator.
         (a,b), = isolate(p,a,b,bits=(b-a).denominator.bit_length()+32)

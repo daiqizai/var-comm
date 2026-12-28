@@ -55,7 +55,16 @@ def main():
                               (13, "21/338", "37/338"), (14, "311/5880", "239/2450")]:
         low = calc(2, q, quota)
         check(low["lower"] == low["upper"] == Fraction(answer), f"Low quota at q={q}")
+    check(calc(2, 17, "1/17")["lower"] == Fraction(135, 1054), "Theorem 21 rational contact")
+    wide = calc(2, 65536, "1/65536")
+    check(wide["status"] == "exact_algebraic" and
+          Fraction("0.1250009536088") < wide["lower"] < wide["upper"] < Fraction("0.1250009536089"),
+          "Theorem 21 at the reciprocal of a 16-bit record alphabet")
+    for q in (15, 16, 17, 31, 32, 65536):
+        check(calc(2, q, Fraction(1, q))["status"] != "bounds", "Coverage at u=1/q")
     open_case = calc(2, 15, "1/100")
+    check(Fraction("0.0194466") < open_case["lower"] and open_case["upper"] < Fraction("0.0200021"),
+          "Theorem 21 low-quota bounds")
     check(open_case["status"] == "bounds" and open_case["lower"] < open_case["upper"],
           "The unresolved case should return an interval")
     print("Checked rational and algebraic examples, two-payload coverage and an unresolved interval.")
