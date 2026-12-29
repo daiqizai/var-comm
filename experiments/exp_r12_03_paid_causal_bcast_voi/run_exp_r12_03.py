@@ -370,9 +370,9 @@ def audit_r11_tetouan_bin8_provenance() -> dict[str, Any]:
     b_slope[8] = 0.5 * 1.5 * 0.76  # 0.57 (since only 0-indexed bin 8 differs: M1=(L:0,H:1) vs B3=(L:0,H:0)!)
 
     for b in range(10):
-        sub = [rw for rw in rows if int(rw["cal_bin"]) == b]
+        sub = [rw for rw in rows if int(rw["posterior_bin"]) == b]
         w_j[b] = len(sub) / float(n_val)
-        r_val_j[b] = (sum(int(rw["y_event"]) for rw in sub) / float(len(sub))) if sub else float(s_cal_j[b])
+        r_val_j[b] = (sum(int(rw["y_true_event"]) for rw in sub) / float(len(sub))) if sub else float(s_cal_j[b])
 
     e_j = r_val_j - s_cal_j
     v_model = sum(
