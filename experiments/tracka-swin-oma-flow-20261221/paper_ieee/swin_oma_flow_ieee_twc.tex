@@ -3,10 +3,10 @@
 \usepackage{amsmath,amssymb,graphicx,booktabs,cite,url}
 \usepackage[hidelinks]{hyperref}
 \setcounter{dbltopnumber}{2}
-\setlength{\dbltextfloatsep}{8.5pt plus 2pt minus 2pt}
-\setlength{\textfloatsep}{8.5pt plus 2pt minus 2pt}
+\setlength{\dbltextfloatsep}{8.0pt plus 2pt minus 2pt}
+\setlength{\textfloatsep}{8.0pt plus 2pt minus 2pt}
 \setcounter{topnumber}{3}
-\renewcommand{\dbltopfraction}{0.89}
+\renewcommand{\dbltopfraction}{0.90}
 \renewcommand{\topfraction}{0.93}
 \renewcommand{\textfraction}{0.05}
 \renewcommand{\dblfloatpagefraction}{0.78}
@@ -26,430 +26,404 @@
 \newcommand{\lin}{\mathrm{LMMSE}}
 \newtheorem{proposition}{Proposition}
 \begin{document}
-\title{Interpretable Dual-Domain Multi-Ring Pilot Probing, Unitary Scrambling, and Widely-Linear Equalization for Impairment-Adaptive Image JSCC}
+\title{Structured Pilot Design for Impairment-Adaptive Image JSCC}
 \author{Lu~Liu%
-\thanks{L.~Liu is with the Department of Electronic and Information Engineering (e-mail: liulu@ieee.org). Source code, multi-seed evaluation scripts, and supplemental tables are available at \url{https://github.com/daiqizai/var-comm/tree/tracka/swin-oma-flow-v1}.}}
+\thanks{L.~Liu is with the Department of Electronic and Information Engineering (e-mail: liulu@ieee.org). Source code, multi-seed evaluation scripts, and supplemental material are available at \url{https://github.com/daiqizai/var-comm/tree/tracka/swin-oma-flow-v1}.}}
 \maketitle
 
 \begin{abstract}
-Constant-envelope pilots sample a power amplifier (PA) at one drive level, whereas arbitrary multi-ring probes risk multicarrier peak-to-average power ratio (PAPR) spikes and source-induced circularity ambiguity. We propose an interpretable, zero-parameter dual-domain pilot and unitary payload-scrambling protocol for AI-native joint source--channel coding (JSCC) receivers. Four Rayleigh-quantile radii phased by triangle closure achieve exact conjugate orthogonality, while an outer-product Chu sequence preserves every pilot-column radius under unitary Fourier synthesis. Paired with a validation-calibrated widely linear, data-aided (WL-DA) equalizer of linear payload complexity, a three-seed $2\times 2\times 2$ factorial reveals complementary roles: four-ring Chu probing drives $+0.33$ to $+0.38$~dB PA gains in in-context learning (ICL) and $+1.92$~dB under unseen sharp-knee clipping, whereas unitary scrambling cuts clean-link WL false triggers from $38.3\%$ to $0.28\%$ and adds $+0.25$~dB on quadrature-imbalanced matched-pilot ICL; our WL-DA receiver adds $+0.07$ and $+0.11$~dB. Under independently trained multicarrier PA reception, Chu phasing outperforms coherent-ramp four-ring pilots by $+8.46$~dB ($+1.79$~dB under OFDM-PA training). Separated BPG + 5G NR leads in pixel fidelity in high-SNR sounded regimes, whereas our JSCC link avoids stale-CQI and impulsive cliff outages while improving perceptual and classification metrics.
+A neural receiver can adapt to a channel only through the observations available to it. In image joint source--channel coding (JSCC), a constant-envelope probe can miss power-dependent phase rotation, and the source representation itself can mimic receiver I/Q imbalance. We design a fixed pilot bank that probes several amplitudes, separates direct and conjugate pilot components in a linear model, and preserves each pilot-column amplitude under a fully occupied unitary inverse Fourier transform. A public QPSK scrambling sequence helps distinguish source noncircularity from image leakage. We evaluate the protocol with a subband in-context learning (ICL) equalizer and a widely linear data-aided (WL-DA) receiver that adjusts compensation from frame observations. With four pilots per 256 symbols per subband, the proposed bank improves mean ICL reconstruction PSNR by 0.33--0.38~dB over a single-ring Zadoff--Chu baseline under Rapp nonlinearity across three image datasets without scrambling, and by 0.35--0.40~dB over a matched single-ring two-dimensional Chu control. Holding the pilot bank fixed, scrambling adds 0.25--0.35~dB under I/Q imbalance. Matched single- and two-ring controls delimit where amplitude diversity helps, while causal gate interventions verify that frame-level WL-DA adaptation outperforms tested fixed global gates ($g\in\{0,1,0.21\}$) on improper and compound links while delineating high-IRR and phase-jitter boundaries.
 \end{abstract}
 \begin{IEEEkeywords}
-Joint source--channel coding, interpretable pilot design, widely linear estimation, unitary scrambling, nonlinear OFDM
+Adaptive equalization, in-context learning, joint source--channel coding, pilot design, radio-frequency impairments
 \end{IEEEkeywords}
 
 \section{Introduction}
-\IEEEPARstart{A}{n} AI-native receiver that observes a pilot accurately can still mispredict the payload beside it. A constant-envelope sequence samples a nonlinear power amplifier (PA) at only one amplitude, leaving amplitude-to-amplitude (AM/AM) compression and amplitude-to-phase (AM/PM) rotation poorly identified whenever its saturation knee lies above the unit ring. In-phase and quadrature (I/Q) imbalance introduces a second identifiability barrier: conjugate energy in received observations may arise either from radio image leakage or from noncircular semantic latents.
+\IEEEPARstart{A}{n} image receiver can observe a known pilot with high precision and still misestimate the symbols that carry the image. Consider two power amplifiers (PAs) that agree at the pilot amplitude but rotate higher-amplitude payload symbols by different angles. Repeating the same amplitude reduces noise without resolving this ambiguity. A second ambiguity arises when a receiver uses payload statistics to detect in-phase and quadrature (I/Q) imbalance: even on a clean link, an image JSCC encoder~\cite{bourtsoulatze2019deepjscc,yang2024swinjscc} can emit a noncircular complex latent representation whose pseudo-covariance mimics radio conjugate leakage.
 
-Deep joint source--channel coding (JSCC) maps images directly to complex channel inputs~\cite{bourtsoulatze2019deepjscc}. Feedback, attention, and rate adaptation adjust the encoder to scalar channel summaries~\cite{kurka2020deepjsccf,xu2021adjscc,yang2024swinjscc}, while in-context learning (ICL) adapts receiver equalization directly from pilot--observation examples~\cite{hua2026icl}. Unlike end-to-end learned pilots~\cite{chun2019pilot} or pilotless neural receivers~\cite{aoudia2022pilotless}, whose probing behavior is tied to a specific waveform or training distribution, we ask whether a \emph{closed-form, zero-parameter pilot and scrambling protocol} can make both in-context Transformers and analytical-neural equalizers interpretable across single-carrier and orthogonal frequency-division multiplexing (OFDM) links~\cite{dardari2000nonlinear,ochiai2002clipped}.
+In-context learning (ICL) uses transmitted pilots and their received counterparts to adapt symbol estimates directly to a channel realization~\cite{hua2026icl}. This raises a cognitive physical-layer question for image JSCC: under a fixed budget of four pilot slots per 256-symbol subband and without an impairment-type label, what observations should a transmitter provide so that a single frozen receiver can sense, infer, and adjust per-frame compensation across heterogeneous hardware and channel distortions? As illustrated in Fig.~\ref{fig:system}, answering this question couples four stages: (i) \emph{observation}, where a fixed dual-domain pilot bank samples multiple drive levels while preserving per-column envelope invariance; (ii) \emph{inference}, where public unitary payload rotation decouples source noncircularity from front-end impropriety; (iii) \emph{decision}, where the receiver continuously adjusts conjugate cancellation and subband smoothing or infers attention residuals from context; and (iv) \emph{verification}, where matched controls isolate pilot structure, payload rotation, and receiver decision value.
 
 \begin{figure*}[t]
 \centering
 \includegraphics[width=\textwidth]{../figures/figA0_system_architecture.pdf}
-\caption{Signal path and receiver protocol. Colored rows illustrate pilot-column magnitudes across subbands and after inverse Fourier synthesis (0~dB column PAPR in both domains). Unitary QPSK payload scrambling decouples source noncircularity from RF conjugate leakage before validation-calibrated WL-DA anchoring and 64-probe operator attention. Matched crops depict the same Rapp PA reception of \texttt{kodim08} at $\alpha=0$ and $\alpha=1$.}
+\caption{Fixed probing protocol and parallel receiver architectures at rate $k=32$ and budget $R=4$ ($1.56\%$ pilot overhead). Left and top: public channel selection, subband interleaving, unitary QPSK payload rotation, and the zero-parameter two-dimensional Chu multi-ring pilot bank ($0$~dB per-column PAPR across subbands and after unitary 16-point IFFT synthesis, $\kappa(G)=1$). Bottom: identical received observations $[Y_p,Y_d]$ feed either a Hua-inspired subband ICL Transformer or an observable, intervenable gated WL-DA receiver whose circularity gate $g$ simultaneously controls $(1-g)$ subband smoothing and $g$ conjugate cancellation before 64-probe residual equalization.}
 \label{fig:system}
 \end{figure*}
 
-Our contributions follow Fig.~\ref{fig:system}:
+Our main contributions are threefold:
 \begin{enumerate}
-\item \emph{Interpretable dual-domain multi-ring pilot construction:} We derive a Bussgang pilot-LS gain-error decomposition (Proposition~1) that explains when multi-ring probing outperforms constant-envelope Zadoff--Chu (ZC) pilots across PA knee sharpness, and construct a zero-parameter conjugate-orthogonal four-ring bank ($\kappa(G)=1$) whose even-length Chu outer product preserves 0~dB per-column PAPR across unitary Fourier synthesis (Proposition~2).
-\item \emph{Unitary payload scrambling and linear-complexity WL-DA equalization:} We combine bit-exact QPSK payload rotations with a validation-calibrated circularity gate, second-difference null-variance subband shrinkage, direct WL-DA residual anchoring, and 64-probe operator attention ($O((BR)^2+BN_d)$ complexity, compatible with an exact $\alpha=0$ distortion bypass).
-\item \emph{Factorial and multicarrier attribution:} Across a complete $2\times 2\times 2$ pilot--scrambling--receiver factorial, six PA laws, independently trained and OFDM-PA-trained multicarrier controls (including a matched 1-Ring 2D Chu control), and causal 5G NR digital baselines, we quantify the complementary roles of multi-ring amplitude sampling, dual-domain column PAPR invariance, unitary scrambling, and WL-DA equalization.
+\item We construct a deterministic multi-ring pilot bank for short-context image JSCC. A Bussgang gain-error decomposition (Proposition~1) relates sampled drive levels to payload compression and characterizes conjugate-orthogonal phase closure ($\kappa(G)=1$ for $u_4\le 2$), while an even-length Chu outer product preserves every pilot-column amplitude under a fully occupied unitary inverse discrete Fourier transform (Proposition~2).
+\item We pair the pilot bank with a zero-overhead public unitary QPSK payload rotation to suppress source-induced pseudo-covariance, and evaluate both a Hua-inspired subband ICL equalizer and an intervenable gated WL-DA receiver that continuously controls conjugate correction and subband smoothing from frame statistics.
+\item Across three paired seeds and three image datasets, we separate pilot design, payload scrambling, ring count ($1$-, $2$-, and $4$-ring two-dimensional Chu controls with matched $0$~dB column PAPR and $\kappa(G)=1$), and receiver architecture, and perform zero-retraining causal gate interventions on frozen WL-DA weights to establish both effective regimes and explicit failure boundaries.
 \end{enumerate}
 
-\section{Related Work and Notation}
-\subsection{Adaptation and pilot design in learned communication}
-Learned physical layers~\cite{oshea2017dlphy,dorner2018ota}, nonlinear transform JSCC~\cite{dai2022ntscc}, constellation shaping~\cite{tung2022deepjsccq}, and MIMO vision Transformers~\cite{wu2023vitmimo,wu2024mimojscc} adapt representations to wireless links. Recently, Hua \emph{et~al.}~\cite{hua2026icl} introduced ICL equalization from pilot--data context. Jointly learned pilots~\cite{chun2019pilot} and pilotless OFDM~\cite{aoudia2022pilotless} optimize end-to-end weights, whereas OFDM-guided JSCC~\cite{yang2021ofdmjscc_icc,yang2022ofdmjscc} and PAPR-constrained JSCC~\cite{liu2023paprjscc} regularize multicarrier payloads. In contrast, our pilot bank has \emph{zero} learned parameters: it unifies CAZAC polyphase sequences~\cite{chu1972polyphase} with Bussgang quadrature~\cite{bussgang1952crosscorrelation} and PA compensation~\cite{dehos2007pa} across solid-state and traveling-wave laws~\cite{rapp1991effects,saleh1981twt,3gpp38803}.
+\section{Related Work}
+\subsection{Context-adaptive JSCC and neural physical-layer receivers}
+Deep learning for the physical layer~\cite{oshea2017dlphy,dorner2018ota} and deep JSCC~\cite{bourtsoulatze2019deepjscc} replace separated source--channel blocks with end-to-end learned mappings. Subsequent JSCC architectures incorporate channel feedback~\cite{kurka2020deepjsccf}, SNR-adaptive attention~\cite{xu2021adjscc}, nonlinear transform coding~\cite{dai2022ntscc}, constellation constraints~\cite{tung2022deepjsccq}, Swin Transformer rate/SNR modulation~\cite{yang2024swinjscc}, Transformer-aided channel feedback~\cite{wu2024mimojscc}, and MIMO vision Transformers~\cite{wu2023vitmimo}. On the waveform side, jointly learned pilots~\cite{chun2019pilot} and pilotless neural OFDM receivers~\cite{aoudia2022pilotless} optimize probing weights for a target channel distribution, while OFDM-guided JSCC~\cite{yang2021ofdmjscc_icc,yang2022ofdmjscc} and PAPR-regularized JSCC~\cite{liu2023paprjscc} mitigate multipath and multicarrier peaks. Closest to our receiver comparison, Hua \emph{et~al.}~\cite{hua2026icl} introduced MIMO ICL equalization initialized from frame-normalized Gaussian pilots. Rather than learning waveform-specific pilot weights, we ask how much an identical SISO subband ICL architecture---and an explicit widely linear receiver---gain simply from structuring the four deterministic pilot observations per subband.
 
-\subsection{Improper RF front ends and perceptual decoding}
-Front-end I/Q skew~\cite{schenk2008rf} motivates widely linear (WL) filtering~\cite{picinbono1995widely,schreier2010improper} via training or circularity restoration~\cite{valkama2001iq,anttila2008circularity}. Because learned JSCC latents violate circularity on clean links, unitary payload scrambling strongly suppresses false WL activation, while Middleton class-A impulsive noise~\cite{middleton1977statistical,barka2025impulsive} tests heavy-tailed properness. For perception--distortion control~\cite{blau2018perception,blau2019rdp}, unlike multi-step generative or diffusion JSCC~\cite{erdemir2023generative,yilmaz2024generativejscc,wu2024cddm,wang2025diffcom,tan2025rdpjscc,lipman2023flow}, we attach a lightweight single-pass low-rank adaptation (LoRA)~\cite{hu2022lora} head evaluated on held-out LPIPS-VGG~\cite{zhang2018lpips}, DISTS~\cite{ding2020dists}, DINOv2~\cite{oquab2024dinov2}, ConvNeXt~\cite{liu2022convnext}, and CLIP~\cite{radford2021clip} alongside BPG~\cite{bellard2014bpg} over 5G NR LDPC~\cite{3gpp38212,3gpp38214}.
+\subsection{Multilevel system identification and PA-aware probing}
+Multilevel excitation is known to reduce bias when identifying the best linear approximation of a nonlinear system~\cite{wong2013multilevel}. In wireless transceivers, earlier training and reference-signal designs probe a wider dynamic range or match data envelope statistics for digital post-distortion~\cite{dehos2007pa,babaroglu2024dpod}. Optimal amplitude placement has recently been derived for over-the-air polynomial PA estimation~\cite{rottenberg2024optimal}, and pilot-induced Bussgang gain mismatch under PA nonlinearity and phase noise has been analyzed for affine frequency-division multiplexing (AFDM)~\cite{tasin2026afdm}. Our problem differs in coupling short-context ($R=4$) drive-level selection~\cite{bussgang1952crosscorrelation} across solid-state and traveling-wave PA laws~\cite{rapp1991effects,saleh1981twt,3gpp38803} to linear direct/conjugate orthogonality and discrete Fourier column-amplitude preservation~\cite{chu1972polyphase,dardari2000nonlinear,ochiai2002clipped}.
 
-\paragraph{Notation}
-Superscript $*$ denotes conjugation, $(\cdot)^H$ conjugate transpose, and $j^2=-1$. Operators $\langle\cdot\rangle_b$ and $\langle\cdot\rangle_d$ average over $B=16$ subbands and $N_d$ payload slots, respectively. Matrix $F$ is the $B\times B$ unitary discrete Fourier transform, $\sg(\cdot)$ stops gradients, $[x]_a^b$ clips to $[a,b]$, $[x]_+=\max(x,0)$, and $\CN(0,N_0)$ has complex variance $N_0$.
+\subsection{Widely linear estimation and improper front-end channels}
+Direct-conversion RF front-end I/Q imbalance~\cite{schenk2008rf} mixes a signal with its complex conjugate, motivating widely linear (WL) estimation~\cite{picinbono1995widely,schreier2010improper} via pilot/data-aided compensation or circularity restoration~\cite{valkama2001iq,anttila2008circularity}. Meanwhile, heavy-tailed Middleton class-A interference~\cite{middleton1977statistical,barka2025impulsive} degrades Gaussian LMMSE without breaking properness, and separated digital codecs such as BPG~\cite{bellard2014bpg} over 5G NR LDPC~\cite{3gpp38212,3gpp38214} exhibit sharp cliff outages when channel quality information (CQI) is stale. Our unitary scrambling and gated WL-DA design target this proper-versus-improper identifiability conflict directly.
 
-\section{System Model and Dual-Domain Frame Protocol}
-\subsection{Public support, framing and gain signaling}
-For an RGB image of height $H_{\rm img}$ and width $W_{\rm img}$, the SwinJSCC (\texttt{w/ SA\&RA}) encoder~\cite{yang2024swinjscc} emits $320$ real feature channels on an $(H_{\rm img}/16)\times(W_{\rm img}/16)$ grid given nominal SNR $\gamma_{\rm nom}\in[1,15]$~dB and rate $k\in\{32,64,96\}$. A public nested ordering $\mathcal I_{96}$, ranked once offline from official Rate-ModNet activations at 10~dB over 48 disjoint calibration images, defines $\mathcal I_k$ as its first $k$ channels without signaling per-image masks (matching official dynamic selection on 424/424 held-out test images at $k=32$, 10~dB).
+\paragraph*{Notation}
+Superscript $*$ denotes conjugation, $(\cdot)^H$ conjugate transpose, and $j^2=-1$. Operators $\langle\cdot\rangle_b$ and $\langle\cdot\rangle_d$ average over $B=16$ subbands and $N_d$ payload slots, respectively; $F$ is the $B\times B$ unitary discrete Fourier transform, $\sg(\cdot)$ stops gradients, $[x]_a^b$ clips to $[a,b]$, $[x]_+=\max(x,0)$, and $\CN(0,N_0)$ has complex variance $N_0$.
 
-Selected channels are grouped by 32; each $16\times16$ spatial tile yields $256$ tokens of $16$ complex pairs. Spatial token $t=16q+s$ and pair index $i_q\in\{0,\dots,15\}$ map to subband $b=(s+i_q)\bmod 16$ and slot $\ell=16i_q+q$. Puncturing the last $R$ slots per subband drops only entries from $i_q=15$ (zero-filled at the receiver), fixing frame length at $256$ complex symbols per subband ($N_d=256-R$ payload symbols), nominal channel bandwidth ratio $\mathrm{CBR}=k/1536\in\{1/48,1/24,1/16\}$, and pilot overhead $\eta_p=R/256=1.5625\%$ at $R=4$. Each tile frame is normalized to unit root-mean-square (RMS) power, with $\log_2(\text{RMS})\in[-4,2.5]$ quantized to 10 bits (assumed error-free out-of-band in primary tables, and billed in-band via a $[32,10,12]$ BCH header in Supplemental Table~S4).
+\section{Problem Formulation and Structured Pilot Design}
+\subsection{Receiver protocol, knowns/unknowns, and fairness boundaries}
+Given an RGB image $\mathbf x\in[0,1]^{3\times H_{\rm img}\times W_{\rm img}}$, nominal SNR $\gamma_{\rm nom}\in[1,15]$~dB, and active latent rate $k\in\{32,64,96\}$, the SwinJSCC (\texttt{w/ SA\&RA}) encoder~\cite{yang2024swinjscc} produces $320$ real feature maps on an $(H_{\rm img}/16)\times(W_{\rm img}/16)$ grid. A fixed public nested ordering $\mathcal I_{96}$, ranked once offline from official Rate-ModNet activations on $48$ disjoint calibration images at 10~dB (matching official dynamic channel selection on $424/424$ held-out test images at $k=32$), selects the first $k$ channels $\mathcal I_k$ without per-image mask bits. Grouping selected channels by $32$ yields $256$ tokens of $16$ complex pairs per $16\times 16$ spatial tile. Token $t=16q+s$ and pair $i_q\in\{0,\dots,15\}$ interleave bijectively to subband $b=(s+i_q)\bmod 16$ and slot $\ell=16i_q+q$. Puncturing the final $R$ slots ($i_q=15$, zero-filled at the receiver) fixes subband block length at $256$ symbols ($N_d=256-R$ payload slots), nominal channel bandwidth ratio $\mathrm{CBR}=k/1536$, and pilot overhead $\eta_p=R/256=1.5625\%$ at $R=4$. Each tile frame is normalized to unit root-mean-square (RMS) energy, with $\log_2(\text{RMS})\in[-4,2.5]$ quantized to a 10-bit gain header.
 
-\subsection{Single-carrier subblock and multicarrier channels}
-Write $X=[P,S]\in\mathbb C^{B\times 256}$ with normalized per-frame average symbol energy $\frac{1}{256B}\|X\|_F^2=1$ (combining deterministic pilot energy $E_p=R$ per subband with unit-RMS payload frames) and input-referenced noise variance $N_0=10^{-\gamma/10}$. Except under impulsive noise, $W_{b\ell}\sim\CN(0,N_0)$. The five core single-carrier parallel subblock channels are:
-\begin{itemize}
-\item \emph{AWGN (10~dB):} $Y=X+W$.
-\item \emph{Rapp PA nonlinearity (12~dB, $\mathrm{IBO}=1$~dB):} Symbolwise $\psi_{\rm R}(x)=x f_{\rm R}(|x|^2)$ without post-PA power restoration, combining a $p=2$ Rapp SSPA AM/AM envelope~\cite{rapp1991effects} with a smooth rational $60^\circ$-asymptote AM/PM phase law modeled after solid-state PA phase conversion~\cite{dehos2007pa,3gpp38803} (distinct from 3GPP TR~38.803's polynomial modified-Rapp table). Writing $t(u)=u\cdot 10^{-\mathrm{IBO}/10}$ for input power $u=|x|^2$,
+Three explicit protocol boundaries govern all comparisons:
+\begin{enumerate}
+\item \emph{Knowns versus unknowns:} The receiver knows public framing $(k,R,\mathcal I_k,P,Q)$, nominal $\gamma_{\rm nom}$ ($25\%$ mismatched during training), and the 10-bit frame RMS gain (assumed error-free out-of-band in main tables, and verified in-band via a $[32,10,12]$ Soft BCH header at $5/256=1.953\%$ total overhead in Supplemental Table~S3); the system is \emph{not} prior-free, but receives no impairment-type flag, PA back-off, or I/Q parameter.
+\item \emph{Matched training and frozen evaluation:} Every pilot and receiver configuration is trained independently with its own pilot observations under the identical domain-randomized impairment prior and evaluated across all test links using one frozen checkpoint per seed. Thus the five core test links probe fixed operating points of impairment classes encountered in randomized form during training, whereas normalized Saleh, general-$p$ Rapp, soft-limiter clipping, intra-block phase drift, and zero-shot 16-point OFDM test out-of-prior transfer.
+\item \emph{Waveform separation:} Discrete single-carrier parallel-subblock results and fully occupied 16-point multicarrier OFDM results are reported separately.
+\end{enumerate}
+
+\subsection{Impaired link models}
+Let $X=[P,S]\in\mathbb C^{B\times 256}$ satisfy per-frame average symbol energy $\frac{1}{256B}\|X\|_F^2=1$, with deterministic subband pilot energy $E_p=\sum_{m=1}^R|P_{bm}|^2=R$ and input-referenced noise variance $N_0=10^{-\gamma/10}$. The five core single-carrier subblock test points are: (i) \emph{AWGN} ($10$~dB), $Y=X+W$ with $W_{b\ell}\sim\CN(0,N_0)$; (ii) \emph{Rapp PA nonlinearity} ($12$~dB, $\mathrm{IBO}=1$~dB) without post-PA power restoration, $\psi_{\rm R}(x)=x f_{\rm R}(|x|^2)$ with $t(u)=u\cdot 10^{-\mathrm{IBO}/10}$ and rational $60^\circ$-asymptote AM/PM phase conversion~\cite{rapp1991effects,dehos2007pa,3gpp38803},
 \begin{equation}
  f_{\rm R}(u)=\bigl(1+t(u)^2\bigr)^{-1/4}
- \exp\!\left(j\frac{\pi}{3}\frac{t(u)^2}{1+t(u)^2}\right).
+ \exp\!\left(j\frac{\pi}{3}\frac{t(u)^2}{1+t(u)^2}\right);
  \label{eq:rapp}
 \end{equation}
-\item \emph{Middleton-A impulsive noise (8~dB):} Per-symbol $M\sim\mathrm{Poisson}(A)$ draws variance $N_0(M/A+\Gamma)/(1+\Gamma)$ with $A=0.10$, $\Gamma=0.01$~\cite{middleton1977statistical}.
-\item \emph{Quadrature I/Q imbalance (10~dB):} With unit-norm $(\mu,\nu)\propto(\cos a+j\epsilon\sin a,\epsilon\cos a-j\sin a)$ at $a=7^\circ$, $\epsilon=0.22$ (rescaled in $\mathrm{IRR}=20\log_{10}|\mu/\nu|$ sweeps) and independent per-subband phase $\theta_b\sim\mathcal N(0,(20^\circ)^2)$,
+(iii) \emph{Middleton class-A impulsive noise} ($8$~dB, $A=0.10$, $\Gamma=0.01$)~\cite{middleton1977statistical}; (iv) \emph{quadrature I/Q imbalance} ($10$~dB) with unit-norm $(\mu,\nu)\propto(\cos a+j\epsilon\sin a,\epsilon\cos a-j\sin a)$ at $a=7^\circ$, $\epsilon=0.22$ ($\mathrm{IRR}=20\log_{10}|\mu/\nu|\approx 12.0$~dB, swept up to $36$~dB) and independent per-subband phase $\theta_b\sim\mathcal N(0,(20^\circ)^2)$,
 \begin{equation}
- Y_{b\ell}=e^{j\theta_b}(\mu X_{b\ell}+\nu X_{b\ell}^*)+W_{b\ell}.
+ Y_{b\ell}=e^{j\theta_b}(\mu X_{b\ell}+\nu X_{b\ell}^*)+W_{b\ell};
  \label{eq:iq}
 \end{equation}
-\item \emph{Stale-CQI multipath fading (4~dB):} A normalized 16-point Fourier response of four Rayleigh taps $(0.52,0.26,0.14,0.08)$ multiplies each subband (modeling frequency-selective gain variation without time-domain inter-symbol interference), evaluated both at matched 4~dB CQI and under stale 13~dB nominal CQI.
-\end{itemize}
+and (v) \emph{stale-CQI multipath fading} ($4$~dB true SNR, $13$~dB stale nominal CQI) across normalized 16-point Fourier responses of four Rayleigh taps $(0.52,0.26,0.14,0.08)$.
 
-For multicarrier evaluation, the OFDM PA link applies unitary 16-point IFFT synthesis, samplewise time-domain PA compression, and FFT analysis,
+To test multicarrier envelope synthesis, the fully occupied 16-point OFDM PA link applies unitary IFFT synthesis, samplewise time-domain PA compression, and FFT analysis,
 \begin{equation}
- Y=F\psi_{\rm PA}(F^H X)+W ,
+ Y=F\psi_{\rm PA}(F^H X)+W,
  \label{eq:ofdm}
 \end{equation}
-while mirror-coupled OFDM I/Q pairs subcarrier $b$ with $(-b\bmod 16)$. To test PA generalization across saturation knee sharpness, we further evaluate unseen normalized Saleh TWT~\cite{saleh1981twt},
-\begin{equation}
- f_{\rm S}(u)=\frac{1}{1+t(u)}
- \exp\!\left(j\frac{4.0033\,t(u)}{1.1517+9.1040\,t(u)}\right),
- \label{eq:saleh}
-\end{equation}
-general-$p$ Rapp laws $f_{{\rm R},p}(u)=(1+t(u)^p)^{-1/(2p)}\exp(j\frac{\pi}{3}\frac{t(u)^p}{1+t(u)^p})$ for $p\in\{1,4\}$, an ideal soft envelope limiter (SEL) $f_{\rm SEL}(u)=\min(1,t(u)^{-1/2})\exp(j\frac{\pi}{3}\frac{[t(u)-0.85]_+}{0.35+[t(u)-0.85]_+})$, a zero-AM/PM pure clipper $\min(1,t(u)^{-1/2})$, and intra-block residual CFO $\exp(j\omega\ell/255)$.
+while OFDM I/Q couples mirror subcarriers $b$ and $(-b\bmod 16)$. Out-of-prior PA boundary controls evaluate normalized Saleh TWT~\cite{saleh1981twt} $f_{\rm S}(u)=(1+t(u))^{-1}\exp(j\frac{4.0033\,t(u)}{1.1517+9.1040\,t(u)})$, general-$p$ Rapp laws ($p\in\{1,4\}$), an ideal soft envelope limiter (SEL) with hinge AM/PM $f_{\rm SEL}(u)=\min(1,t(u)^{-1/2})\exp(j\frac{\pi}{3}\frac{[t(u)-0.85]_+}{0.35+[t(u)-0.85]_+})$, and a zero-AM/PM pure clipper $\min(1,t(u)^{-1/2})$. Finally, a same-SNR ($10$~dB true and nominal) $2\times 2$ compound cascade applies $\text{TX Rapp PA}\to\text{Identity}\to\text{RX I/Q}\to\text{AWGN}$ to test simultaneous transmitter nonlinearity and receiver impropriety.
 
-\section{Dual-Domain Pilot Design, Scrambling and WL-DA Receiver}
-\subsection{Bussgang gain MSE and conjugate-orthogonal rings}
-For a circular Gaussian reference symbol $S\sim\CN(0,1)$ with exponential power $U=|S|^2$, the Bussgang linear gain of a memoryless radial PA $\psi(s)=s f(|s|^2)$~\cite{bussgang1952crosscorrelation} is
-\begin{equation}
- h_\star=\E[S^*\psi(S)]=\int_0^\infty u f(u)e^{-u}\,du.
- \label{eq:gain}
-\end{equation}
-Given subband pilot $p\in\mathbb C^R$ with powers $u_m=|p_m|^2$, total energy $E_p=\sum_{m=1}^R u_m$, and pilot-weighted gain $A_p=\sum_{m=1}^R u_m f(u_m)/E_p$, the LS estimator is $\hat h=p^H y_p/E_p$.
+\subsection{Bussgang gain decomposition and conjugate-orthogonal rings}
+For a circular Gaussian reference symbol $S\sim\CN(0,1)$ with power $U=|S|^2$, the Bussgang linear gain of a memoryless radial PA $\psi(s)=s f(|s|^2)$~\cite{bussgang1952crosscorrelation} is $h_\star=\E[S^*\psi(S)]=\int_0^\infty u f(u)e^{-u}\,du$. Given subband pilot $p\in\mathbb C^R$ with powers $u_m=|p_m|^2$, total energy $E_p=\sum_{m=1}^R u_m$, and pilot-weighted response $A_p=\sum_{m=1}^R u_m f(u_m)/E_p$, the scalar LS estimator is $\hat h=p^H y_p/E_p$.
 
-\begin{proposition}[Gain MSE and four-ring feasibility]
+\begin{proposition}[Gain MSE and four-slot conjugate orthogonality]
 Under independent noise $\CN(0,N_0 I)$ and $E_p>0$,
 \begin{equation}
  \E|\hat h-h_\star|^2
  =\underbrace{|\E A_p-h_\star|^2}_{\text{quadrature bias}^2}+\operatorname{Var}(A_p)+N_0\E[1/E_p].
  \label{eq:mse}
 \end{equation}
-For four sorted powers $0\le u_1\le u_2\le u_3\le u_4$ summing to $E_p=4$, phases satisfying $\sum_{m=1}^4 p_m^2=0$ exist if and only if $u_4\leq2$, yielding augmented Gram matrix $G=[p,p^*]^H[p,p^*]=4I_2$ with $G_{12}=0$ and $\kappa(G)=1$.
+For four sorted powers $0\le u_1\le u_2\le u_3\le u_4$ summing to $E_p=4$, phases satisfying $\sum_{m=1}^4 p_m^2=0$ exist if and only if $u_4\le 2$, yielding linear augmented Gram matrix $G=[p,p^*]^H[p,p^*]=4I_2$ with $\kappa(G)=1$.
 \end{proposition}
 
 \begin{IEEEproof}
-Conditioned on $p$, $\hat h=A_p+p^H w_p/E_p$ has conditional mean $A_p$ and variance $N_0/E_p$; taking expectations gives~\eqref{eq:mse}. Necessity of $u_4\le 2$ follows from the triangle inequality $u_4\le 4-u_4$ on squared phasors $p_m^2=u_m e^{j2\phi_m}$. Conversely, $a=u_1+u_2$, $b=u_3$, and $c=u_4$ form a triangle ($a\le b+c$, $c\le a+b$). For $a>0$, setting $A=\arccos\frac{a^2+b^2-c^2}{2ab}$, $D=\arccos\frac{a^2+c^2-b^2}{2ac}$, and
-\begin{equation}
- \boldsymbol\phi=(0,\pi,(\pi-A)/2,(\pi+D)/2)
- \label{eq:triangle}
-\end{equation}
-yields $\sum_{m=1}^4 p_m^2=a-be^{-jA}-ce^{jD}=0$ by the cosine and sine laws (if $a=0$, $b=c=2$ with $\phi_3=0,\phi_4=\pi/2$), giving $G=4I_2$.
+Conditioned on $p$, $\hat h=A_p+p^H w_p/E_p$ has mean $A_p$ and variance $N_0/E_p$; taking expectations yields~\eqref{eq:mse}. Necessity of $u_4\le 2$ follows from the triangle inequality $u_4\le 4-u_4$ on squared phasors $p_m^2=u_m e^{j2\phi_m}$. Conversely, $a=u_1+u_2$, $b=u_3$, and $c=u_4$ form a closed triangle ($a\le b+c$, $c\le a+b$). For $a>0$, setting $A=\arccos\frac{a^2+b^2-c^2}{2ab}$, $D=\arccos\frac{a^2+c^2-b^2}{2ac}$, and $\boldsymbol\phi=(0,\pi,(\pi-A)/2,(\pi+D)/2)$ gives $\sum_{m=1}^4 p_m^2=a-be^{-jA}-ce^{jD}=0$ (if $a=0$, $b=c=2$ with $\phi_3=0,\phi_4=\pi/2$), so $G=4I_2$.
 \end{IEEEproof}
 
-Capping Rayleigh midpoint quantiles $q_m=-\log(1-(m-1/2)/4)$ at $u_4=1.96\le 2$ and scaling $(u_1,u_2,u_3)$ proportionally to $4-1.96$ gives our zero-parameter four-ring radii $\mathbf r=(0.415,0.778,1.124,1.400)$. As an analytical two-ring reference (\text{CO-2Ring}), repeating two radii proportional to $(0.55,1.30)$ normalized to $\sum u_m=4$ gives $\mathbf r_{\rm 2ring}=(0.551,0.551,1.302,1.302)$ with $\boldsymbol\phi=(0,\pi/2,0,\pi/2)$ and $\kappa(G)=1$. Evaluating~\eqref{eq:gain}--\eqref{eq:mse} via 256-node Gauss--Laguerre quadrature explains the trend across PA saturation knees: if $f(u)$ bends smoothly from $u=0$ so $f(1)\approx h_\star$ (as in normalized Saleh~\eqref{eq:saleh}), single-ring bias $|f(1)-h_\star|^2$ is small (below the 12~dB pilot noise floor $N_0/4=0.0158$); if $f(u)$ stays nearly flat below a sharp saturation/AM-PM knee near $u\ge 1$ (as in high-$p$ SSPA or SEL), $f(1)$ misses high-amplitude phase rotation and single-ring bias dominates.
+Proposition~1 defines a structured family of feasible $R=4$, $E_p=4$, $\kappa(G)=1$ pilot rows rather than a unique optimum:
+\begin{itemize}
+\item \emph{1-Ring:} $v_{\rm 1R}=(1,j,-1,-j)$ (peak power $1.00$), sampling only $u=1$;
+\item \emph{2-Ring ($2+2$):} $v_{\rm 2R}=(r_1,jr_1,r_2,jr_2)$ with $r_1^2+r_2^2=2$ and $(r_1,r_2)\propto(0.55,1.30)$, giving radii $(0.551,0.551,1.302,1.302)$ and peak power $1.70$;
+\item \emph{4-Ring:} Capping Rayleigh midpoint quantiles $q_m=-\log(1-(m-1/2)/4)$ at $u_4=1.96\le 2$ and scaling $(u_1,u_2,u_3)$ to $4-1.96$ yields zero-parameter radii $\mathbf r=(0.415,0.778,1.124,1.400)$ (peak power $1.96$) phased by triangle closure.
+\end{itemize}
+Importantly, $\kappa(G)=1$ guarantees direct/conjugate orthogonality in a \emph{linear} widely linear model, not zero pseudo-conjugate projection under arbitrary nonlinearity: under a radial PA $\psi(x)=xf(|x|^2)$, the pilot pseudo-conjugate projection $\hat h_{\rm conj}=\frac{1}{4}\sum_{m=1}^4 p_m^2 f(|p_m|^2)$ vanishes identically for quadrature-paired $v_{\rm 1R}$ and $v_{\rm 2R}$ because $(jr)^2 f(r^2)=-r^2 f(r^2)$, whereas distinct four-ring radii leave a small nonzero residual ($|\hat h_{\rm conj}|=0.151$ under Rapp PA versus $0.648$ for single-ring ZC; Table~\ref{tab:expa_core}).
 
-\subsection{Dual-domain pilot-column invariance}
-Let $v\in\mathbb C^4$ collect $v_m=\sqrt{u_m}e^{j\phi_m}$ from~\eqref{eq:triangle}. Across even $B=16$ subbands, we define the two-dimensional Chu conjugate-orthogonal bank (\text{2D Chu-CO-4Ring}) by
+\subsection{Fourier-domain pilot-column invariance}
+Collecting $v_m=\sqrt{u_m}e^{j\phi_m}$ into $v\in\mathbb C^4$, we construct the two-dimensional Chu pilot bank across even $B=16$ subbands via
 \begin{equation}
  c_b=e^{-j\pi b^2/16},\qquad P=cv^{\mathrm T}.
  \label{eq:bank}
 \end{equation}
 
-\begin{proposition}[Dual-domain column invariance]
-For even $B$ and $c_b=e^{-j\pi b^2/B}$, the unitary IFFT satisfies $|(F^Hc)_n|=1$ for all $n$. Thus every column of~\eqref{eq:bank} has 0~dB PAPR in both domains and commutes with any memoryless radial PA:
-\begin{equation}
- |(F^HP_{:,m})_n|=\sqrt{u_m},\qquad
- F\psi_{\rm PA}(F^HP)=\psi_{\rm PA}(P).
- \label{eq:commute}
-\end{equation}
+\begin{proposition}[Discrete Fourier pilot-column invariance]
+For even $B$ and $c_b=e^{-j\pi b^2/B}$, the fully occupied unitary IFFT satisfies $|(F^Hc)_n|=1$ for all $n\in\{0,\dots,B-1\}$. Consequently, every pilot column $m$ of~\eqref{eq:bank} has $0$~dB per-column PAPR in both domains (though peak slot power $u_m$ differs across columns for multi-ring $v$) and commutes with any memoryless radial PA: $|(F^HP_{:,m})_n|=\sqrt{u_m}$ and $F\psi_{\rm PA}(F^HP)=\psi_{\rm PA}(P)$.
 \end{proposition}
 
 \begin{IEEEproof}
-Expanding $(b+B)^2=b^2+2bB+B^2$ gives $e^{-j\pi(b+B)^2/B}=e^{-j\pi b^2/B}e^{-j2\pi b}e^{-j\pi B}=e^{-j\pi b^2/B}$ because $e^{-j2\pi b}=1$ for integer $b$ and $e^{-j\pi B}=1$ for even $B$. Hence $c$ is periodic modulo $B$ with zero cyclic autocorrelation at nonzero lags, $e^{-j\pi k^2/B}\sum_{b=0}^{B-1}e^{-j2\pi bk/B}=B\,\mathbf{1}_{k=0\bmod B}$~\cite{chu1972polyphase}. Expanding $|(F^Hc)_n|^2$ by lag yields unity. Scaling column $m$ by $v_m$ fixes every time-domain sample at amplitude $\sqrt{u_m}$, so $f(|(F^HP_{:,m})_n|^2)\equiv f(u_m)$ commutes with $F$.
+Since $(b+B)^2=b^2+2bB+B^2$ and $B$ is even, $e^{-j\pi(b+B)^2/B}=e^{-j\pi b^2/B}$, so $c$ is periodic modulo $B$ with zero cyclic autocorrelation at nonzero lags~\cite{chu1972polyphase}. Expanding $|(F^Hc)_n|^2$ by lag yields unity, fixing $|(F^HP_{:,m})_n|=\sqrt{u_m}$ and making $f(|(F^HP_{:,m})_n|^2)\equiv f(u_m)$ commute with $F$.
 \end{IEEEproof}
 
-Setting $v_{\rm 1ring}=(1,j,-1,-j)$ in~\eqref{eq:bank} defines a matched \emph{1-Ring 2D Chu} control that shares 0~dB dual-domain PAPR and $\kappa(G)=1$, isolating multi-ring amplitude sampling from dual-domain PAPR invariance.
+\section{Receiver Adaptation: Subband ICL and Intervenable Gated WL-DA}
+\subsection{Primary comparator: Hua-inspired subband ICL}
+To measure how much a general context-adaptive neural equalizer benefits from pilot structure without hand-crafted nonlinear formulas, our primary comparator adapts the MIMO ICL principle of Hua \emph{et~al.}~\cite{hua2026icl} to the SISO subband link (Fig.~\ref{fig:system}, top receiver branch). On each subband, pilot LS estimates $\hat h_b$ undergo fixed coherence-gated neighbor smoothing before forming proper LMMSE baseline symbols $S_{\lin}$ and error variance $e_{\lin,b}$. For both pilot slots and payload slots, tokens concatenate real/imaginary received symbols, LMMSE-equalized symbols, known pilot symbols (zero for payload slots), a binary pilot/payload indicator, and $e_{\lin,b}$, feeding a three-layer, $128$-dimensional, four-head Transformer encoder that predicts an additive complex symbol residual $\Delta S_{\rm ICL}$ and detached per-symbol uncertainty $\sigma_{bd}$. Whereas the Gaussian ICL baseline normalizes random complex Gaussian pilots over the entire $B\times R$ pilot matrix per frame (so per-subband energy fluctuates around $R$), deterministic Zadoff--Chu and 2D Chu banks also fix energy $E_p=R$ on every subband; comparing them in identical ICL networks isolates complete deterministic pilot structure and ring count.
 
-\subsection{Unitary QPSK scrambling and WL-DA receiver}
-A public balanced QPSK sequence $Q_{bd}\in\{1,j,-1,-j\}$ rotates surviving payload symbols via $S=Q\odot S_0$ and $Q^*\odot\widehat S$ using sign flips and I/Q swaps (bit-exact inverse, zero overhead). Under locally stationary or i.i.d.\ payload statistics across balanced phase slots, $Q_{bd}^2\in\{\pm1\}$ cancels in expectation and empirically suppresses source pseudo-covariance before circularity testing.
+\subsection{Unitary QPSK rotation and intervenable gated WL-DA}
+As a complementary zero-overhead preprocessing step, a public balanced sequence $Q_{bd}\in\{1,j,-1,-j\}$ rotates transmitted payload symbols via $S=Q\odot S_0$ and restores $Q^*\odot\widehat S$ by bit-exact sign flips and I/Q swaps. Because $Q_{bd}^2\in\{\pm 1\}$ cancels across balanced phase slots under locally stationary latent statistics, payload rotation suppresses source pseudo-covariance before the receiver tests for RF impropriety.
 
-On each subband $b\in\{0,\dots,B-1\}$ we fit $(h_p,h_i)$ by LS on $[p,p^*]$ whenever $\det G>0.15E_p^2$ (else $h_i=0$ and $h_p=\hat h$, which holds automatically at $R=1$ where $\det G=0$), forming residual-variance noise estimates (unbiased under unclamped linear proper/WL subband models) $\hat n_1=\langle\|y_p-\hat h p\|^2/(R-1)\rangle_b$ for $R\ge 2$ (using interior second-difference $D_2/6$ at $R=1$, with $D_2=\frac{1}{B-2}\sum_{b=1}^{B-2}|\hat h_{b+1}-2\hat h_b+\hat h_{b-1}|^2$) and $\hat n_2=\langle\|y_p-h_p p-h_i p^*\|^2/(R-2)\rangle_b$ for $R\ge 3$ when $\det G>0.15E_p^2$ (falling back to $\hat n_1$ for $R<3$ or $\det G\le 0.15E_p^2$), both clamped to $[10^{-4},6]$. With soft-clipped payload $\tilde y_{bd}=y_{bd}\cdot 3.2\tanh(|y_{bd}|/3.2)/\max(|y_{bd}|,10^{-6})$ and unit phase $\zeta_b=h_p/\max(|h_p|,10^{-6})$, the circularity gate is
+Our second receiver, \emph{Gated WL-DA} (Fig.~\ref{fig:system}, bottom branch), makes the receiver's per-frame compensation decision directly observable and causally intervenable. On each subband $b$, LS on $[p,p^*]$ fits $(h_p,h_i)$ whenever $\det G>0.15E_p^2$ (else $h_i=0,h_p=\hat h$), forming residual noise estimates $\hat n_1=\langle\|y_p-\hat h p\|^2/(R-1)\rangle_b$ ($R\ge 2$; interior second-difference $D_2/6$ at $R=1$) and $\hat n_2=\langle\|y_p-h_p p-h_i p^*\|^2/(R-2)\rangle_b$ ($R\ge 3$ and $\det G>0.15E_p^2$, else $\hat n_1$), clamped to $[10^{-4},6]$. With soft-clipped payload $\tilde y_{bd}=y_{bd}\cdot 3.2\tanh(|y_{bd}|/3.2)/\max(|y_{bd}|,10^{-6})$ and phase $\zeta_b=h_p/\max(|h_p|,10^{-6})$, the frame circularity gate is
 \begin{equation}
  c'_b=\tfrac12\langle\tilde y_{bd}^2\rangle_d,\quad
  \eta=\langle (\zeta_b^*)^2 c'_b\rangle_b,\quad
  g_{\WL}=\left[\frac{|\eta|-\tau_l}{\tau_h-\tau_l}\right]_0^1,
  \label{eq:gate}
 \end{equation}
-where $\tau_l=0.0248$ is calibrated once at the 99.5th percentile of $|\eta|$ on 500 clean validation images (identity link, $k=32$, $R=4$, 10~dB) and $\tau_h=2\tau_l\approx 0.0497$.
+where $\tau_l=0.0248$ is calibrated once at the $99.5$th percentile of $|\eta|$ across all $500$ clean identity-link validation images ($k=32,R=4,10$~dB) and $\tau_h=2\tau_l\approx 0.0497$.
 
-Write $g=g_{\WL}$ and smoothstep $s(x)=t^2(3-2t)$ for $t=[x]_0^1$. Adjacent subband smoothing applies $h_b=\hat h_b+0.15\lambda(\hat h_{b-1}-2\hat h_b+\hat h_{b+1})$ with replicated boundaries. Our primary receiver uses coherence weight $\lambda=(1-g)s((\rho-0.35)/0.30)$ where $\rho=|\langle\hat h_b\hat h_{b+1}^*\rangle|/\max(\langle|\hat h_b|^2\rangle,10^{-6})$. Because moderate per-subband phase jitter ($\theta_b\sim\mathcal N(0,(20^\circ)^2)$) still yields $\rho\approx 0.88$, releasing $(1-g)$ at mild IRR ($\ge 28$~dB) over-smooths uncorrelated subband phases. In a combined high-IRR refinement (\text{WL-DA (EB-Shrink)}), we pair a $C^1$ gate $g=s((|\eta|-\tau_l)/(\tau_h-\tau_l))$ and extended $12$--$38$~dB IRR training with a \emph{zero-parameter null-variance empirical-Bayes weight},
-\begin{equation}
- \lambda_{\rm EB}=(1-g)\min\!\left(1,\frac{6\hat n_1/R}{\max(D_2,10^{-6})}\right)^2,
- \label{eq:eb}
-\end{equation}
-which compares interior $D_2$ against its plug-in i.i.d.\ white-noise reference $6\hat n_1/R$, strongly attenuating smoothing (keeping mean $\lambda_{\rm EB}\le 0.07$ in the tested $28$--$36$~dB IRR regime) under uncorrelated phase jitter without threshold constants.
+\emph{Causal gate intervention point:} Immediately after~\eqref{eq:gate} and \emph{before} subband smoothing, the active decision variable is set to $g=\pi(g_{\WL})$, where $\pi(g_{\WL})=g_{\WL}$ during normal adaptive reception and $\pi(g_{\WL})\in\{0,1,g^\star\}$ under test-time causal interventions ($g^\star=0.21$ selected once on the fixed 120-image slice \texttt{val[100:220]} of the $500$-image validation pool to maximize equal-weight five-link PSNR). Subband smoothing updates $h_b=\hat h_b+0.15\lambda(\hat h_{b-1}-2\hat h_b+\hat h_{b+1})$ using coherence weight $\lambda=(1-g)s((\rho-0.35)/0.30)$ with smoothstep $s(x)=[x]_0^1{}^2(3-2[x]_0^1)$ and adjacent correlation $\rho$ (or a zero-parameter empirical-Bayes null-variance ratio $\lambda_{\rm EB}=(1-g)\min(1,6\hat n_1/(R\max(D_2,10^{-6})))^2$ in a combined high-IRR sensitivity model, Supplemental Table~S1; locking $\lambda\equiv 0$ isolates conjugate cancellation from smoothing).
 
-Proper LMMSE gives $S_{\lin}=h_b^*y/(|h_b|^2+\hat n_1)$. Rotating $\zeta_b$ by $0.425g\arg((\zeta_b^*)^2c'_b\eta^*+10^{-12})$ to $\bar\zeta_b$, setting $e=\langle(\bar\zeta_b^*)^2c'_b\rangle_b$ and $v_b=[\langle|\tilde y|^2\rangle_d-\hat n_2]_{10^{-4}}^\infty$, the direct and image gains $(a_b,\beta_b)$ are
-\begin{align}
- r_{\rm da}&=\sqrt{\tfrac12\!\left(v_b+\sqrt{[v_b^2-4g^2|e|^2]_{10^{-8}}^\infty}\right)},\\
- A_b&=\max\!\left((1-0.85g)|h_p|+0.85g\,r_{\rm da},\,10^{-5}\right),\\
- a_b&=\bar\zeta_b A_b,\quad \xi=\left[|e|/\max(\langle|c'_b|\rangle_b,10^{-6})\right]_0^1,\\
- \beta_b&=g\{\xi e\bar\zeta_b+(1-\xi)c'_b\bar\zeta_b^*/2\}/A_b .
-\end{align}
-With $T=|a_b|^2+|\beta_b|^2+\hat n_2$, $J=|a_b|^2-|\beta_b|^2$, and $\Delta=\max(T^2-4|a_b\beta_b|^2,10^{-5})$, the direct WL-DA anchor is
+From $h_b$ and $\hat n_1$, proper LMMSE forms $S_{\lin}=h_b^*y/(|h_b|^2+\hat n_1)$. Phase-aligning $\zeta_b$ by $0.425g\arg((\zeta_b^*)^2c'_b\eta^*+10^{-12})$ to $\bar\zeta_b$ and combining pilot amplitude $|h_p|$ with data-aided variance $v_b=[\langle|\tilde y|^2\rangle_d-\hat n_2]_{10^{-4}}^\infty$ and pseudo-covariance $e=\langle(\bar\zeta_b^*)^2c'_b\rangle_b$ yields direct and conjugate gains $(a_b,\beta_b)$ (with $\beta_b\propto g$). Writing $T=|a_b|^2+|\beta_b|^2+\hat n_2$, $J=|a_b|^2-|\beta_b|^2$, and $\Delta=\max(T^2-4|a_b\beta_b|^2,10^{-5})$, the direct WL-DA anchor interpolates via $g$:
 \begin{align}
  S_{\WL}&=\frac{a_b^*(J+\hat n_2)y-\beta_b(J-\hat n_2)y^*}{\Delta},\nonumber\\
  S_{\rm anchor}&=S_{\lin}+g(S_{\WL}-S_{\lin}).
  \label{eq:anchor}
 \end{align}
-Damping constants $(3.2,0.15,0.425,0.85)$ were fixed during single-seed prototype development (which inspected synthetic and single-seed five-channel diagnostics) and held frozen across all multi-seed runs, external datasets, and unseen PA/OFDM laws. Post-equalization error $e_b=(1-g)\hat n_1/(|h_b|^2+\hat n_1)+g[T\hat n_2/\Delta]_{10^{-4}}^{1.5}$ maps to decoder SNR proxy $\widehat\gamma=\clip(10\log_{10}\langle[1-e_b]_{10^{-4}}^\infty/\max(e_b,10^{-4})\rangle_b,-2,18)$~dB.
-
-\subsection{Pilot-only operator attention and optional LoRA head}
-A two-layer, 128-wide Transformer attends only over $BR=64$ pilot tokens (11 features/probe including $\langle|y_{bd}|^2\rangle_d$ and a bounded fourth-moment tail ratio $\tau_b$), averaging per-subband embeddings with the global mean $c_{\rm global}$ to predict zero-initialized radial coefficients $(d_0,d_1,d_2)$ and a 24-D projected context vector $u_b$. Concatenating $u_b$ with the 10-D symbolwise feature vector $f_{bd}=(\Re s,\Im s,|s|,\Re y_{bd},\Im y_{bd},|y_{bd}|,\Re\delta_{\WL},\Im\delta_{\WL},e_b,\tau_b)$ (where $\delta_{\WL}=g(S_{\WL}-S_{\lin})$ around $s=S_{\rm anchor}$) feeds a lightweight MLP predicting $(r_I,r_Q,l)$ in
-\begin{align}
- \widehat S&=s+s(d_0+d_1|s|+d_2|s|^2)\nonumber\\
- &\quad+\operatorname{sigmoid}(l)(\tanh r_I+j\tanh r_Q),
- \label{eq:res}
-\end{align}
-while a detached scalar MLP $U(\cdot)$ predicts symbol uncertainty $\sigma_{bd}=[\sqrt{\sg(e_b)}\operatorname{softplus}(U(\sg(f_{bd}))+0.55)]_{0.02}^{1.5}$ in $O((BR)^2+BN_d)$ complexity (Algorithm~\ref{alg:rx}). After unscrambling, gain restoration, and zero filling into latent $z_0$, an optional single-pass residual module $(V,\mathcal A)$ and rank-24 decoder LoRA $(\mathbf B_{\rm LoRA},\mathbf A_{\rm LoRA})$ allow receiver-side perception adjustment $z_\alpha=(1-\alpha)z_0+\alpha\mathcal A(z_0+V)$ and $\mathbf W_\alpha=\mathbf W_0+\alpha\mathbf B_{\rm LoRA}\mathbf A_{\rm LoRA}$ ($\alpha=0$ skips the head identically for \text{Ours}; $\alpha=1$ enables the optional \text{+ Perc.\ LoRA} display plug-in).
+Damping constants $(3.2,0.15,0.425,0.85)$ were fixed during single-seed prototype checks and held frozen across all multi-seed trainings, external datasets, and out-of-prior sweeps. Finally, executing the closed-form analytical anchor in TorchScript, a two-layer, $128$-wide Transformer attends exclusively over the $BR=64$ pilot tokens to predict radial polynomial gains $(d_0,d_1,d_2)$ and a $24$-D subband context vector $u_b$ feeding a symbolwise MLP residual $\widehat S$ and detached uncertainty $\sigma_{bd}$ in $O((BR)^2+BN_d)$ complexity (Algorithm~\ref{alg:rx}; an optional receiver-side perceptual LoRA display plug-in is documented separately in Supplemental Table~S5 and Fig.~S1--S2).
 
 \begin{algorithm}[!t]
-\caption{Dual-Domain Frame Protocol and WL-DA Reception}\label{alg:rx}
+\caption{Structured Pilot Probing and Intervenable WL-DA Reception}\label{alg:rx}
 \footnotesize
 \begin{tabular}{@{}p{\columnwidth}@{}}
 \toprule
-\textbf{Public parameters:} Rate $k$, budget $R$, support $\mathcal I_{96}$, QPSK mask $Q$, Chu pilot bank $P=cv^{\mathrm T}$, validation thresholds $[\tau_l,\tau_h]$.\\
+\textbf{Inputs:} Image $\mathbf x$, nominal $\gamma_{\rm nom}$, public $(k,R,\mathcal I_k,P=cv^{\mathrm T},Q,\tau_l,\tau_h)$, gate policy $\pi$.\\
 \midrule
-\textbf{1. Transmit:} Encode $\mathbf x$ at $\gamma_{\rm nom}$; select $\mathcal I_k$, interleave, puncture $R$ tail slots ($i_q=15$), RMS-normalize, quantize 10-bit gain, and transmit $[P,Q\odot S_0]$.\\
-\textbf{2. Estimate:} Split $[Y_p,Y_d]$; fit scalar/WL pilot LS with $(R-1)$ and $(R-2)$ DOF; evaluate gate~\eqref{eq:gate} and $(1-g_{\WL})$-protected subband shrinkage.\\
-\textbf{3. Equalize:} Compute direct anchor $S_{\rm anchor}$ via~\eqref{eq:anchor}, apply 64-probe operator attention and zero-initialized residual~\eqref{eq:res}, and read out detached $\sigma_{bd}$.\\
-\textbf{4. Reconstruct:} Apply $Q^*$, restore gain, de-interleave to $z_0$; decode directly at $\alpha=0$ (\text{Ours}) or apply one optional LoRA pass at $\alpha=1$ (\text{+ Perc.\ LoRA}).\\
+\textbf{1. Transmit:} Encode $\mathbf x$ at $\gamma_{\rm nom}$; select $\mathcal I_k$, interleave, puncture $R$ tail slots, RMS-normalize with 10-bit gain header, and send $[P,Q\odot S_0]$.\\
+\textbf{2. Gate \& Smooth:} Fit pilot LS $(\hat h,h_p,h_i,\hat n_1,\hat n_2)$; compute $g_{\WL}$ via~\eqref{eq:gate}, set $g\leftarrow\pi(g_{\WL})$, and update $(1-g)$-weighted subband smoothing $h_b$.\\
+\textbf{3. Equalize \& Decode:} Evaluate $S_{\rm anchor}$ via~\eqref{eq:anchor}, apply 64-probe residual attention, unscramble $Q^*\odot\widehat S$, restore RMS gain, and decode $\hat{\mathbf x}$.\\
 \bottomrule
 \end{tabular}
 \end{algorithm}
 
+\section{Experimental Evaluation}
+\subsection{Fair training protocol, statistical unit, and operating boundary}
+All learned models initialize from DIV2K-pretrained SwinJSCC ($33.45\,$M parameters) and train on $15,500$ images strictly disjoint from the $48$ channel-ordering calibration images, the $500$ validation images (used for $\tau_l$ calibration and containing the $120$-image \texttt{val[100:220]} subset for $g^\star$), and all three held-out test sets (Kodak24 with $5$ channel draws/image; $256\times 256$ ImageNet-Ext200 and COCO-Val200 with $3$ draws/image, verified by pixel-hash audit). Each arm runs $2,200$ AdamW steps across three paired seeds ($20261234$--$20261236$, batch size $16$, bfloat16, $\approx 6$--$7.5\,$min/run on one NVIDIA A800 GPU) under random compositions of 3-tap fading ($p=0.45$), smooth $\tanh$/hinge-phase PA saturation ($p=0.45$), I/Q skew ($p=0.40$), and Gaussian/heavy-tailed noise over $[0.2,18.5]$~dB across $(k,R)\in\{32,64,96\}\times\{1,2,4,8\}$. All paired inference treats each test image (averaging channel draws and seeds within image) as the independent statistical unit, reporting pointwise 9,999-resample BCa 95\% confidence intervals (CIs), two-sided paired $t$-test $p$-values adjusted via Holm--Bonferroni within each prespecified contrast family ($285$ tests in the $2\times 2\times 2$ factorial of Fig.~\ref{fig:pilot_evidence}, $69$ tests in Experiment~A, and $22$ tests in Experiment~B), and per-seed sign counts.
+
+\begin{table*}[!t]
+\centering\scriptsize
+\caption{Primary PSNR (dB) benchmark at fixed frame length ($256$ symbols/subband, $k=32$, $R=4$; protected 10-bit gain header). Rows step from unscrambled Subband ICL across pilot banks to QPSK-scrambled Subband ICL and Gated WL-DA. Kodak24 cells show mean $\pm$ seed SD over three paired seeds; right four columns report external ImageNet-Ext200 and COCO-Val200 means on Rapp PA and I/Q imbalance (complete three-dataset five-link means are in Supplemental Table~S1).}\label{tab:main}
+\setlength{\tabcolsep}{2.0pt}\renewcommand{\arraystretch}{0.94}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lllccccccccc@{}}\toprule
+Receiver & Pilot & Scram. & AWGN & Rapp PA & Impuls. & I/Q Imb. & Stale CQI & ImgN PA & ImgN I/Q & COCO PA & COCO I/Q\\ \midrule
+Tuned Known-Gain Linear & Linear & -- & $28.25$ & $26.45$ & $27.81$ & $28.05$ & $25.84$ & -- & -- & -- & --\\
+SwinJSCC + LMMSE & 1-Ring ZC & No & $28.11$ & $26.01$ & $27.59$ & $26.75$ & $25.50$ & $24.95$ & $25.81$ & $24.12$ & $25.03$\\
+BPG + 5G NR (EVM-CQI) & Sounded & -- & $28.02$ & $27.05$ & $26.06$ & $27.38$ & $12.82$ & $25.56$ & $25.79$ & $23.90$ & $24.23$\\
+\midrule
+Subband ICL (Gaussian) & Gauss. & No & $28.14\pm0.02$ & $26.06\pm0.07$ & $27.75\pm0.02$ & $27.36\pm0.07$ & $25.36\pm0.01$ & $25.03$ & $26.36$ & $24.18$ & $25.46$\\
+Subband ICL (1-Ring ZC) & 1R-ZC & No & $28.16\pm0.02$ & $26.13\pm0.03$ & $27.79\pm0.02$ & $27.46\pm0.05$ & $25.50\pm0.00$ & $25.08$ & $26.46$ & $24.24$ & $25.57$\\
+Subband ICL (1-Ring Chu) & 1R-Chu & No & $28.18\pm0.01$ & $26.11\pm0.03$ & $27.81\pm0.00$ & $27.51\pm0.02$ & $25.51\pm0.02$ & $25.06$ & $26.53$ & $24.23$ & $25.63$\\
+Subband ICL (2-Ring Chu) & 2R-Chu & No & $28.20\pm0.02$ & $26.51\pm0.02$ & $27.82\pm0.01$ & $27.47\pm0.05$ & $25.51\pm0.02$ & $25.50$ & $26.49$ & $24.66$ & $25.59$\\
+Subband ICL (4-Ring Chu) & 4R-Chu & No & $28.19\pm0.02$ & $26.46\pm0.02$ & $27.82\pm0.02$ & $27.46\pm0.04$ & $25.51\pm0.02$ & $25.45$ & $26.47$ & $24.61$ & $25.57$\\
+\midrule
+Subband ICL (ZC + QPSK) & 1R-ZC & QPSK & $28.18\pm0.01$ & $26.18\pm0.05$ & $27.80\pm0.01$ & $27.67\pm0.04$ & $25.51\pm0.01$ & $25.14$ & $26.77$ & $24.29$ & $25.80$\\
+Subband ICL (4R + QPSK) & 4R-Chu & QPSK & $28.20\pm0.01$ & $26.50\pm0.02$ & $27.82\pm0.00$ & $27.72\pm0.05$ & $25.52\pm0.01$ & $25.51$ & $26.82$ & $24.65$ & $25.85$\\
+Trained Anchor-Only & 4R-Chu & QPSK & $28.10\pm0.00$ & $26.25\pm0.03$ & $27.58\pm0.01$ & $27.96\pm0.00$ & $25.46\pm0.01$ & $25.26$ & $27.08$ & $24.44$ & $26.12$\\
+WL-DA (1-Ring ZC + QPSK) & 1R-ZC & QPSK & $28.22\pm0.01$ & $26.45\pm0.00$ & $27.83\pm0.01$ & $27.77\pm0.03$ & $25.51\pm0.00$ & $25.45$ & $26.86$ & $24.61$ & $25.88$\\
+Gated WL-DA (4R + QPSK) & 4R-Chu & QPSK & $28.25\pm0.02$ & $26.57\pm0.03$ & $27.86\pm0.02$ & $27.82\pm0.02$ & $25.54\pm0.02$ & $25.62$ & $26.93$ & $24.76$ & $25.95$\\
+\bottomrule\end{tabular*}
+\end{table*}
+
 \begin{figure*}[t]
 \centering
 \includegraphics[width=\textwidth]{../figures/figA1_main_comparison.pdf}
-\caption{Kodak24 sweeps and cross-task results ($k=32$, $R=4$), comparing \text{Ours} against external \text{SwinJSCC} equalizers (\text{LMMSE} and \text{ICL}~\cite{hua2026icl}) and separated \text{BPG + 5G NR}. (a) AWGN channel (dashed stars show the unpiloted Official SwinJSCC reference across SNR). (b) Rapp SSPA + AM/PM across IBO at 12~dB SNR (\text{Pilot-CQI} digital suffers $100\%$ outage for $\mathrm{IBO}\le 2$~dB). (c) Middleton-A impulsive noise across SNR (inset magnifies analog JSCC separation at $4$--$8$~dB). (d) Held-out LPIPS-VGG on Kodak24 and (e) ImageNet-Ext200 Top-1 accuracy across all five channels (triangles mark off-scale digital cliff-outage endpoints; dots show three training seeds). (f) Paired Kodak24 $\Delta\mathrm{PSNR}$ matrix (\text{Ours} minus comparator, dB).}
+\caption{Kodak24 operating sweeps and digital cliff-outage boundary ($k=32$, $R=4$, $1.56\%$ pilot overhead). (a) AWGN SNR sweep (dashed stars show unpiloted $0\%$-overhead Official SwinJSCC). (b) Rapp PA across input back-off at 12~dB SNR (Pilot-CQI digital suffers $100\%$ outage for $\mathrm{IBO}\le 2$~dB). (c) Middleton-A impulsive noise across SNR. (d) Four-tap multipath fading at true 4~dB SNR across matched (4~dB) and stale ($7$--$16$~dB) nominal CQI.}
 \label{fig:main}
 \end{figure*}
 
-\section{Experimental Results and Factorial Attribution}
-\subsection{Training protocol and comparators}
-All models train on 15,500 images (disjoint from 500 validation images and held-out Kodak24, ImageNet-Ext200, and COCO-Val200, verified by pixel-hash audit; 5 channel draws/image on Kodak24 and 3 draws/image on external sets). Distortion models initialize from DIV2K-pretrained SwinJSCC ($33.45\,$M parameters) and run 2,200 AdamW updates per seed across three paired training seeds (batch size 16, mixed bfloat16, gradient clip 1.0, cosine decay from $2.8\times10^{-5}$ backbone / $3\times10^{-4}$ frontend to $3\times10^{-6}$, $\approx 5.7$--$7.5\,$min/run on one NVIDIA A800 GPU) minimizing $\mathcal L_{\rm pixel}+0.12[1-t/704]_+\mathcal L_{\rm sym}+0.06\mathcal L_{\rm unc}$ over random compositions of 3-tap fading ($p=0.45$), smooth $\tanh$/hinge-phase saturation ($p=0.45$), I/Q gain-shear skew ($p=0.40$, extended across $12$--$38$~dB IRR for \text{WL-DA (EB-Shrink)}), and Gaussian/heavy-tailed noise on $[0.2,18.5]$~dB ($25\%$ mismatched nominal SNR; $(k,R)\in\{32,64,96\}\times\{1,2,4,8\}$). Optional perceptual LoRA heads ($40.52\,$M parameters, frozen base) train for 1,600 updates ($\approx 4.4\,$min/run) with AlexNet LPIPS, holding LPIPS-VGG strictly out. Statistical inference treats each image (averaging draws and seeds within image) as the independent unit, reporting 9,999-resample BCa 95\% intervals and two-sided Holm--Bonferroni adjusted $p$-values.
+Table~\ref{tab:main} and Fig.~\ref{fig:main} summarize the baseline hierarchy and digital operating boundary. Separated \text{BPG + 5G NR (EVM-CQI)} (aided by a preceding CQI sounding block and $\pm 12$ LLR clipping; full policy breakdown and the $0.86$~dB five-step frozen AWGN framing cost decomposition from unpiloted $29.04$~dB Official SwinJSCC, partially offset by $+0.06$~dB multi-impairment recovery to leave a $0.79$~dB net gap, are in Supplemental Table~S2) excels in pixel PSNR on full-resolution Kodak24 when quasi-static CQI is accurate and LDPC decoding succeeds ($27.05$ vs.\ $26.57$~dB on Rapp PA, and $\ge 13$~dB AWGN in Fig.~\ref{fig:main}(a)). However, separated digital coding suffers $100\%$ cliff outage under stale-CQI multipath ($\ge 7$~dB nominal CQI in Fig.~\ref{fig:main}(d), where analog JSCC holds flat at $25.55$--$25.54$~dB), trails by $+1.80$--$3.33$~dB under impulsive noise (Fig.~\ref{fig:main}(c)), and trails \text{Gated WL-DA} across all five tested links on $256\times 256$ ImageNet-Ext200 and COCO-Val200 (while \text{Subband ICL (4R + QPSK)} leads \text{EVM-CQI} on four of five external links and trails by $0.06$~dB on ImageNet-Ext200 Rapp PA, $25.51$ vs.\ $25.56$~dB; Table~\ref{tab:main} and Supplemental Table~S6). Billing the 10-bit gain header in-band via $[32,10,12]$ Soft BCH ($5/256=1.953\%$ total non-payload slots, Supplemental Table~S3) incurs zero header errors on AWGN, Rapp PA, impulsive, and I/Q channels and reaches $25.512$~dB on 4~dB multipath fading (within $0.032$~dB of $25.544$~dB).
 
-\begin{table*}[!t]
-\centering\scriptsize
-\caption{Kodak24 PSNR (dB) at fixed frame length ($256$ symbols/subband, $k=32$, $R=4$). Analog rows share the SwinJSCC backbone and assume protected 10-bit frame-gain signaling (in-band Soft BCH is in Supplemental Table~S4); Known-Gain Linear rows supply true scalar subband gains under identical framing. Trained rows show mean $\pm$ sample SD over three seeds.}\label{tab:dist}
-\setlength{\tabcolsep}{2pt}\renewcommand{\arraystretch}{0.94}
-\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lccccc@{}}\toprule
-Receiver & AWGN (10 dB) & Rapp PA (12 dB) & Impulsive (8 dB) & I/Q Skew (10 dB) & Stale Fading (4 dB)\\ \midrule
-Known-Gain Linear (Official) & $28.181$ & $23.411$ & $27.292$ & $27.985$ & $22.373$\\
-SwinJSCC (Official + LMMSE) & $28.046$ & $22.276$ & $27.072$ & $27.237$ & $21.844$\\
-Known-Gain Linear (Tuned) & $28.246$ & $26.454$ & $27.813$ & $28.052$ & $25.844$\\
-SwinJSCC + LMMSE & $28.114$ & $26.011$ & $27.595$ & $26.755$ & $25.501$\\
-\midrule
-SwinJSCC + ICL (Gauss) & $28.136\pm0.017$ & $26.060\pm0.073$ & $27.750\pm0.018$ & $27.355\pm0.065$ & $25.356\pm0.009$\\
-SwinJSCC + ICL (ZC) & $28.160\pm0.016$ & $26.132\pm0.030$ & $27.790\pm0.017$ & $27.455\pm0.051$ & $25.500\pm0.004$\\
-ICL + Our Pilot & $28.197\pm0.007$ & $26.498\pm0.021$ & $27.818\pm0.001$ & $27.716\pm0.051$ & $25.524\pm0.011$\\
-Trained Anchor-Only & $28.098\pm0.004$ & $26.255\pm0.026$ & $27.580\pm0.007$ & $27.956\pm0.002$ & $25.459\pm0.007$\\
-WL-DA (1-Ring ZC) & $28.217\pm0.015$ & $26.454\pm0.002$ & $27.835\pm0.014$ & $27.768\pm0.028$ & $25.515\pm0.005$\\
-Ours & $28.245\pm0.021$ & $26.566\pm0.026$ & $27.858\pm0.018$ & $27.823\pm0.020$ & $25.544\pm0.017$\\
-\bottomrule\end{tabular*}
-\end{table*}
-
-Table~\ref{tab:dist} compares linear references knowing exact scalar subband gains (\text{Known-Gain Linear (Official)} and \text{Known-Gain Linear (Tuned)}) against un-finetuned \text{SwinJSCC (Official + LMMSE)}, domain-randomized \text{SwinJSCC + LMMSE}, an independently trained 3-seed \text{Trained Anchor-Only} control (zero symbol-residual parameters), SISO adaptations of MIMO ICL~\cite{hua2026icl} on the identical SwinJSCC backbone (\text{SwinJSCC + ICL (Gauss)}, \text{SwinJSCC + ICL (ZC)}, and matched-pilot/scrambler \text{ICL + Our Pilot}), our single-ring pilot ablation \text{WL-DA (1-Ring ZC)}, and the proposed receiver \text{Ours} (optional perceptual LoRA controls and the high-IRR \text{WL-DA (EB-Shrink)} refinement are detailed in Supplemental Tables~S1 and~S3). Note that \text{Known-Gain Linear (Tuned)} is a linear scalar reference rather than a nonlinear upper bound: \text{Ours} trails it by 0.23~dB under I/Q imbalance and 0.30~dB under stale-CQI multipath, but exceeds it by $+0.11$~dB under nonlinear Rapp PA; Table~\ref{tab:pa_laws} therefore adds a privileged \text{Bayes NL-Genie} that knows the exact PA law $f(u)$, frame RMS gain, and $N_0$, evaluating the posterior mean $\E[S\mid Y=y]$ under an i.i.d.\ $\CN(0,1)$ symbol prior via closed-form Bessel-$I_1/I_0$ azimuth integration and 64-node Gauss--Laguerre radial quadrature before fine-tuned SwinJSCC decoding. Training \text{Trained Anchor-Only} independently from the same DIV2K-pretrained SwinJSCC initialization stabilizes seed SD to $\le 0.026$~dB: the learned 64-probe residual adds $+0.31$~dB on Rapp PA (26.57 vs.\ 26.25~dB) and $+0.28$~dB under impulsive noise, whereas pure WL-DA anchoring scores $+0.13$~dB higher under memoryless linear-conjugate I/Q imbalance ($27.96$ vs.\ $27.82$~dB).
-
-\begin{table}[!t]
-\centering\scriptsize
-\caption{Top: Kodak24 BPG + 5G NR LDPC (outages enter means; Oracle MCS is non-causal). Bottom: Five-step telescoping 10~dB AWGN framing decomposition on frozen Official SwinJSCC (last column shows incremental $\Delta$ dB).}\label{tab:digital}
-\setlength{\tabcolsep}{1.2pt}\renewcommand{\arraystretch}{0.94}
-\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lcccc@{}}\toprule
-Channel & Policy / Framing Stage & PSNR & VGG & Out\% / $\Delta$\\ \midrule
-AWGN & Pilot-CQI & 28.37 & 0.434 & 0.0\\
-AWGN & EVM-CQI & 28.02 & 0.447 & 0.0\\
-AWGN & Oracle MCS & 28.71 & 0.419 & 0.0\\
-\midrule
-Rapp PA & Pilot-CQI & 12.82 & 0.855 & 100.0\\
-Rapp PA & EVM-CQI & 27.05 & 0.488 & 0.0\\
-Rapp PA & Oracle MCS & 28.01 & 0.447 & 0.0\\
-\midrule
-Impulsive & Pilot-CQI & 12.82 & 0.855 & 100.0\\
-Impulsive & EVM-CQI & 26.06 & 0.502 & 8.3\\
-Impulsive & Oracle MCS & 27.64 & 0.463 & 0.0\\
-\midrule
-I/Q Skew & Pilot-CQI & 27.48 & 0.469 & 0.0\\
-I/Q Skew & EVM-CQI & 27.38 & 0.473 & 0.0\\
-I/Q Skew & Oracle MCS & 27.87 & 0.453 & 0.0\\
-\midrule
-Fading & Pilot-CQI & 12.82 & 0.855 & 100.0\\
-Fading & EVM-CQI & 12.82 & 0.855 & 100.0\\
-Fading & Oracle MCS & 25.81 & 0.538 & 1.7\\
-\midrule
-AWGN & Step 0: Whole-img, unpiloted & 29.04 & -- & ref.\\
-AWGN & Step 1: Subband interleaving & 29.04 & -- & $-0.003$\\
-AWGN & Step 2: Per-tile RMS norm & 28.95 & -- & $-0.082$\\
-AWGN & Step 3: + 10-bit AGC quant. & 28.95 & -- & $+0.000$\\
-AWGN & Step 4: + 1.56\% puncturing (ZF) & 28.77 & -- & $-0.187$\\
-AWGN & Step 5: + Un-tuned LMMSE scale & 28.18 & -- & $-0.586$\\
-\bottomrule\end{tabular*}
-\end{table}
-
-\subsection{Digital baselines and AWGN framing cost decomposition}
-Comparing Table~\ref{tab:dist} and Table~\ref{tab:digital} highlights a clear operational boundary between separated digital coding and analog JSCC. In high-SNR or well-sounded regimes where quasi-static CQI is accurate (aided by a preceding sounding block) and LDPC decoding succeeds, \text{BPG + 5G NR (EVM-CQI)} with $\pm12$ LLR clipping achieves higher mean pixel PSNR than \text{Ours} on Kodak24 Rapp PA (27.05 vs.\ 26.57~dB, Holm $p=0.53$), across unseen Saleh ($+0.66$--$1.42$~dB over $\mathrm{IBO}\in\{0,1,3,6\}$~dB in Supplemental Table~S5), and on high-SNR AWGN ($\ge 13$~dB in Fig.~\ref{fig:main}(a), whereas \text{Ours} leads at 10~dB AWGN and under I/Q imbalance even with zero digital outage, and outperforms \text{EVM-CQI} across all five channels on $256\times256$ ImageNet-Ext200 and COCO-Val200 in Supplemental Table~S2). Conversely, \text{Ours} requires no sounding frame, achieves substantially lower LPIPS-VGG on Rapp PA (0.3799 vs.\ 0.4875), outperforms \text{EVM-CQI} by $+1.80$--$3.33$~dB across the impulsive-noise SNR sweep in Fig.~\ref{fig:main}(c) ($8.3\%$ outage at 8~dB for \text{EVM-CQI}, $100\%$ for \text{Pilot-CQI}, and $100\%$ for both causal policies under stale-CQI multipath), and leads in downstream Top-1 classification (Fig.~\ref{fig:main}(d)--(e)).
-
-The bottom block of Table~\ref{tab:digital} decomposes the $0.79$~dB 10~dB AWGN gap between unpiloted \text{Official SwinJSCC} (29.04~dB) and \text{Ours} (28.25~dB) across all five framing transitions on frozen official weights (totaling $0.86$~dB, to $28.18$~dB). Subband interleaving ($-0.003$~dB) and 10-bit AGC quantization ($+0.000$~dB) incur negligible measured PSNR change. Per-tile $16\times16$ RMS normalization costs $0.08$~dB on multi-tile Kodak24 by flattening spatial power across textured and smooth tiles ($0.000$~dB on single-tile $256\times256$ external sets), while 1.56\% tail puncturing ($i_q=15$) costs $0.19$~dB. The final $0.59$~dB drop on frozen official weights stems from feeding LMMSE-scaled latents $y/(1+N_0)$ into an un-adapted decoder; multi-impairment fine-tuning (\text{Ours}, $28.25$~dB) recovers $+0.06$~dB of this gap while trading pure-AWGN specialization for multi-channel robustness. Whole-image AWGN controls reach $28.84$~dB under ZF and $28.09$~dB under LMMSE on official weights, but drop to $28.03$~dB ($-0.22$~dB below tile normalization) on tile-trained \text{Ours}.
-
+\subsection{Three-step component attribution and scrambling diagnostic}
 \begin{figure*}[t]
 \centering
 \includegraphics[width=\textwidth]{../figures/figA2_ci_and_probe_ablation.pdf}
-\caption{Mechanism verification. (a) Proposition~1 LS gain MSE versus empirical Kodak24 PSNR across five radial AM/PM PA laws ordered by saturation knee sharpness ($\mathrm{IBO}=1$~dB, 12~dB SNR; excluding the zero-AM/PM pure-clipper control in Table~\ref{tab:pa_laws}), alongside the four-ring probe constellation and outer AM/PM knee zone ($r\ge 1$). (b) Kodak24 $2\times 2\times 2$ factorial paired 95\% BCa effects under Rapp PA and I/Q imbalance. (c) Independently trained, pilot-matched single-carrier and multicarrier OFDM comparison ($16$~dB baseline floor; dots show three seeds and red arrows mark high-PAPR pilot collapse).}
-\label{fig:probes}
+\caption{Three-step conditional attribution at fixed rate and pilot budget ($k=32$, $R=4$) across Kodak24, ImageNet-Ext200, and COCO-Val200. (a) Four-ring Chu minus single-ring ZC in Subband ICL without payload scrambling. (b) QPSK scrambling minus no scrambling in Subband ICL with fixed four-ring Chu pilots. (c) Gated WL-DA minus Subband ICL with matched four-ring Chu pilots and QPSK scrambling. Points show paired image-level means; bars are pointwise 95\% BCa intervals; filled symbols denote two-sided Holm-adjusted $p<0.05$ within the factorial contrast family. (d) Fraction of Kodak24 frames activating conjugate compensation ($g_{\WL}>0$) in matched WL-DA receivers with and without QPSK payload rotation.}
+\label{fig:pilot_evidence}
 \end{figure*}
+
+Following the step-by-step decomposition in Table~\ref{tab:main} and Fig.~\ref{fig:pilot_evidence}, we first hold the Subband ICL architecture fixed without scrambling and change only the pilot bank (Fig.~\ref{fig:pilot_evidence}(a)). Upgrading \text{1-Ring ZC} to \text{4-Ring 2D Chu} yields positive mean PSNR gains across all $15$ dataset--channel cells, with $9/15$ passing Holm correction at $0.05$: gains concentrate on nonlinear Rapp PA ($+0.327$, $+0.377$, and $+0.373$~dB on Kodak24, ImageNet-Ext200, and COCO-Val200; $3/3$ seeds on every dataset), with modest $+0.027$--$0.040$~dB improvements on AWGN and impulsive noise and no statistically significant pilot-only change under I/Q imbalance or stale-CQI multipath (which we do not interpret as formal equivalence). Relative to frame-normalized \text{Subband ICL (Gaussian)}, unscrambled four-ring Chu improves Rapp PA mean PSNR by $0.40$--$0.44$~dB across the three datasets, reflecting the combined deterministic pilot bank and fixed per-subband energy allocation.
+
+Next, holding the four-ring Chu bank fixed in Subband ICL and enabling unitary QPSK payload rotation (Fig.~\ref{fig:pilot_evidence}(b)) delivers $+0.252$, $+0.348$, and $+0.273$~dB under I/Q imbalance ($3/3$ datasets Holm-significant) plus $+0.039$--$0.052$~dB on Rapp PA. Across the four $2\times 2$ ICL combinations ($\{\text{ZC},\text{4-Ring Chu}\}\times\{\text{Raw},\text{QPSK}\}$), \text{Subband ICL (4R + QPSK)} achieves the highest cell mean in $11/15$ dataset--channel cells and trails the cell leader by at most $0.0203$~dB in the remaining four cells as a post-hoc summary of cross-impairment balance. Fig.~\ref{fig:pilot_evidence}(d) explains why payload rotation stabilizes improper-channel detection: on Kodak24, enabling QPSK rotation cuts positive WL-DA gate activation ($g_{\WL}>0$) from $38.29\%\to 0.28\%$ on AWGN, $5.83\%\to 0.00\%$ on Rapp PA, $38.10\%\to 0.93\%$ on impulsive noise, and $37.08\%\to 1.71\%$ on stale-CQI fading, while maintaining $100\%$ activation at the nominal I/Q imbalance point. Finally, with four-ring Chu pilots and QPSK rotation matched (Fig.~\ref{fig:pilot_evidence}(c)), \text{Gated WL-DA} adds $+0.049$--$0.056$~dB on AWGN, $+0.068$--$0.113$~dB on Rapp PA ($+0.068$~dB on Kodak24), $+0.039$--$0.051$~dB on impulsive noise, and $+0.104$--$0.112$~dB on I/Q imbalance ($+0.107$~dB on Kodak24) across all three datasets ($14/15$ cells Holm-significant; Kodak24 stale-CQI multipath is non-significant at $+0.020$~dB). Compared with independently trained \text{Trained Anchor-Only} ($26.25$~dB on Kodak Rapp PA), WL-DA's 64-probe residual adds $+0.31$~dB on PA and $+0.28$~dB on impulsive noise, whereas pure WL-DA anchoring scores $0.13$~dB higher on memoryless linear I/Q skew.
 
 \begin{table*}[!t]
 \centering\scriptsize
-\caption{Full $2\times 2\times 2$ factorial decomposition ($\{\text{1-Ring ZC}, \text{2D Chu-4Ring}\}\times\{\text{Unscrambled}, \text{QPSK Scrambled}\}\times\{\text{ICL}, \text{WL-DA}\}$, three seeds per cell). Last column gives clean AWGN WL-gate false-activation rate (top) or ImageNet-Ext200 Holm-adjusted $p$ for the channel labeled in each row (bottom; complete three-dataset five-channel cell means are in Supplemental Table~S1).}\label{tab:factorial}
-\setlength{\tabcolsep}{2.5pt}\renewcommand{\arraystretch}{0.97}
-\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lllccccc@{}}\toprule
-Receiver & Pilot Bank & Scram. & Kodak PA & Kodak I/Q & ImageNet PA & ImageNet I/Q & AWGN Gate / Holm $p$\\ \midrule
-ICL & 1-Ring ZC & No & $26.132\pm0.030$ & $27.455\pm0.051$ & $25.076\pm0.010$ & $26.458\pm0.084$ & --\\
-ICL & 1-Ring ZC & QPSK & $26.182\pm0.053$ & $27.671\pm0.043$ & $25.138\pm0.048$ & $26.770\pm0.038$ & --\\
-ICL & 2D Chu-4Ring & No & $26.459\pm0.018$ & $27.464\pm0.042$ & $25.453\pm0.010$ & $26.472\pm0.039$ & --\\
-ICL & 2D Chu-4Ring & QPSK & $26.498\pm0.021$ & $27.716\pm0.051$ & $25.505\pm0.010$ & $26.820\pm0.049$ & --\\
+\caption{Experiment~A: Unscrambled Subband ICL across matched 0~dB-PAPR, $\kappa(G)=1$ 2D Chu pilot banks ($R=4$, total subband energy $4$). Top block reports waveform properties ($\max|p_m|^2$, column PAPR / $\kappa(G)$, and analytical Rapp PA Bussgang $\mathrm{Bias}^2$ / nonlinear pilot pseudo-conjugate $|\hat h_{\rm conj}|$) alongside three-seed PSNR (dB) and Kodak24 pre-decoder symbol MSE. Bottom block reports paired image-level contrasts (pointwise 95\% BCa intervals, two-sided Holm-adjusted $p$ over the 69-test Experiment~A family, positive seed count, and $\Delta\mathrm{SymMSE}$).}\label{tab:expa_core}
+\setlength{\tabcolsep}{2.0pt}\renewcommand{\arraystretch}{0.94}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llccccccc@{}}\toprule
+Pilot Bank & $\max|p_m|^2$ & PAPR / $\kappa(G)$ & Bias$^2$ / $|\hat h_{\rm c}|$ & Kodak24 PA & Kodak MSE & ImgNet200 PA & COCO200 PA & ImgNet200 I/Q\\ \midrule
+1-Ring 2D Chu & 1.00 & 0.00 / 1.00 & 0.0381 / 0.000 & $26.106\pm0.028$ & 0.2715 & $25.057\pm0.021$ & $24.232\pm0.020$ & $26.527\pm0.033$\\
+2-Ring 2D Chu (2+2) & 1.70 & 0.00 / 1.00 & 0.0024 / 0.000 & $26.512\pm0.019$ & 0.2485 & $25.502\pm0.012$ & $24.661\pm0.009$ & $26.494\pm0.073$\\
+4-Ring 2D Chu & 1.96 & 0.00 / 1.00 & 0.0036 / 0.151 & $26.459\pm0.018$ & 0.2499 & $25.453\pm0.010$ & $24.611\pm0.011$ & $26.472\pm0.039$\\
+1-Ring ZC & 1.00 & 6.02 / 6.47 & 0.0381 / 0.648 & $26.132\pm0.030$ & 0.2698 & $25.076\pm0.010$ & $24.238\pm0.011$ & $26.458\pm0.084$\\
 \midrule
-WL-DA & 1-Ring ZC & No & $26.427\pm0.107$ & $27.789\pm0.047$ & $25.414\pm0.108$ & $26.840\pm0.049$ & --\\
-WL-DA & 1-Ring ZC & QPSK & $26.454\pm0.002$ & $27.768\pm0.028$ & $25.451\pm0.014$ & $26.863\pm0.026$ & --\\
-WL-DA & 2D Chu-4Ring & No & $26.549\pm0.023$ & $27.856\pm0.108$ & $25.592\pm0.029$ & $26.912\pm0.130$ & 38.3\%\\
-WL-DA & 2D Chu-4Ring & QPSK & $26.566\pm0.026$ & $27.823\pm0.020$ & $25.618\pm0.027$ & $26.931\pm0.015$ & 0.3\%\\
+\textbf{Dataset (Link)} & \textbf{Contrast Pair} & $\boldsymbol{\Delta}$\textbf{PSNR} & \textbf{95\% BCa CI} & $\boldsymbol{p_{\rm Holm}}$ & \textbf{Seeds} & $\boldsymbol{\Delta}$\textbf{SymMSE} &  & \\
 \midrule
-\multicolumn{3}{@{}l}{Pilot $|$ Raw ICL ($4\text{R}-\text{ZC}$)} & $+0.327$ & $+0.009$ & $+0.377$ & $+0.013$ & PA: $3.84\times10^{-68}$\\
-\multicolumn{3}{@{}l}{Pilot $|$ Scram ICL ($4\text{R}-\text{ZC}$)} & $+0.316$ & $+0.045$ & $+0.367$ & $+0.049$ & PA: $1.11\times10^{-72}$\\
-\multicolumn{3}{@{}l}{Scram $|$ Chu4 ICL ($\text{QPSK}-\text{No}$)} & $+0.039$ & $+0.252$ & $+0.052$ & $+0.348$ & I/Q: $2.35\times10^{-11}$\\
-\multicolumn{3}{@{}l}{Pilot $|$ Scram WL-DA ($4\text{R}-\text{ZC}$)} & $+0.112$ & $+0.055$ & $+0.166$ & $+0.068$ & PA: $2.69\times10^{-27}$\\
-\multicolumn{3}{@{}l}{Receiver $|$ Matched ($\text{Ours}-\text{ICL}$)} & $+0.068$ & $+0.107$ & $+0.113$ & $+0.112$ & I/Q: $6.33\times10^{-43}$\\
+Kodak24 (Rapp PA) & 4-Ring $-$ 1-Ring Chu & $+0.354$ & $[+0.311,+0.415]$ & $1.38\times10^{-10}$ & 3/3 & $-0.0216$ & -- & --\\
+Kodak24 (Rapp PA) & 2-Ring $-$ 1-Ring Chu & $+0.406$ & $[+0.355,+0.483]$ & $5.16\times10^{-10}$ & 3/3 & $-0.0230$ & -- & --\\
+Kodak24 (Rapp PA) & 4-Ring $-$ 2-Ring Chu & $-0.052$ & $[-0.072,-0.042]$ & $9.37\times10^{-6}$ & 0/3 & $+0.0014$ & -- & --\\
+ImgNet200 (Rapp PA) & 4-Ring $-$ 1-Ring Chu & $+0.396$ & $[+0.369,+0.427]$ & $2.48\times10^{-66}$ & 3/3 & $-0.0223$ & -- & --\\
+ImgNet200 (Rapp PA) & 2-Ring $-$ 1-Ring Chu & $+0.445$ & $[+0.416,+0.478]$ & $3.83\times10^{-70}$ & 3/3 & $-0.0239$ & -- & --\\
+ImgNet200 (Rapp PA) & 4-Ring $-$ 2-Ring Chu & $-0.049$ & $[-0.055,-0.044]$ & $7.21\times10^{-41}$ & 0/3 & $+0.0016$ & -- & --\\
+COCO200 (Rapp PA) & 4-Ring $-$ 1-Ring Chu & $+0.378$ & $[+0.359,+0.399]$ & $8.50\times10^{-89}$ & 3/3 & $-0.0230$ & -- & --\\
+COCO200 (Rapp PA) & 2-Ring $-$ 1-Ring Chu & $+0.429$ & $[+0.407,+0.452]$ & $4.80\times10^{-90}$ & 3/3 & $-0.0245$ & -- & --\\
+COCO200 (Rapp PA) & 4-Ring $-$ 2-Ring Chu & $-0.050$ & $[-0.056,-0.046]$ & $7.81\times10^{-46}$ & 0/3 & $+0.0015$ & -- & --\\
+ImgNet200 (I/Q Imb.) & 4-Ring $-$ 1-Ring Chu & $-0.055$ & $[-0.076,-0.040]$ & $2.57\times10^{-7}$ & 0/3 & $+0.0027$ & -- & --\\
+ImgNet200 (I/Q Imb.) & 2-Ring $-$ 1-Ring Chu & $-0.033$ & $[-0.048,-0.020]$ & $3.43\times10^{-4}$ & 1/3 & $+0.0028$ & -- & --\\
+ImgNet200 (I/Q Imb.) & 4-Ring $-$ 2-Ring Chu & $-0.022$ & $[-0.034,-0.014]$ & $4.22\times10^{-4}$ & 1/3 & $-0.0001$ & -- & --\\
 \bottomrule\end{tabular*}
 \end{table*}
 
-\subsection{2$\times$2$\times$2 factorial attribution: pilots versus scrambling}
-Because \text{ICL + Our Pilot} upgrades \text{SwinJSCC + ICL (ZC)} in both pilot bank and payload scrambling, Table~\ref{tab:factorial} and Fig.~\ref{fig:probes}(b) evaluate all eight cells of $\{\text{1-Ring ZC}, \text{2D Chu-4Ring}\}\times\{\text{Unscrambled}, \text{QPSK Scrambled}\}\times\{\text{ICL}, \text{WL-DA}\}$ (note that \text{2D Chu-4Ring} versus \text{1-Ring ZC} tests four-ring conjugate-orthogonal Chu probing as a unit; Table~\ref{tab:ofdm}'s \text{1-Ring 2D Chu} isolates ring count alone):
+\begin{table*}[!t]
+\centering\scriptsize
+\caption{Proposition~1 Bussgang squared bias ($\mathrm{IBO}=1$~dB, 256-node Gauss--Laguerre quadrature) versus empirical multi-ring PSNR response across six PA laws at 12~dB SNR. Middle columns report unscrambled Subband ICL with matched 1-, 2-, and 4-ring 2D Chu pilots on Kodak24 and $\Delta_{4\text{R}-1\text{R}}^{\rm ImgN}$ on ImageNet-Ext200; right two columns show scrambled Gated WL-DA ($\text{4R-Chu}-\text{1R-ZC}$) and the privileged Bayes NL-Genie.}\label{tab:pa_laws}
+\setlength{\tabcolsep}{2.0pt}\renewcommand{\arraystretch}{0.94}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lccccccccccc@{}}\toprule
+PA Family ($\mathrm{IBO}=1$~dB) & 1R Bias$^2$ & 2R Bias$^2$ & 4R Bias$^2$ & ICL 1R & ICL 2R & ICL 4R & $\Delta_{4-1}^{\rm Kod}$ & $\Delta_{4-2}^{\rm Kod}$ & $\Delta_{4-1}^{\rm ImgN}$ & $\Delta_{\rm WLDA}$ & NL-Genie\\ \midrule
+Normalized Saleh TWT & 0.0110 & 0.0009 & 0.0013 & $25.04$ & $25.02$ & $25.02$ & $-0.02$ & $-0.01$ & $-0.02$ & $-0.01$ & 25.23\\
+Rapp SSPA ($p=1$, soft) + AM/PM & 0.0121 & 0.0011 & 0.0016 & $26.66$ & $26.76$ & $26.75$ & $+0.09$ & $-0.01$ & -- & $-0.01$ & 26.93\\
+Rapp SSPA ($p=2$, baseline) + AM/PM & 0.0381 & 0.0024 & 0.0036 & $26.11$ & $26.51$ & $26.46$ & $+0.35$ & $-0.05$ & $+0.40$ & $+0.11$ & 26.85\\
+Rapp SSPA ($p=4$, sharp) + AM/PM & 0.1001 & 0.0102 & 0.0052 & $25.12$ & $26.25$ & $26.12$ & $+1.00$ & $-0.13$ & -- & $+0.58$ & 26.60\\
+Soft Envelope Limiter + AM/PM & 0.1826 & 0.0134 & 0.0088 & $24.26$ & $26.24$ & $26.08$ & $+1.82$ & $-0.16$ & $+1.94$ & $+1.92$ & 26.42\\
+Pure AM/AM Clipper (0 AM/PM) & 0.0297 & 0.0030 & 0.0055 & $27.17$ & $27.18$ & $27.17$ & $+0.00$ & $-0.01$ & $-0.01$ & $+0.03$ & 27.19\\
+\bottomrule\end{tabular*}
+\end{table*}
+
+\subsection{Experiment A: 1-, 2-, and 4-ring 2D Chu controls and PA boundaries}
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{../figures/figA3_uncertainty_and_operator_pca.pdf}
+\caption{Experiment~A and Proposition~1 PA knee boundary in unscrambled Subband ICL ($R=4$, three paired seeds per pilot bank). (a) Analytical Proposition~1 Bussgang LS gain MSE at 12~dB SNR ($\mathrm{IBO}=1$~dB) across increasing PA knee sharpness, with polar multi-ring constellation inset. (b) Kodak24 unscrambled Subband ICL PSNR across five AM/PM PA laws and the zero-AM/PM pure-clipper control (right of dashed divider). (c) Paired image-level 95\% BCa intervals for $4$-ring minus $1$-ring Chu (blue circles) and $2$-ring minus $1$-ring Chu (teal squares) across Kodak24, ImageNet-Ext200, and COCO-Val200 (filled markers: Holm $p<0.05$).}
+\label{fig:expa}
+\end{figure*}
+
+Because upgrading \text{1-Ring ZC} to \text{4-Ring 2D Chu} simultaneously alters radial amplitudes, inter-subband Chu phasing, and $\kappa(G)$ ($6.47\to 1.00$), Experiment~A (Table~\ref{tab:expa_core} and Fig.~\ref{fig:expa}) trains six new provenance-matched unscrambled Subband ICL checkpoints for \text{1-Ring 2D Chu} and \text{2-Ring 2D Chu (2+2)}, holding $0$~dB column PAPR, $\kappa(G)=1$, and subband pilot energy $E_p=4$ strictly identical across $1$, $2$, and $4$ rings:
 \begin{enumerate}
-\item \emph{Nonlinear PA compression is driven primarily by the four-ring pilot bank:} Holding scrambling off, upgrading \text{1-Ring ZC} to \text{2D Chu-4Ring} lifts \text{ICL} on Rapp PA by $+0.33$~dB on Kodak24 and $+0.38$~dB on ImageNet-Ext200 ($89.4\%$ and $87.8\%$ of the total gain from raw ZC ICL to \text{ICL + Our Pilot}; Holm $p<10^{-10}$), whereas QPSK scrambling alone adds $\approx 0.05$--$0.06$~dB (global Kodak PA and I/Q scrambling main effects have Holm $p=0.085/0.134$). Within \text{WL-DA}, four-ring probing adds $+0.11$~dB on Kodak24 ($+0.17$~dB on ImageNet-Ext200); its smaller gap relative to \text{ICL} may reflect \text{WL-DA}'s explicit subband payload-energy token $\langle|y_{bd}|^2\rangle_d$, which partially infers compression under unit-ring probes.
-\item \emph{Quadrature I/Q imbalance and clean-link gate stability:} Without scrambling, noncircular image latents falsely trigger the WL gate on $38.3\%$ of clean AWGN frames ($9.0\%$ saturation) versus $0.28\%$ ($0.00\%$ proper-channel saturation) with QPSK scrambling. Under I/Q imbalance, QPSK scrambling adds $+0.25$~dB within \text{ICL + Our Pilot} ($+0.35$~dB on ImageNet-Ext200, Holm $p<10^{-6}$), while upgrading scrambled \text{ICL} from \text{1-Ring ZC} to \text{2D Chu-4Ring} adds $+0.045$--$0.050$~dB (ImageNet Holm $p<10^{-6}$). Within four-ring \text{WL-DA}, no statistically significant mean Kodak I/Q-imbalance PSNR change is detected ($-0.033$~dB, Holm $p=1$), while seed-to-seed SD drops fivefold ($0.108\to 0.020$~dB).
-\item \emph{Receiver effect:} With pilots and scrambling identically matched, \text{Ours} outperforms \text{ICL + Our Pilot} across AWGN, Rapp PA, impulsive noise, and I/Q imbalance on all three datasets ($+0.068$~dB on Kodak PA, $+0.107$~dB under I/Q imbalance, Holm $p\le 0.011$; under the factorial Holm family on stale-CQI multipath, no significant difference is detected on 24-image Kodak at $p=1.00$, whereas 200-image ImageNet gains $+0.030$~dB at $p=3.1\times10^{-4}$).
+\item \emph{Multi-amplitude probing drives the PA gain:} On Rapp PA, \text{1-Ring 2D Chu} drops right back to \text{1-Ring ZC} across all three datasets ($26.106$ vs.\ $26.132$~dB on Kodak24; $25.057$ vs.\ $25.076$~dB on ImageNet-Ext200; $24.232$ vs.\ $24.238$~dB on COCO-Val200), confirming that $\kappa(G)=1$ and Chu phasing alone do not improve single-carrier PA equalization. Adding outer drive levels lifts \text{4-Ring 2D Chu} over \text{1-Ring 2D Chu} by $+0.354$, $+0.396$, and $+0.378$~dB across the three datasets ($3/3$ seeds, Holm $p\le 1.4\times 10^{-10}$), accompanied by a consistent pre-decoder symbol MSE reduction ($\Delta\mathrm{SymMSE}=-0.0216$ to $-0.0230$).
+\item \emph{Why $2+2$ two-ring Chu slightly edges out four-ring Chu on PA:} Within the feasible $u_4\le 2$ family, \text{2-Ring 2D Chu (2+2)} gains $+0.406$ and $+0.445$~dB over \text{1-Ring 2D Chu} on Kodak24 and ImageNet-Ext200, edging out \text{4-Ring 2D Chu} by $0.049$--$0.052$~dB on Rapp PA ($0.160$~dB on SEL). Table~\ref{tab:expa_core} suggests a plausible analytical explanation (though ring radii and phases vary together and are not isolated separately): two-ring quadrature pairing $(r_1,jr_1,r_2,jr_2)$ already cuts Rapp Bussgang $\mathrm{Bias}^2$ $15\times$ ($0.0381\to 0.0024$) while cancelling nonlinear radial-PA pilot pseudo-conjugate projection identically ($|\hat h_{\rm conj}|=0.000$ vs.\ $0.151$ for four distinct radii). Conversely, under unscrambled I/Q imbalance, \text{1-Ring 2D Chu} scores $0.033$--$0.055$~dB higher than two- and four-ring banks because every pilot slot probes the linear conjugate channel at uniform unit modulus.
+\item \emph{PA response boundary:} Across Table~\ref{tab:pa_laws} and Fig.~\ref{fig:expa}(a)--(c), multi-ring benefits track Proposition~1 closely. On smooth low-knee normalized Saleh TWT (Supplemental Table~S4), unit-ring bias ($0.0110$) already lies below the 12~dB pilot noise floor $N_0/4=0.0158$, and $4$-ring minus $1$-ring Chu is $-0.018$~dB on Kodak24 ($p_{\rm Holm}=1$) and a tiny $-0.020$~dB loss on 200-image ImageNet-Ext200 ($p_{\rm Holm}=0.0456$). On the zero-AM/PM pure clipper, frame RMS normalization absorbs scalar attenuation ($\Delta_{4-1}=+0.004$~dB on Kodak24; $-0.012$~dB, $p_{\rm Holm}=0.0259$, on ImageNet-Ext200). As AM/PM saturation knees sharpen across Rapp $p=1\to 2\to 4\to\text{SoftLimiter}$, $4$-ring minus $1$-ring Chu scales monotonically from $+0.088\to +0.354\to +1.001\to +1.82$~dB on Kodak24 ($+1.94$~dB on ImageNet-Ext200 SoftLimiter; $+1.92$ and $+2.02$~dB at 12 and 18~dB SNR in Gated WL-DA). Thus multi-amplitude pilot design is specifically an \emph{AM/PM saturation-knee} mechanism rather than a universal PA gain.
 \end{enumerate}
 
 \begin{table*}[!t]
 \centering\scriptsize
-\caption{Analytical Bussgang gain bias/MSE (Proposition~1, $\mathrm{IBO}=1$~dB) versus empirical Kodak24 multi-ring PSNR advantage across six PA laws. Sharp AM/PM saturation knees produce large single-ring bias and up to $+2.02$~dB four-ring gain, whereas smooth low-knee Saleh has minimal single-ring bias.}\label{tab:pa_laws}
-\setlength{\tabcolsep}{2pt}\renewcommand{\arraystretch}{0.94}
+\caption{Experiment~B: Zero-retraining causal gate intervention on frozen three-seed Gated WL-DA checkpoints ($\alpha=0$), overriding $g$ after~\eqref{eq:gate} and before subband smoothing ($g^\star=0.2100$ selected on val[100:220], 120 validation images; No-Sm.\ locks $\lambda\equiv 0$). $p_{\rm Holm}$ adjusts over the prespecified 22-test Experiment~B family (10 core cells, IRR $20$--$32$~dB, and 8 compound cells in Table~\ref{tab:expb_comp}); $^\dagger$exploratory IRR 36~dB and equal-weight five-link mixtures report pointwise 95\% BCa intervals without familywise $p$-values.}\label{tab:expb_core}
+\setlength{\tabcolsep}{2.0pt}\renewcommand{\arraystretch}{0.94}
 \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lcccccccccc@{}}\toprule
-PA Family ($\mathrm{IBO}=1$~dB) & ZC Bias$^2$ & 4R Bias$^2$ & ZC MSE & 4R MSE & Ours & WL-DA (1R-ZC) & $\Delta_{\rm WLDA}^{12\rm dB}$ & $\Delta_{\rm ICL}^{12\rm dB}$ & $\Delta_{\rm WLDA}^{18\rm dB}$ & NL-Genie\\ \midrule
-Normalized Saleh TWT & 0.0110 & 0.0013 & 0.0268 & 0.0171 & $25.09\pm0.05$ & $25.10\pm0.03$ & $-0.01$ & $-0.07$ & $-0.03$ & 25.23\\
-Rapp SSPA ($p=1$, soft) + AM/PM & 0.0121 & 0.0016 & 0.0279 & 0.0174 & $26.77\pm0.02$ & $26.79\pm0.01$ & $-0.01$ & $+0.06$ & $+0.03$ & 26.93\\
-Rapp SSPA ($p=2$, baseline) + AM/PM & 0.0381 & 0.0036 & 0.0538 & 0.0193 & $26.57\pm0.03$ & $26.45\pm0.00$ & $+0.11$ & $+0.32$ & $+0.17$ & 26.85\\
-Rapp SSPA ($p=4$, sharp) + AM/PM & 0.1001 & 0.0052 & 0.1159 & 0.0210 & $26.20\pm0.03$ & $25.62\pm0.02$ & $+0.58$ & $+0.96$ & $+0.65$ & 26.60\\
-Soft Envelope Limiter + AM/PM & 0.1826 & 0.0088 & 0.1984 & 0.0246 & $26.21\pm0.02$ & $24.29\pm0.06$ & $+1.92$ & $+1.80$ & $+2.02$ & 26.42\\
-Pure AM/AM Clipper (0 AM/PM) & 0.0297 & 0.0055 & 0.0454 & 0.0213 & $27.11\pm0.02$ & $27.09\pm0.02$ & $+0.03$ & $-0.02$ & $+0.09$ & 27.19\\
+Condition & $\bar g_{\rm WL}$ ($g>0$) & $\bar\lambda$ & Adaptive & $g=0$ & $g=1$ & $g^\star=0.21$ & No-Sm. & SymMSE (Ad/$g^\star$) & $\Delta(\text{Ad}-g^\star)$ [95\% BCa] & $p_{\rm Holm}$\\ \midrule
+AWGN (10 dB) & 0.000 (0.3\%) & 1.00 & $28.245$ & $28.245$ & $27.477$ & $28.229$ & $28.208$ & 0.1097/0.1118 & $+0.017$ $[+0.014,+0.023]$ & $4.34\times10^{-7}$\\
+Rapp PA (12 dB) & 0.000 (0.0\%) & 1.00 & $26.566$ & $26.566$ & $25.678$ & $26.558$ & $26.532$ & 0.2457/0.2460 & $+0.008$ $[+0.005,+0.017]$ & 0.0131\\
+Impulsive (8 dB) & 0.002 (0.9\%) & 1.00 & $27.858$ & $27.858$ & $27.191$ & $27.842$ & $27.816$ & 0.1445/0.1469 & $+0.016$ $[+0.012,+0.025]$ & $6.88\times10^{-5}$\\
+I/Q Imbal. (10 dB) & 1.000 (100.0\%) & 0.00 & $27.823$ & $27.429$ & $27.823$ & $27.528$ & $27.823$ & 0.1516/0.1790 & $+0.295$ $[+0.267,+0.324]$ & $6.17\times10^{-15}$\\
+Stale Fading (4 dB) & 0.002 (1.7\%) & 1.00 & $25.544$ & $25.544$ & $23.962$ & $25.506$ & $25.391$ & 0.4418/0.4431 & $+0.037$ $[+0.032,+0.044]$ & $1.23\times10^{-10}$\\
+\midrule
+I/Q IRR 20 dB & 1.000 (100.0\%) & 0.00 & $28.057$ & $27.849$ & $28.057$ & $27.930$ & $28.057$ & 0.1272/0.1382 & $+0.127$ $[+0.113,+0.141]$ & $1.75\times10^{-13}$\\
+I/Q IRR 24 dB & 0.837 (99.7\%) & 0.16 & $28.027$ & $27.901$ & $27.977$ & $27.979$ & $28.037$ & 0.1298/0.1335 & $+0.048$ $[+0.034,+0.059]$ & $6.61\times10^{-7}$\\
+I/Q IRR 28 dB & 0.259 (75.7\%) & 0.74 & $27.990$ & $27.921$ & $27.800$ & $27.998$ & $28.081$ & 0.1323/0.1317 & $-0.008$ $[-0.015,-0.001]$ & 0.0265\\
+I/Q IRR 32 dB & 0.036 (23.8\%) & 0.96 & $27.941$ & $27.930$ & $27.624$ & $28.005$ & $28.089$ & 0.1356/0.1310 & $-0.064$ $[-0.073,-0.053]$ & $1.01\times10^{-10}$\\
+I/Q IRR 36 dB & 0.004 (3.6\%) & 1.00 & $27.934$ & $27.933$ & $27.493$ & $28.007$ & $28.092$ & 0.1360/0.1308 & $-0.073$ $[-0.083,-0.062]$ & --$^\dagger$\\
+\midrule
+ImgNet200 Rapp PA & 0.000 (0.0\%) & 1.00 & $25.618$ & $25.618$ & $24.615$ & $25.609$ & -- & 0.2448/0.2451 & $+0.009$ $[+0.007,+0.011]$ & $1.26\times10^{-17}$\\
+ImgNet200 I/Q Imbal. & 1.000 (100.0\%) & 0.00 & $26.931$ & $26.460$ & $26.931$ & $26.579$ & -- & 0.1514/0.1786 & $+0.353$ $[+0.336,+0.370]$ & $2.83\times10^{-98}$\\
+ImgNet200 Stale Fading & 0.006 (4.8\%) & 0.99 & $24.389$ & $24.391$ & $22.674$ & $24.350$ & -- & 0.4402/0.4418 & $+0.039$ $[+0.034,+0.045]$ & $2.48\times10^{-31}$\\
+\midrule
+\textbf{5-Link Mixture} &  &  & \textbf{Mean} & \textbf{Min $g=0$} & \textbf{Min $g=1$} & \textbf{Min $g^\star$} &  &  & \textbf{Mix $\Delta$ [95\% BCa]} & \textbf{Scope}\\
+\midrule
+Kodak24 Core-5 Mix & -- & -- & $27.207$ & $-0.394$ & $-1.582$ & $-0.295$ & -- & -- & $+0.074$ $[+0.068,+0.081]$ & --$^\dagger$\\
+ImgNet200 Core-5 Mix & -- & -- & $26.262$ & $-0.472$ & $-1.716$ & $-0.353$ & -- & -- & $+0.085$ $[+0.081,+0.089]$ & --$^\dagger$\\
 \bottomrule\end{tabular*}
 \end{table*}
-
-\subsection{Why Saleh ties while sharp-knee PAs gain up to 2 dB}
-On unseen normalized Saleh TWT~\eqref{eq:saleh}, all neural curves cluster tightly across $\mathrm{IBO}\in\{0,1,3,6\}$~dB (Supplemental Table~S5). Table~\ref{tab:pa_laws} and Fig.~\ref{fig:probes}(a) show that Proposition~1 explains this trend. Because $f_{\rm S}(u)=(1+t)^{-1}e^{j\dots}$ bends gradually from $u=0$, its unit-ring sample $f_{\rm S}(1)$ lies close to the exponential Bussgang centroid $h_\star$: single-ring ZC squared bias is only $0.0110$ (below the 12~dB pilot noise floor $N_0/4=0.0158$), leaving \text{WL-DA (1-Ring ZC)} and \text{Ours} tied within $0.15$~dB of \text{Bayes NL-Genie} (even at 18~dB SNR where $N_0/4=0.0040$, the smooth offset $|f_{\rm S}(1)-h_\star|\approx 0.105$ may be absorbed by frame normalization and learned decoding). As saturation and AM/PM sharpness increase across $p=1\to 2\to 4$ and unseen \text{SoftLimiter}, unit-ring probes sit below the knee and miss high-amplitude phase rotation: ZC squared bias surges $16\times$ ($0.0110\to 0.1826$) while four-ring bias stays $\le 0.0088$, driving monotonic multi-ring PSNR gains of $-0.01\to +0.11\to +0.58\to +1.92$~dB in \text{WL-DA} ($+2.02$~dB at 18~dB SNR, and $+0.96\to +1.80$~dB in \text{ICL}). Pure AM/AM clipping without AM/PM yields only $+0.03$--$0.09$~dB because frame AGC largely absorbs real scalar attenuation, pinpointing \emph{high-amplitude AM/PM phase conversion} as the regime where multi-ring probing is most beneficial.
 
 \begin{table*}[!t]
 \centering\scriptsize
-\caption{Independently trained, pilot-matched Kodak24 single-carrier Rapp PA and multicarrier OFDM benchmark. Every row trains three independent seeds with its own pilot bank under either the standard domain-randomized prior (top) or 50\% time-domain OFDM PA training (bottom).}\label{tab:ofdm}
-\setlength{\tabcolsep}{2pt}\renewcommand{\arraystretch}{0.94}
-\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lccccccc@{}}\toprule
-Independently Trained Pilot Arm & Col PAPR & $\kappa(G)$ & SC Rapp PA & OFDM Rapp (1 dB) & OFDM Rapp (0 dB) & OFDM SoftLim & OFDM I/Q\\ \midrule
-2D Chu-CO-4Ring (std. prior) & 0.00 & 1.00 & $26.57\pm0.03$ & $26.76\pm0.01$ & $26.52\pm0.02$ & $26.55\pm0.01$ & $27.50\pm0.01$\\
-1-Ring 2D Chu (std. prior) & 0.00 & 1.00 & $26.49\pm0.06$ & $26.84\pm0.03$ & $26.70\pm0.01$ & $24.87\pm0.08$ & $27.49\pm0.02$\\
-Random-Phase 4-Ring (std. prior) & 3.14 & 1.00 & $26.58\pm0.03$ & $26.47\pm0.08$ & $26.22\pm0.09$ & $26.22\pm0.07$ & $27.48\pm0.02$\\
-Coherent-Ramp 4-Ring (std. prior) & 12.04 & 1.00 & $26.57\pm0.03$ & $18.30\pm0.28$ & $18.76\pm0.19$ & $17.40\pm0.34$ & $27.49\pm0.05$\\
-1-Ring ZC (std. prior) & 6.02 & 6.47 & $26.45\pm0.00$ & $24.90\pm0.25$ & $24.43\pm0.27$ & $24.46\pm0.28$ & $27.46\pm0.03$\\
+\caption{Same-SNR ($10$~dB true and nominal) $2\times 2$ $\{\text{TX Rapp PA}\}\times\{\text{RX I/Q}\}$ cascade ($\text{TX PA}\to\text{Channel}\to\text{RX I/Q}\to\text{AWGN}$) on Kodak24 and ImageNet-Ext200.}\label{tab:expb_comp}
+\setlength{\tabcolsep}{2.0pt}\renewcommand{\arraystretch}{0.94}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lcccccccc@{}}\toprule
+Dataset \& Cascade State & $\bar g_{\rm WL}$ & Adaptive & Forced $g=0$ & Forced $g=1$ & Fixed $g^\star=0.21$ & Subband ICL (4R+QPSK) & $\Delta(\text{Adaptive}-g^\star)$ & $p_{\rm Holm}$\\ \midrule
+Kodak: Clean AWGN & 0.00 & $28.243$ & $28.243$ & $27.488$ & $28.227$ & $28.199$ & $+0.016$ & $5.64\times10^{-7}$\\
+Kodak: TX PA only ($\mathrm{IBO}=1$~dB) & 0.00 & $26.275$ & $26.275$ & $25.431$ & $26.267$ & $26.191$ & $+0.008$ & $1.30\times10^{-4}$\\
+Kodak: RX I/Q only ($\epsilon=0.22$) & 1.00 & $27.904$ & $27.739$ & $27.904$ & $27.742$ & $27.858$ & $+0.162$ & $6.07\times10^{-15}$\\
+Kodak: Compound TX PA + RX I/Q & 1.00 & $26.102$ & $25.933$ & $26.102$ & $25.949$ & $25.946$ & $+0.153$ & $5.69\times10^{-12}$\\
 \midrule
-2D Chu-CO-4Ring (50\% OFDM prior) & 0.00 & 1.00 & $26.52\pm0.00$ & $26.92\pm0.02$ & $26.73\pm0.02$ & $26.64\pm0.01$ & $27.56\pm0.06$\\
-1-Ring 2D Chu (50\% OFDM prior) & 0.00 & 1.00 & $26.37\pm0.02$ & $26.87\pm0.02$ & $26.80\pm0.01$ & $24.96\pm0.18$ & $27.57\pm0.03$\\
-Coherent-Ramp 4-Ring (50\% OFDM prior) & 12.04 & 1.00 & $26.15\pm0.00$ & $25.12\pm0.11$ & $24.64\pm0.25$ & $24.71\pm0.06$ & $27.33\pm0.02$\\
+ImgN: Clean AWGN & 0.00 & $27.423$ & $27.423$ & $26.582$ & $27.411$ & $27.370$ & $+0.012$ & $3.88\times10^{-24}$\\
+ImgN: TX PA only ($\mathrm{IBO}=1$~dB) & 0.00 & $25.281$ & $25.281$ & $24.333$ & $25.273$ & $25.162$ & $+0.009$ & $6.82\times10^{-12}$\\
+ImgN: RX I/Q only ($\epsilon=0.22$) & 1.00 & $27.024$ & $26.813$ & $27.024$ & $26.824$ & $26.981$ & $+0.200$ & $1.56\times10^{-96}$\\
+ImgN: Compound TX PA + RX I/Q & 1.00 & $25.063$ & $24.895$ & $25.063$ & $24.909$ & $24.897$ & $+0.154$ & $3.50\times10^{-58}$\\
 \bottomrule\end{tabular*}
 \end{table*}
 
-\subsection{Independently trained multicarrier OFDM verification}
-To eliminate pilot-substitution mismatch, every row of Table~\ref{tab:ofdm} and Fig.~\ref{fig:probes}(c) trains three independent seeds with its own pilot bank. Under the standard prior (top), all three four-ring banks tie at $26.57$--$26.58$~dB on single-carrier Rapp PA and $27.48$--$27.50$~dB on linear-envelope \text{OFDM I/Q}. Under true time-domain \text{OFDM Rapp}, however, \text{Coherent-Ramp 4-Ring} ($12.04$~dB column PAPR) collapses to $18.30$~dB, trailing \text{2D Chu-CO-4Ring} (0~dB per-column PAPR) by $+8.46$~dB; moderate-PAPR \text{Random-Phase 4-Ring} ($3.14$~dB PAPR) and \text{1-Ring ZC} ($6.02$~dB PAPR) trail by $+0.30$ and $+1.86$~dB (and separated \text{BPG + 5G NR (EVM-CQI)} drops to $24.30$~dB, trailing \text{Ours} by $+2.46$~dB). Even when trained \emph{directly} under 50\% time-domain OFDM PA (bottom), \text{Coherent-Ramp 4-Ring} remains $1.79$~dB behind \text{2D Chu-CO-4Ring} ($25.12$ vs.\ $26.92$~dB) while losing $0.37$~dB on single-carrier Rapp PA. Comparing \text{2D Chu-CO-4Ring} against \text{1-Ring 2D Chu} (both 0~dB column PAPR and $\kappa(G)=1$) isolates radial sampling from waveform invariance: on mild \text{OFDM Rapp}, subcarrier mixing makes \text{1-Ring 2D Chu} slightly higher under standard-prior training ($26.84$ vs.\ $26.76$~dB at 1~dB IBO; $26.70$ vs.\ $26.52$~dB at 0~dB IBO) and competitive under OFDM-PA training ($26.87$ vs.\ $26.92$~dB at 1~dB IBO; $26.80$ vs.\ $26.73$~dB at 0~dB IBO), whereas under sharp \text{OFDM SoftLimiter} clipping \text{2D Chu-CO-4Ring} outperforms \text{1-Ring 2D Chu} by $+1.68$~dB ($+1.69$~dB under OFDM-PA training).
-
-\begin{figure*}[t]
-\centering
-\includegraphics[width=\textwidth]{../figures/figA3_uncertainty_and_operator_pca.pdf}
-\caption{(a) Kodak24 IRR sweep ($12$--$36$~dB), comparing fixed-coherence smoothing (\text{Ours}) against the combined null-variance shrinkage refinement (\text{WL-DA (EB-Shrink)}, Eq.~\eqref{eq:eb}), with gate $g_{\WL}$ and smoothing weights $\lambda$ below. (b)--(d) Post-hoc validation-fitted Fisher LDA manifold of frozen 128-D $c_{\rm global}$ operator tokens: (b) $(\mathrm{LD1},\mathrm{LD2})$ overview with 2D KDE contours, (c) orthogonal $(\mathrm{LD2},\mathrm{LD3})$ zoom resolving the proper-channel triad, and (d) three-seed mean row-normalized recall matrix.}
-\label{fig:fisher}
-\end{figure*}
-
-\subsection{Practical hardware IRR transition and operator geometry}
-In Fig.~\ref{fig:fisher}(a), fixed-coherence \text{Ours} degrades across practical transceiver IRR values ($25$--$36$~dB), falling to 27.94~dB at 32~dB IRR versus 28.04~dB for \text{ICL + Our Pilot} (and anchor-only PSNR decreases by $0.073$~dB, 95\% BCa $[-0.120,-0.008]$, from 20 to 24~dB IRR). The bottom panel reveals why: as $g_{\WL}\to 0$ above 24~dB IRR, fixed coherence ($\rho\approx 0.88$) activates neighbor smoothing ($\lambda\to 0.96$) across uncorrelated $20^\circ$ subband phases. The combined \text{WL-DA (EB-Shrink)} refinement (pairing~\eqref{eq:eb}, a $C^1$ gate, and $12$--$38$~dB IRR training; full five-channel scores in Supplemental Table~S1) keeps $\lambda_{\rm EB}\in[0.052,0.066]$ across $28$--$36$~dB IRR: although a small $-0.052$~dB transition dip remains from 20 to 24~dB IRR ($28.053\to 28.001$~dB, trailing \text{ICL + Our Pilot} by $0.021$~dB at 24~dB), it restores monotonic recovery across $24$--$36$~dB (28.09~dB at 32~dB IRR and $+0.05$~dB over \text{ICL + Our Pilot} at 36~dB IRR) while lifting Rapp PA to 26.61~dB and I/Q imbalance to 27.86~dB (trading $0.046$~dB on 4-tap fading, 25.50~dB). Supervised Fisher LDA fitted solely on validation $c_{\rm global}$ vectors reaches 99.1\% three-seed mean Kodak24 frame accuracy across the five channels as a post-hoc diagnostic (unused during decoding).
-
+\subsection{Experiment B: Frozen WL-DA causal gate intervention and compound links}
 \begin{figure*}[t]
 \centering
 \includegraphics[width=\textwidth]{../figures/figA4_visual_rgb_plate.pdf}
-\caption{Single-draw CPU reconstructions on \texttt{kodim08} (Rapp PA) and \texttt{kodim23} (impulsive noise), comparing BPG + 5G NR (EVM-CQI), SwinJSCC + ICL (Gauss), matched-pilot ICL + Our Pilot, \text{Ours} ($\alpha=0$), and optional \text{+ Perc.\ LoRA} ($\alpha=1$), annotated with full-image PSNR (dB) / LPIPS-VGG.}
-\label{fig:visual}
+\caption{Experiment~B: Zero-retraining causal gate intervention on frozen three-seed Gated WL-DA weights ($\alpha=0$, validation-selected constant $g^\star=0.21$). (a) Paired image-level $\Delta\mathrm{PSNR}$ ($\text{Adaptive}-g^\star$, 95\% BCa intervals; all $10$ core cells pass Holm $p<0.05$) on Kodak24 and ImageNet-Ext200, with ImageNet worst-link fixed-policy losses inset. (b) Same-SNR ($10$~dB) $2\times 2$ $\{\text{TX PA}\}\times\{\text{RX I/Q}\}$ compound cascade on ImageNet-Ext200 relative to Adaptive WL-DA. (c) Kodak24 $12$--$36$~dB IRR sweep showing the high-IRR fixed-coherence smoothing dip, its elimination by the frozen smoothing-locked branch control ($\lambda\equiv 0$), and the corresponding gate/smoothing weights below.}
+\label{fig:expb}
 \end{figure*}
 
-\begin{table}[!t]
+Low false-trigger rates in Fig.~\ref{fig:pilot_evidence}(d) show that the circularity gate \emph{selects} regimes, not that selection improves reconstruction on fixed weights. Experiment~B (Tables~\ref{tab:expb_core}--\ref{tab:expb_comp} and Fig.~\ref{fig:expb}) intervenes directly on the frozen three-seed \text{Gated WL-DA} checkpoints with paired image, pilot, and noise draws:
+\begin{enumerate}
+\item \emph{Adaptive gating outperforms $g^\star=0.21$ across all ten core cells while avoiding extreme fixed-policy losses:} Among the tested fixed policies, overriding $g\equiv 0$ leaves proper links nearly unchanged ($+0.002$~dB over Adaptive on ImageNet stale fading) but costs $-0.394$~dB on Kodak24 and $-0.47$~dB on ImageNet-Ext200 under I/Q imbalance. Overriding $g\equiv 1$ matches Adaptive on I/Q imbalance but degrades proper channels severely ($-0.888 / -1.003$~dB on Rapp PA and $-1.582 / -1.72$~dB on stale-CQI multipath, where disabling $(1-g)$ smoothing and injecting noisy conjugate terms hurt low-SNR fading). Against the single validation-selected constant $g^\star=0.21$, Adaptive WL-DA achieves positive, Holm-significant PSNR gains on \emph{all $5/5$ links on Kodak24 and all $5/5$ links on ImageNet-Ext200} (Fig.~\ref{fig:expb}(a)), led by $+0.295$ and $+0.353$~dB on I/Q imbalance ($\mathrm{SymMSE}$ reduced from $0.1790\to 0.1516$) and $+0.037 / +0.039$~dB on stale-CQI multipath. Locking $\lambda\equiv 0$ (\text{No-Sm.}) decomposes Kodak24's $+0.394$~dB I/Q gain over $g=0$ into $+0.239$~dB from gated WL-DA anchoring and downstream feature updates with smoothing disabled ($27.823-27.584$, since $g$ jointly adjusts conjugate cancellation, phase/amplitude blending, $e_b$, and residual MLP inputs) plus $+0.155$~dB from suppressing neighbor smoothing across uncorrelated subband phases ($27.584-27.429$). Because forced test-time gates shift the residual MLP's input distribution, this intervention proves causal decision value within the trained receiver rather than superiority over all separately retrained fixed-gate networks.
+\item \emph{Simultaneous TX PA and RX I/Q at matched 10~dB SNR:} In Table~\ref{tab:expb_comp} and Fig.~\ref{fig:expb}(b), when transmitter Rapp PA and receiver I/Q imbalance act simultaneously (\text{Compound TX PA + RX I/Q}), Adaptive WL-DA maintains $\bar g_{\WL}=1.00$, outperforming fixed $g^\star=0.21$ by $+0.153$~dB on Kodak24 and $+0.154$~dB on ImageNet-Ext200 (Holm $p\le 5.7\times 10^{-12}$) while exceeding matched \text{Subband ICL (4R + QPSK)} by $+0.156$ and $+0.166$~dB (and unscrambled WL-DA by $+0.293$~dB on Kodak24). When $20^\circ$ uncorrelated per-subband phase jitter is additionally injected into all four 10~dB cascade states, releasing $\lambda$ on proper frames reverses $\text{Adaptive}-g^\star$ to $-0.038$~dB on jittered \text{PA + I/Q} ($-0.032$~dB across the $2\times 2$ jittered mixture), mirroring the high-IRR boundary below.
+\item \emph{Candid high-IRR smoothing boundary:} Across $12$--$24$~dB IRR (Table~\ref{tab:expb_core} and Fig.~\ref{fig:expb}(c)), Adaptive WL-DA beats $g^\star=0.21$ by $+0.294$ down to $+0.048$~dB. At milder IRR, Adaptive trails $g^\star=0.21$ by $0.008$~dB at $28$~dB IRR ($\bar\lambda=0.74$) and by $0.064$--$0.073$~dB at $32$--$36$~dB IRR ($\bar\lambda=0.96$--$1.00$; $27.94$ vs.\ $28.01$~dB at $32$~dB IRR). The frozen \text{No-Sm.} branch control pinpoints the exact cause: as $g_{\WL}\to 0$ above $24$~dB IRR, fixed coherence ($\rho\approx 0.88$) releases neighbor smoothing across uncorrelated subband phases; locking $\lambda\equiv 0$ on the \emph{same} frozen weights immediately restores $28.09$~dB at $32$~dB IRR (matching the $28.09$~dB \text{WL-DA (EB-Shrink)} curve, which additionally updates gate smoothness and $12$--$38$~dB IRR training).
+\end{enumerate}
+
+\begin{table*}[!t]
 \centering\scriptsize
-\caption{External generalization summary on representative impaired channels ($k=32$, $R=4$: Rapp PA, I/Q imbalance, and stale-CQI multipath fading; complete five-channel external and perceptual-head tables are in Supplemental Tables~S2--S3). EVM-CQI has 100\% outage on stale-CQI fading.}\label{tab:tasks}
-\setlength{\tabcolsep}{1.2pt}\renewcommand{\arraystretch}{0.94}
-\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lccccc@{}}\toprule
-Chan. & Receiver & ImgNet & Top-1\% & COCO & CLIP-T\\ \midrule
-PA & EVM-CQI & $25.56$ & $47.3$ & $23.90$ & $0.2304$\\
-PA & ICL+Chu4 & $25.51\pm0.01$ & $59.1\pm0.4$ & $24.65\pm0.01$ & $0.2498\pm0.0002$\\
-PA & Ours & $25.62\pm0.03$ & $60.3\pm0.4$ & $24.76\pm0.02$ & $0.2501\pm0.0001$\\
-PA & +Perc.LoRA & $25.40\pm0.03$ & $64.9\pm1.0$ & $24.52\pm0.03$ & $0.2484\pm0.0001$\\
+\caption{Independently trained, pilot-matched Kodak24 single-carrier Rapp PA and 16-point OFDM benchmark across Gated WL-DA (standard domain-randomized prior and 50\% OFDM-PA prior) and Subband ICL (standard prior, zero-shot OFDM). Every row trains three paired seeds with its own pilot bank.}\label{tab:ofdm}
+\setlength{\tabcolsep}{2.0pt}\renewcommand{\arraystretch}{0.94}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lccccccc@{}}\toprule
+Independently Trained Receiver \& Pilot Bank & Col PAPR & $\kappa(G)$ & SC Rapp PA & OFDM Rapp (1 dB) & OFDM Rapp (0 dB) & OFDM SoftLim & OFDM I/Q\\ \midrule
+WL-DA: 4-Ring 2D Chu (std.) & 0.00 & 1.00 & $26.57\pm0.03$ & $26.76\pm0.01$ & $26.52\pm0.02$ & $26.55\pm0.01$ & $27.50\pm0.01$\\
+WL-DA: 1-Ring 2D Chu (std.) & 0.00 & 1.00 & $26.49\pm0.06$ & $26.84\pm0.03$ & $26.70\pm0.01$ & $24.87\pm0.08$ & $27.49\pm0.02$\\
+WL-DA: Rand-Phase 4R (std.) & 3.14 & 1.00 & $26.58\pm0.03$ & $26.47\pm0.08$ & $26.22\pm0.09$ & $26.22\pm0.07$ & $27.48\pm0.02$\\
+WL-DA: 1-Ring ZC (std.) & 6.02 & 6.47 & $26.45\pm0.00$ & $24.90\pm0.25$ & $24.43\pm0.27$ & $24.46\pm0.28$ & $27.46\pm0.03$\\
+WL-DA: Coherent-Ramp 4R (std.) & 12.04 & 1.00 & $26.57\pm0.03$ & $18.30\pm0.28$ & $18.76\pm0.19$ & $17.40\pm0.34$ & $27.49\pm0.05$\\
 \midrule
-I/Q & EVM-CQI & $25.79$ & $50.2$ & $24.23$ & $0.2340$\\
-I/Q & ICL+Chu4 & $26.82\pm0.05$ & $62.9\pm0.1$ & $25.85\pm0.05$ & $0.2547\pm0.0002$\\
-I/Q & Ours & $26.93\pm0.01$ & $63.2\pm0.3$ & $25.95\pm0.01$ & $0.2552\pm0.0002$\\
-I/Q & +Perc.LoRA & $26.60\pm0.02$ & $69.2\pm0.4$ & $25.61\pm0.02$ & $0.2525\pm0.0004$\\
+WL-DA: 4-Ring 2D Chu (50\% OFDM) & 0.00 & 1.00 & $26.52\pm0.00$ & $26.92\pm0.02$ & $26.73\pm0.02$ & $26.64\pm0.01$ & $27.56\pm0.06$\\
+WL-DA: 1-Ring 2D Chu (50\% OFDM) & 0.00 & 1.00 & $26.37\pm0.02$ & $26.87\pm0.02$ & $26.80\pm0.01$ & $24.96\pm0.18$ & $27.57\pm0.03$\\
+WL-DA: Coherent-Ramp 4R (50\% OFDM) & 12.04 & 1.00 & $26.15\pm0.00$ & $25.12\pm0.11$ & $24.64\pm0.25$ & $24.71\pm0.06$ & $27.33\pm0.02$\\
 \midrule
-Fade & EVM-CQI & $11.50$ & $0.0$ & $11.24$ & $0.1472$\\
-Fade & ICL+Chu4 & $24.36\pm0.01$ & $49.3\pm0.1$ & $23.29\pm0.01$ & $0.2402\pm0.0001$\\
-Fade & Ours & $24.39\pm0.01$ & $49.2\pm0.3$ & $23.32\pm0.01$ & $0.2407\pm0.0003$\\
-Fade & +Perc.LoRA & $24.19\pm0.01$ & $53.2\pm1.0$ & $23.12\pm0.01$ & $0.2374\pm0.0003$\\
+ICL: 4-Ring 2D Chu + QPSK & 0.00 & 1.00 & $26.50\pm0.02$ & $26.79\pm0.01$ & $26.66\pm0.01$ & $26.51\pm0.01$ & $27.60\pm0.02$\\
+ICL: 1-Ring ZC + QPSK & 6.02 & 6.47 & $26.18\pm0.05$ & $25.93\pm0.04$ & $25.95\pm0.04$ & $25.23\pm0.06$ & $27.55\pm0.02$\\
+ICL: 4-Ring 2D Chu (Raw) & 0.00 & 1.00 & $26.46\pm0.02$ & $25.33\pm0.02$ & $25.24\pm0.02$ & $24.98\pm0.03$ & $27.39\pm0.01$\\
+ICL: 2-Ring 2D Chu (Raw) & 0.00 & 1.00 & $26.51\pm0.02$ & $25.38\pm0.02$ & $25.27\pm0.01$ & $25.13\pm0.02$ & $27.39\pm0.02$\\
+ICL: 1-Ring 2D Chu (Raw) & 0.00 & 1.00 & $26.11\pm0.03$ & $25.02\pm0.04$ & $25.07\pm0.03$ & $22.38\pm0.14$ & $27.39\pm0.02$\\
+ICL: 1-Ring ZC (Raw) & 6.02 & 6.47 & $26.13\pm0.03$ & $24.88\pm0.06$ & $24.81\pm0.06$ & $24.24\pm0.07$ & $27.33\pm0.01$\\
 \bottomrule\end{tabular*}
-\end{table}
+\end{table*}
 
-\subsection{External generalization, perceptual trade-off and scaling}
-In Fig.~\ref{fig:visual}, on Rapp PA \texttt{kodim08}, \text{ICL + Our Pilot} and \text{Ours} both gain $\approx 0.5$~dB over \text{SwinJSCC + ICL (Gauss)} and avoid \text{BPG + 5G NR}'s shutter ringing; on non-outage impulsive-noise \texttt{kodim23}, \text{BPG + 5G NR} achieves the highest pixel PSNR ($32.11$~dB vs.\ $31.21$~dB for \text{Ours} and $31.06$~dB for \text{ICL + Our Pilot}; \text{SwinJSCC (Official + LMMSE)} averages 27.07~dB on Kodak impulsive noise), while \text{Ours} and \text{+ Perc.\ LoRA} achieve lower LPIPS-VGG ($0.3328$ and $0.2774$ vs.\ $0.3669$). Across external datasets (Table~\ref{tab:tasks} and Supplemental Tables~S2--S3), \text{Ours} leads \text{ICL + Our Pilot}, \text{SwinJSCC + ICL (Gauss)}, and \text{BPG + 5G NR (EVM-CQI)} in PSNR across all five channels. Attaching the optional single-pass \text{+ Perc.\ LoRA} head ($\alpha=1$) trades $0.33$~dB PSNR on Kodak Rapp PA ($0.31$--$0.51$~dB across all five channels) for lower LPIPS-VGG (0.3799 to 0.3369 on Kodak PA, Fig.~\ref{fig:control}(a)) and higher ImageNet-Ext200 Top-1 ($+4.56$ points on PA), but slightly lowers COCO \text{CLIP-T} (0.24845 vs.\ 0.25008 on PA) and trails \text{No-Context LoRA} by $0.0006$ in PA LPIPS-VGG (0.3363 vs.\ 0.3369, Holm $p=0.0012$), confirming that the LoRA head acts as a generic receiver display option rather than an operator-specific gain.
-
+\subsection{Single-carrier versus 16-point multicarrier OFDM boundaries}
 \begin{figure*}[t]
 \centering
 \includegraphics[width=\textwidth]{../figures/figA5_rdp_and_multicbr.pdf}
-\caption{(a) Continuous single-checkpoint $\alpha\in[0,1]$ perception--distortion sweep on Rapp PA and I/Q imbalance (held-out LPIPS-VGG top, LPIPS-Alex bottom). (b) Multi-rate Rapp PA scaling across jointly trained CBRs. (c) Multipath fading at true 4~dB SNR across matched (4~dB) and stale ($7$--$16$~dB) nominal CQI (analog top, separated digital bottom).}
-\label{fig:control}
+\caption{Independently trained, pilot-matched single-carrier and 16-point multicarrier OFDM evaluation on Kodak24 (three seeds per bar). (a) Gated WL-DA under standard domain-randomized training across $0$~dB-PAPR 4-ring and 1-ring 2D Chu banks, moderate-PAPR random-phase 4-ring ($3.14$~dB), and high-PAPR coherent-ramp 4-ring ($12.04$~dB; broken $16$~dB baseline floor, dots show seed means). (b) Zero-shot 16-point OFDM evaluation of independently trained Subband ICL checkpoints across scrambled and unscrambled 1-, 2-, and 4-ring pilot banks ($20.5$~dB floor).}
+\label{fig:ofdm}
 \end{figure*}
 
+Table~\ref{tab:ofdm} and Fig.~\ref{fig:ofdm} evaluate independently trained pilot banks on both Gated WL-DA and Subband ICL under fully occupied 16-point OFDM~\eqref{eq:ofdm}. Placing \text{1-Ring 2D Chu} directly adjacent to \text{4-Ring 2D Chu} (both $0$~dB column PAPR and $\kappa(G)=1$) separates multi-ring amplitude sampling from time-domain PAPR collapse:
+\begin{itemize}
+\item \emph{Waveform invariance versus high-PAPR pilot collapse:} On single-carrier Rapp PA and linear \text{OFDM I/Q}, all four-ring WL-DA banks tie within $0.02$~dB. Under time-domain \text{OFDM Rapp}, however, \text{Coherent-Ramp 4R} ($12.04$~dB column PAPR) collapses to $18.30$~dB ($-8.46$~dB below \text{4-Ring 2D Chu}, and still $-1.79$~dB behind even when trained under the OFDM-PA prior, which applies time-domain 16-point OFDM on $50\%$ of PA-impaired frames, or $22.5\%$ of all training updates). In QPSK-scrambled Subband ICL (Fig.~\ref{fig:ofdm}(b)), \text{4-Ring 2D Chu + QPSK} ($0$~dB PAPR) outperforms \text{1-Ring ZC + QPSK} ($6.02$~dB PAPR) by $+0.85$~dB on \text{OFDM Rapp (1 dB)} ($26.79$ vs.\ $25.93$~dB) and $+1.28$~dB on \text{OFDM SoftLimiter}.
+\item \emph{Divergent mild-OFDM behavior between WL-DA and Subband ICL:} Comparing matched $0$~dB-PAPR \text{4-Ring} and \text{1-Ring 2D Chu} reveals an instructive receiver contrast. Under sharp \text{OFDM SoftLimiter} clipping, multi-ring Chu wins decisively in \emph{both} receivers: $+1.68$~dB in standard-prior WL-DA ($+1.69$~dB under OFDM-PA training) and $+2.60$~dB in unscrambled Subband ICL ($24.98$ vs.\ $22.38$~dB; \text{2-Ring Chu} reaches $25.13$~dB). Under mild \text{OFDM Rapp}, unscrambled Subband ICL still gains $+0.31$~dB at $\mathrm{IBO}=1$~dB ($+0.18$~dB at $0$~dB) from four-ring Chu over single-ring Chu, whereas standard-prior WL-DA slightly favors \text{1-Ring 2D Chu} by $0.07$~dB at $1$~dB IBO and $0.19$~dB at $0$~dB IBO ($+0.04$ and $-0.06$~dB for $4\text{R}-1\text{R}$ under OFDM-PA training), consistent with subcarrier IFFT mixing already exercising payload amplitude statistics used by WL-DA without four-ring nonlinear pilot scatter.
+\end{itemize}
+
+\subsection{Pilot overhead budget, phase drift, and A800 latency}
 \begin{figure*}[t]
 \centering
 \includegraphics[width=\textwidth]{../figures/figA6_overhead_nfe_latency.pdf}
-\caption{(a) Billed pilot budget $16R\in\{16,32,64,128\}$ at fixed 256-symbol subband length (mean over Rapp PA, I/Q imbalance, and multipath fading). (b) Out-of-family intra-block CFO phase drift at 10~dB. (c) Synchronized A800 equalizer latency across payload lengths $N_d\in\{252,508,1020\}$ under eager execution and CUDA Graph replay.}
+\caption{Resource and tracking trade-offs ($k=32$). (a) Billed pilot budget $16R\in\{16,32,64,128\}$ at fixed 256-symbol subband length (Kodak24 mean over Rapp PA, I/Q imbalance, and multipath fading). (b) Out-of-family intra-block residual CFO phase drift at 10~dB SNR. (c) Synchronized NVIDIA A800 equalizer latency across payload lengths $N_d\in\{252,508,1020\}$ under eager execution and CUDA Graph replay.}
 \label{fig:scale}
 \end{figure*}
 
-Jointly trained multi-rate scaling lifts Rapp PA \text{Ours} from 26.57~dB ($k=32$) to 27.97 ($k=64$) and 28.87~dB ($k=96$), remains flat across matched and stale multipath CQI (25.55 to 25.54~dB, outperforming \text{BPG + 5G NR} by $+4.14$~dB even at matched 4~dB CQI and avoiding its $100\%$ cliff outage under stale CQI in Fig.~\ref{fig:control}(b)--(c)), and peaks at $16R=64$ billed pilots/frame (Fig.~\ref{fig:scale}(a)). Under unseen intra-block CFO drift, prefix-only probing loses 1.71~dB at $45^\circ$/block (Fig.~\ref{fig:scale}(b)). In Table~\ref{tab:timing}, scripted-anchor \text{Ours} is slower than \text{ICL + Our Pilot} in short eager execution at $N_d=252$ (2.86 vs.\ 1.96~ms) due to kernel launch overhead, but scales nearly flat with $N_d$, reaching 0.59~ms at $N_d=252$ under CUDA Graph replay and running $6.6\times$ faster than \text{ICL + Our Pilot} at $N_d=1020$. In-band $[32,10,12]$ Soft BCH coding of the 10-bit AGC header ($1.95\%$ total overhead, Supplemental Table~S4) records zero header errors across AWGN, PA, impulsive, and I/Q channels and achieves 25.512~dB on 4~dB multipath fading (within $0.032$~dB of protected-AGC 25.544~dB, with $0$--$1$ frame header errors per seed, two total across all three seeds).
-
 \begin{table}[!t]
 \centering\scriptsize
-\caption{Median A800 latency (ms). First two timing columns cover equalization; last column includes SwinJSCC decoding.}\label{tab:timing}
-\setlength{\tabcolsep}{1.2pt}\renewcommand{\arraystretch}{0.94}
+\caption{Median synchronized NVIDIA A800 latency (ms). First two timing columns measure equalization; Full RX includes SwinJSCC decoding.}\label{tab:timing}
+\setlength{\tabcolsep}{1.3pt}\renewcommand{\arraystretch}{0.94}
 \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lcccc@{}}\toprule
 $N_d$ & Receiver & Eager & Graph & Full RX\\ \midrule
 252 & SwinJSCC + LMMSE & 0.504 & 0.085 & 5.804\\
-252 & ICL + Our Pilot & 1.955 & 1.003 & 6.791\\
-252 & Ours & 2.863 & 0.593 & 6.360\\
+252 & Subband ICL (4R + QPSK) & 1.955 & 1.003 & 6.791\\
+252 & Gated WL-DA (4R + QPSK) & 2.863 & 0.593 & 6.360\\
 \midrule
 508 & SwinJSCC + LMMSE & 0.505 & 0.084 & 9.718\\
-508 & ICL + Our Pilot & 2.678 & 1.894 & 11.721\\
-508 & Ours & 2.879 & 0.609 & 10.267\\
+508 & Subband ICL (4R + QPSK) & 2.678 & 1.894 & 11.721\\
+508 & Gated WL-DA (4R + QPSK) & 2.879 & 0.609 & 10.267\\
 \midrule
 1020 & SwinJSCC + LMMSE & 0.505 & 0.085 & 18.157\\
-1020 & ICL + Our Pilot & 5.145 & 4.405 & 22.808\\
-1020 & Ours & 2.910 & 0.664 & 18.808\\
+1020 & Subband ICL (4R + QPSK) & 5.145 & 4.405 & 22.808\\
+1020 & Gated WL-DA (4R + QPSK) & 2.910 & 0.664 & 18.808\\
 \bottomrule\end{tabular*}
 \end{table}
 
-\section{Conclusion and Limitations}
-We presented an interpretable, zero-parameter dual-domain multi-ring pilot and unitary payload-scrambling protocol paired with a linear-complexity WL-DA equalizer for image JSCC. Theoretical and three-seed factorial analyses show that four-ring Chu amplitude probing drives PA compensation where saturation knees induce high-amplitude AM/PM rotation (yielding $+0.33$--$0.38$~dB on Rapp PA ICL and $+1.92$~dB at 12~dB SNR, $+2.02$~dB at 18~dB, on unseen clipping while tying on smooth low-knee Saleh), unitary QPSK scrambling suppresses clean-link WL false triggers and enables quadrature-imbalanced ICL/WL-DA stability, Chu inter-subband phasing preserves 0~dB per-column pilot PAPR under multicarrier PA synthesis, and combined null-variance shrinkage mitigates high-IRR degradation across $28$--$36$~dB. Whereas separated BPG + 5G NR achieves higher pixel PSNR on full-resolution Kodak images in high-SNR quasi-static sounded regimes without decoding outage, the proposed JSCC link outperforms BPG + 5G NR under multicarrier OFDM PA ($+2.46$~dB) and across all five channels on $256\times256$ external benchmarks while eliminating CQI sounding-frame dependence and cliff outages.
+Fig.~\ref{fig:scale} and Table~\ref{tab:timing} quantify resource trade-offs. At fixed $256$-symbol subband length (where additional pilots puncture tail payload slots), impaired PSNR peaks at $16R=64$ pilots/frame ($R=4$, $1.56\%$ overhead; Fig.~\ref{fig:scale}(a)), while jointly trained multi-rate operation scales cleanly from $26.57$~dB ($k=32$) to $27.97$ ($k=64$) and $28.87$~dB ($k=96$; Supplemental Fig.~S2(b)). Because all $R=4$ pilots occupy the block prefix, unmodeled intra-block phase drift incurs $-1.71$~dB at $45^\circ$/block (Fig.~\ref{fig:scale}(b)). On an NVIDIA A800 GPU (Table~\ref{tab:timing} and Fig.~\ref{fig:scale}(c)), Gated WL-DA's multi-kernel TorchScript anchor makes short-block eager execution slower than Subband ICL at $N_d=252$ ($2.86$ vs.\ $1.96$~ms), whereas CUDA Graph replay lowers $N_d=252$ equalization to $0.59$~ms and scales linearly in payload length, running $6.6\times$ faster than full-context Subband ICL at $N_d=1020$ ($0.664$ vs.\ $4.405$~ms).
 
-\paragraph{Limitations}
-Proposition~2 guarantees 0~dB PAPR only for pilot columns; payload multicarrier intermodulation, cyclic-prefix wideband OFDM with memoryful PAs, scattered time-tracking pilots for high-Doppler CFO, broader seed replication, and over-the-air SDR trials remain important future directions.
+\section{Conclusion and Limitations}
+We studied how a fixed, four-pilot-per-subband probing protocol enables impairment-adaptive image JSCC without channel-type labels across both a Hua-inspired subband ICL equalizer and an observable, intervenable gated WL-DA receiver. Three-seed experiments across Kodak24, ImageNet-Ext200, and COCO-Val200 show that multi-amplitude 2D Chu probing drives $+0.33$--$0.45$~dB unscrambled ICL gains on Rapp PA and $+1.68$--$2.60$~dB gains under sharp AM/PM clipping while preserving $0$~dB pilot-column PAPR under unitary Fourier synthesis; public QPSK payload rotation cuts clean-link WL false triggers from $38.29\%$ to $0.28\%$ and adds $+0.25$--$0.35$~dB under I/Q imbalance; and causal gate interventions confirm $+0.15$--$0.35$~dB improper- and compound-link gains over the validation-selected constant gate $g^\star=0.21$.
+
+Several limitations bound the scope of our findings. First, multi-amplitude probing yields no benefit (or tiny $0.01$--$0.02$~dB losses on large external sets) under smooth low-knee Saleh compression or pure AM/AM clipping, and matched single-ring 2D Chu remains slightly higher ($0.07$--$0.19$~dB) in standard-prior WL-DA under mild multicarrier Rapp distortion, while $2+2$ two-ring Chu matches or slightly exceeds four-ring Chu ($+0.05$~dB on Rapp PA, consistent with its lower Bussgang bias and zero radial-PA pseudo-conjugate pilot residual). Second, Proposition~2 guarantees $0$~dB PAPR only for fully occupied discrete pilot columns without guard bands, oversampled pulse-shaping filters, or payload PAPR reduction. Third, fixed-coherence neighbor smoothing induces a $0.06$--$0.07$~dB dip at $32$--$36$~dB IRR ($0.008$~dB at $28$~dB IRR, and $-0.038$~dB under phase-jittered compound links) unless disabled or replaced by combined null-variance shrinkage, and prefix-only pilots lose $1.71$~dB under $45^\circ$ intra-block phase drift. Extending structured dual-domain context design to scattered time-tracking pilots, memoryful wideband PAs, and multi-antenna spatial streams remains an important direction for future work.
 
 \bibliographystyle{IEEEtran}
 \bibliography{references}

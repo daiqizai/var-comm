@@ -1,4 +1,4 @@
-"""Shared, read-only view of the pinned V3.1 and V3.2 multi-seed releases."""
+"""Shared, read-only view of the pinned V3.1, V3.2, and V3.3 multi-seed releases."""
 from pathlib import Path
 import hashlib
 import json
@@ -11,13 +11,17 @@ JSON = ROOT / "results/results_v3_multiseed_complete.json"
 MD = ROOT / "results/v3_multiseed_tables.md"
 JSON32 = ROOT / "results/results_v32_round2_complete.json"
 MD32 = ROOT / "results/v32_round2_tables.md"
+JSON33 = ROOT / "results/results_v33_tccn_complete.json"
+MD33 = ROOT / "results/v33_tccn_tables.md"
 JSON_OFF = ROOT / "results/official_awgn_sweep.json"
 
 PIN = {
     JSON: "14a4b15498c065ffe2f5e53af2c86a5360157a99ebb0bf2803edfb7819e91c55",
-    MD: "b7875bb26929ffe62393c7bc79326dd76d95eb61e8f1dabaad74" if False else "b7875bb26929ffe62393c1e1e069ab59c7bc79326dd76d9587c4c" if False else "b7875bb26929ffe62393c1e1e069ab59c7bc79326dd76d95eb61e8f1dabaad74",
+    MD: "b7875bb26929ffe62393c1e1e069ab59c7bc79326dd76d95eb61e8f1dabaad74",
     JSON32: "d69b1a4d1680c1dad9c339bf223b9c79fb3f6bef74417a5f6f56e28d960f2ec8",
     MD32: "a8a7333a2971778cdeaa5886bff95c94b18f84655bc5352b31d3a2d011bba6a1",
+    JSON33: "16b8c118a1128cacd91aa5f682ba2964a1584e83eb3dfa1ee98834e826e8c7ff",
+    MD33: "0275df7d2e8bf6011d18bdbab0df4cdc80a382cbdc54e4d6c6c6833a1fbab317",
     JSON_OFF: "05cf77760d37068d82f7eeefa62562bb961aa8e0b5cb0ca27bd8c0d45a7b313d",
 }
 for path, digest in PIN.items():
@@ -26,6 +30,7 @@ for path, digest in PIN.items():
 
 D = json.loads(JSON.read_text())
 D32 = json.loads(JSON32.read_text())
+D33 = json.loads(JSON33.read_text())
 D_OFF = json.loads(JSON_OFF.read_text())
 K, E, CO = D["channel_draws"]
 C = list(D["conditions"])
@@ -36,12 +41,23 @@ CAL = D["training"]["calibration"]
 
 
 def check_protocol():
-    assert D["status"] == "COMPLETE" and D32["status"] == "COMPLETE" and D_OFF["status"] == "COMPLETE"
+    assert D["status"] == "COMPLETE" and D32["status"] == "COMPLETE"
+    assert D33["status"] == "COMPLETE" and D_OFF["status"] == "COMPLETE"
     assert D32["v31_release_sha256"] == PIN[JSON] and D_OFF["v31_release_sha256"] == PIN[JSON]
-    assert D32["new_checkpoints"] == 36
+    assert D33["v31_release_sha256"] == PIN[JSON] and D33["v32_release_sha256"] == PIN[JSON32]
+    assert D32["new_checkpoints"] == 36 and D33["new_checkpoints"] == 6
     assert (K, E, CO) == ("Kodak24", "ImageNet_Ext200", "COCO2017_Val200")
-    assert (W, Z, H, R, G, P, NC, GD, HD) == ("Chu-WLDA", "ZC-WLDA", "Chu-ICL", "RawZC-ICL",
-                                              "RawGauss-ICL", "Context", "NoContext", "Gauss-DR", "ChuICL-DR")
+    assert (W, Z, H, R, G, P, NC, GD, HD) == (
+        "Chu-WLDA",
+        "ZC-WLDA",
+        "Chu-ICL",
+        "RawZC-ICL",
+        "RawGauss-ICL",
+        "Context",
+        "NoContext",
+        "Gauss-DR",
+        "ChuICL-DR",
+    )
     assert C == ["C1", "C2", "C3", "C4", "C5"]
     assert [D["conditions"][c][1] for c in C] == [10, 12, 8, 10, 4]
     assert D["conditions"]["C2"][2] == 1
@@ -61,6 +77,8 @@ def row(c, tag, metric=0, ds=K):
         return D["core"][ds][c][tag][metric]
     if c in C and tag in D32["core_v32"][ds][c]:
         return D32["core_v32"][ds][c][tag][metric]
+    if c in C and tag in D33["expA_core_unscrambled_icl"][ds][c]["arms"]:
+        return D33["expA_core_unscrambled_icl"][ds][c]["arms"][tag]["metrics"][metric]
     assert ds == K and metric == 0
     return D["sweeps"][c][tag]
 

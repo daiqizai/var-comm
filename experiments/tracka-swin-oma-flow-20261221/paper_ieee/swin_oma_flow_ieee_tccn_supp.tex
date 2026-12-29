@@ -1,147 +1,113 @@
 \RequirePackage[T1]{fontenc}
 \documentclass[10pt,journal,letterpaper]{IEEEtran}
-\usepackage{amsmath,amssymb,booktabs,url}
+\usepackage{amsmath,amssymb,graphicx,booktabs,cite,url}
 \usepackage[hidelinks]{hyperref}
 \renewcommand{\thetable}{S\arabic{table}}
+\renewcommand{\thefigure}{S\arabic{figure}}
 \begin{document}
-\title{Supplemental Material: Interpretable Dual-Domain Multi-Ring Pilot Probing, Unitary Scrambling, and Widely-Linear Equalization for Impairment-Adaptive Image JSCC}
+\title{Supplemental Material: Structured Pilot Design for Impairment-Adaptive Image JSCC}
 \author{Lu~Liu}
 \maketitle
 
-\section*{Overview}
-This supplemental document provides the complete three-dataset $2\times 2\times 2$ factorial PSNR tables across all five core wireless channels (Table~\ref{tab:s_factorial}), the complete five-channel external generalization tables on ImageNet-Ext200 and COCO-Val200 (Table~\ref{tab:s_tasks}), the full Kodak24 perceptual LoRA head endpoint controls and in-band $[32,10,12]$ BCH-coded 10-bit automatic gain control (AGC) decoding error counts (Tables~\ref{tab:s_heads}--\ref{tab:s_agc}), and the full unseen normalized Saleh TWT input back-off (IBO) sweep (Table~\ref{tab:s_saleh}).
+\section*{Overview and Extended Reproducibility Notes}
+This supplemental document accompanies \emph{Structured Pilot Design for Impairment-Adaptive Image JSCC} and provides complete multi-seed numerical tables and auxiliary diagnostics moved out of the 12-page main manuscript to keep the primary exposition focused on structured pilot design, Hua-inspired subband in-context learning (ICL)~\cite{hua2026icl} on the SwinJSCC backbone~\cite{yang2024swinjscc}, and intervenable gated widely linear data-aided (WL-DA) reception:
+\begin{itemize}
+\item \textbf{Table~\ref{tab:s_factorial}:} Complete three-dataset PSNR means and seed standard deviations across all five core wireless test links for the $2\times 2\times 2$ pilot--scrambling--receiver factorial, the matched $1$- and $2$-ring two-dimensional Chu unscrambled Subband ICL controls (Experiment~A), the combined empirical-Bayes null-variance shrinkage variant (\text{WL-DA (EB-Shrink)}), and the independently trained \text{Trained Anchor-Only} reference.
+\item \textbf{Table~\ref{tab:s_digital} and Table~\ref{tab:s_agc}:} Complete separated \text{BPG}~\cite{bellard2014bpg} + 5G NR LDPC~\cite{3gpp38212,3gpp38214} CQI policies (\text{Pilot-CQI}, \text{EVM-CQI}, and non-causal \text{Oracle MCS}), the five-step telescoping 10~dB AWGN framing cost decomposition on frozen Official SwinJSCC weights ($-0.08$~dB tile RMS normalization, $-0.19$~dB $1.56\%$ tail puncturing, and $-0.59$~dB un-adapted LMMSE scaling), and in-band $[32,10,12]$ Soft/Hard BCH decoding error counts for the 10-bit tile RMS gain header ($5/256=1.953\%$ total non-payload overhead).
+\item \textbf{Table~\ref{tab:s_saleh}:} Complete unseen normalized Saleh traveling-wave tube (TWT)~\cite{saleh1981twt} input back-off (IBO) sweep across $0$--$6$~dB at 12~dB SNR.
+\item \textbf{Table~\ref{tab:s_heads}, Table~\ref{tab:s_tasks}, and Figs.~\ref{fig:s_visual}--\ref{fig:s_lora}:} Qualitative single-draw Kodak reconstructions and optional single-pass receiver-side perceptual low-rank adaptation (LoRA)~\cite{hu2022lora} display plug-in controls navigating the perception--distortion trade-off~\cite{blau2018perception} ($\alpha\in[0,1]$, trading $0.33$~dB PSNR on Kodak Rapp PA for lower held-out LPIPS-VGG~\cite{zhang2018lpips} from $0.3799$ to $0.3369$, alongside DISTS~\cite{ding2020dists}, DINOv2~\cite{oquab2024dinov2}, ConvNeXt~\cite{liu2022convnext} ImageNet-Ext200 Top-1 accuracy $+4.56$ percentage points, and CLIP~\cite{radford2021clip} image--text cosine on COCO-Val200; \text{No-Context LoRA} reaches $0.3363$ LPIPS-VGG on Rapp PA, confirming that LoRA acts as a generic display-side option rather than an operator-specific gain).
+\item \textbf{Fig.~\ref{fig:s_lda}:} Post-hoc validation-fitted supervised Fisher linear discriminant analysis (LDA) of frozen $128$-D global pilot-operator tokens ($99.1\%$ three-seed mean Kodak24 five-link frame recall), retained purely as an offline representation diagnostic that does not participate in receiver decisions.
+\end{itemize}
 
 \begin{table*}[!t]
 \centering\scriptsize
-\caption{Complete three-dataset PSNR (dB) across all five channels for the $2\times 2\times 2$ pilot--scrambling--receiver factorial, zero-parameter empirical-Bayes shrinkage variant (WL-DA (EB-Shrink)), and independently trained Anchor-Only reference (mean $\pm$ sample SD across three training seeds).}\label{tab:s_factorial}
-\setlength{\tabcolsep}{2pt}\renewcommand{\arraystretch}{0.94}
+\caption{Complete three-dataset PSNR (dB) across all five core test links for the $2\times 2\times 2$ pilot--scrambling--receiver factorial, matched 1- and 2-ring 2D Chu unscrambled Subband ICL controls (Experiment~A), combined empirical-Bayes shrinkage WL-DA, and independently trained Anchor-Only reference (mean $\pm$ sample SD across three seeds).}\label{tab:s_factorial}
+\setlength{\tabcolsep}{2.0pt}\renewcommand{\arraystretch}{0.94}
 \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lcccccc@{}}\toprule
-Dataset & Arm & AWGN (10 dB) & Rapp PA (12 dB) & Impulsive (8 dB) & I/Q Skew (10 dB) & Stale Fading (4 dB)\\ \midrule
-Kodak24 & SwinJSCC + ICL (ZC, No Scram) & $28.160\pm0.016$ & $26.132\pm0.030$ & $27.790\pm0.017$ & $27.455\pm0.051$ & $25.500\pm0.004$\\
-Kodak24 & SwinJSCC + ICL (ZC, QPSK) & $28.178\pm0.011$ & $26.182\pm0.053$ & $27.805\pm0.008$ & $27.671\pm0.043$ & $25.513\pm0.008$\\
-Kodak24 & ICL (Chu-4R, No Scram) & $28.188\pm0.022$ & $26.459\pm0.018$ & $27.817\pm0.018$ & $27.464\pm0.042$ & $25.515\pm0.015$\\
-Kodak24 & ICL + Our Pilot (Chu-4R, QPSK) & $28.197\pm0.007$ & $26.498\pm0.021$ & $27.818\pm0.001$ & $27.716\pm0.051$ & $25.524\pm0.011$\\
-Kodak24 & WL-DA (ZC, No Scram) & $28.247\pm0.013$ & $26.427\pm0.107$ & $27.839\pm0.016$ & $27.789\pm0.047$ & $25.461\pm0.011$\\
-Kodak24 & WL-DA (1-Ring ZC, QPSK) & $28.217\pm0.015$ & $26.454\pm0.002$ & $27.835\pm0.014$ & $27.768\pm0.028$ & $25.515\pm0.005$\\
-Kodak24 & WL-DA (Chu-4R, No Scram) & $28.286\pm0.006$ & $26.549\pm0.023$ & $27.881\pm0.009$ & $27.856\pm0.108$ & $25.490\pm0.012$\\
-Kodak24 & Ours (Chu-4R, QPSK) & $28.245\pm0.021$ & $26.566\pm0.026$ & $27.858\pm0.018$ & $27.823\pm0.020$ & $25.544\pm0.017$\\
-Kodak24 & WL-DA (EB-Shrink) & $28.238\pm0.016$ & $26.606\pm0.011$ & $27.864\pm0.011$ & $27.862\pm0.005$ & $25.498\pm0.008$\\
-Kodak24 & Trained Anchor-Only & $28.098\pm0.004$ & $26.255\pm0.026$ & $27.580\pm0.007$ & $27.956\pm0.002$ & $25.459\pm0.007$\\
+Dataset & Arm & AWGN (10 dB) & Rapp PA (12 dB) & Impulsive (8 dB) & I/Q Imbal. (10 dB) & Stale Fading (4 dB)\\ \midrule
+Kodak24 & Subband ICL (Gaussian, Raw) & $28.136\pm0.017$ & $26.060\pm0.073$ & $27.750\pm0.018$ & $27.355\pm0.065$ & $25.356\pm0.009$\\
+Kodak24 & Subband ICL (1-Ring ZC, Raw) & $28.160\pm0.016$ & $26.132\pm0.030$ & $27.790\pm0.017$ & $27.455\pm0.051$ & $25.500\pm0.004$\\
+Kodak24 & Subband ICL (1-Ring 2D Chu, Raw) & $28.175\pm0.008$ & $26.106\pm0.028$ & $27.806\pm0.002$ & $27.507\pm0.025$ & $25.507\pm0.016$\\
+Kodak24 & Subband ICL (2-Ring 2D Chu, Raw) & $28.196\pm0.015$ & $26.512\pm0.019$ & $27.822\pm0.012$ & $27.472\pm0.047$ & $25.509\pm0.016$\\
+Kodak24 & Subband ICL (4-Ring 2D Chu, Raw) & $28.188\pm0.022$ & $26.459\pm0.018$ & $27.817\pm0.018$ & $27.464\pm0.042$ & $25.515\pm0.015$\\
+Kodak24 & Subband ICL (1-Ring ZC + QPSK) & $28.178\pm0.011$ & $26.182\pm0.053$ & $27.805\pm0.008$ & $27.671\pm0.043$ & $25.513\pm0.008$\\
+Kodak24 & Subband ICL (4-Ring 2D Chu + QPSK) & $28.197\pm0.007$ & $26.498\pm0.021$ & $27.818\pm0.001$ & $27.716\pm0.051$ & $25.524\pm0.011$\\
+Kodak24 & WL-DA (1-Ring ZC, Raw) & $28.247\pm0.013$ & $26.427\pm0.107$ & $27.839\pm0.016$ & $27.789\pm0.047$ & $25.461\pm0.011$\\
+Kodak24 & WL-DA (1-Ring ZC + QPSK) & $28.217\pm0.015$ & $26.454\pm0.002$ & $27.835\pm0.014$ & $27.768\pm0.028$ & $25.515\pm0.005$\\
+Kodak24 & WL-DA (4-Ring 2D Chu, Raw) & $28.286\pm0.006$ & $26.549\pm0.023$ & $27.881\pm0.009$ & $27.856\pm0.108$ & $25.490\pm0.012$\\
+Kodak24 & Gated WL-DA (4-Ring 2D Chu + QPSK) & $28.245\pm0.021$ & $26.566\pm0.026$ & $27.858\pm0.018$ & $27.823\pm0.020$ & $25.544\pm0.017$\\
+Kodak24 & WL-DA (EB-Shrink, 4-Ring + QPSK) & $28.238\pm0.016$ & $26.606\pm0.011$ & $27.864\pm0.011$ & $27.862\pm0.005$ & $25.498\pm0.008$\\
+Kodak24 & Trained Anchor-Only (4-Ring + QPSK) & $28.098\pm0.004$ & $26.255\pm0.026$ & $27.580\pm0.007$ & $27.956\pm0.002$ & $25.459\pm0.007$\\
 \midrule
-ImgNet200 & SwinJSCC + ICL (ZC, No Scram) & $27.322\pm0.008$ & $25.076\pm0.010$ & $26.889\pm0.013$ & $26.458\pm0.084$ & $24.341\pm0.006$\\
-ImgNet200 & SwinJSCC + ICL (ZC, QPSK) & $27.340\pm0.008$ & $25.138\pm0.048$ & $26.882\pm0.001$ & $26.770\pm0.038$ & $24.347\pm0.003$\\
-ImgNet200 & ICL (Chu-4R, No Scram) & $27.362\pm0.018$ & $25.453\pm0.010$ & $26.924\pm0.015$ & $26.472\pm0.039$ & $24.368\pm0.016$\\
-ImgNet200 & ICL + Our Pilot (Chu-4R, QPSK) & $27.364\pm0.005$ & $25.505\pm0.010$ & $26.903\pm0.004$ & $26.820\pm0.049$ & $24.359\pm0.013$\\
-ImgNet200 & WL-DA (ZC, No Scram) & $27.414\pm0.018$ & $25.414\pm0.108$ & $26.954\pm0.016$ & $26.840\pm0.049$ & $24.327\pm0.008$\\
-ImgNet200 & WL-DA (1-Ring ZC, QPSK) & $27.380\pm0.013$ & $25.451\pm0.014$ & $26.922\pm0.007$ & $26.863\pm0.026$ & $24.360\pm0.005$\\
-ImgNet200 & WL-DA (Chu-4R, No Scram) & $27.471\pm0.015$ & $25.592\pm0.029$ & $27.004\pm0.015$ & $26.912\pm0.130$ & $24.357\pm0.019$\\
-ImgNet200 & Ours (Chu-4R, QPSK) & $27.420\pm0.016$ & $25.618\pm0.027$ & $26.954\pm0.012$ & $26.931\pm0.015$ & $24.389\pm0.015$\\
-ImgNet200 & WL-DA (EB-Shrink) & $27.417\pm0.010$ & $25.651\pm0.006$ & $26.968\pm0.008$ & $26.978\pm0.014$ & $24.333\pm0.009$\\
-ImgNet200 & Trained Anchor-Only & $27.262\pm0.006$ & $25.257\pm0.019$ & $26.659\pm0.007$ & $27.078\pm0.010$ & $24.325\pm0.008$\\
+ImgNet200 & Subband ICL (Gaussian, Raw) & $27.291\pm0.016$ & $25.029\pm0.059$ & $26.848\pm0.013$ & $26.365\pm0.087$ & $24.197\pm0.011$\\
+ImgNet200 & Subband ICL (1-Ring ZC, Raw) & $27.322\pm0.008$ & $25.076\pm0.010$ & $26.889\pm0.013$ & $26.458\pm0.084$ & $24.341\pm0.006$\\
+ImgNet200 & Subband ICL (1-Ring 2D Chu, Raw) & $27.345\pm0.011$ & $25.057\pm0.021$ & $26.919\pm0.007$ & $26.527\pm0.033$ & $24.373\pm0.015$\\
+ImgNet200 & Subband ICL (2-Ring 2D Chu, Raw) & $27.365\pm0.013$ & $25.502\pm0.012$ & $26.925\pm0.008$ & $26.494\pm0.073$ & $24.354\pm0.014$\\
+ImgNet200 & Subband ICL (4-Ring 2D Chu, Raw) & $27.362\pm0.018$ & $25.453\pm0.010$ & $26.924\pm0.015$ & $26.472\pm0.039$ & $24.368\pm0.016$\\
+ImgNet200 & Subband ICL (1-Ring ZC + QPSK) & $27.340\pm0.008$ & $25.138\pm0.048$ & $26.882\pm0.001$ & $26.770\pm0.038$ & $24.347\pm0.003$\\
+ImgNet200 & Subband ICL (4-Ring 2D Chu + QPSK) & $27.364\pm0.005$ & $25.505\pm0.010$ & $26.903\pm0.004$ & $26.820\pm0.049$ & $24.359\pm0.013$\\
+ImgNet200 & WL-DA (1-Ring ZC, Raw) & $27.414\pm0.018$ & $25.414\pm0.108$ & $26.954\pm0.016$ & $26.840\pm0.049$ & $24.327\pm0.008$\\
+ImgNet200 & WL-DA (1-Ring ZC + QPSK) & $27.380\pm0.013$ & $25.451\pm0.014$ & $26.922\pm0.007$ & $26.863\pm0.026$ & $24.360\pm0.005$\\
+ImgNet200 & WL-DA (4-Ring 2D Chu, Raw) & $27.471\pm0.015$ & $25.592\pm0.029$ & $27.004\pm0.015$ & $26.912\pm0.130$ & $24.357\pm0.019$\\
+ImgNet200 & Gated WL-DA (4-Ring 2D Chu + QPSK) & $27.420\pm0.016$ & $25.618\pm0.027$ & $26.954\pm0.012$ & $26.931\pm0.015$ & $24.389\pm0.015$\\
+ImgNet200 & WL-DA (EB-Shrink, 4-Ring + QPSK) & $27.417\pm0.010$ & $25.651\pm0.006$ & $26.968\pm0.008$ & $26.978\pm0.014$ & $24.333\pm0.009$\\
+ImgNet200 & Trained Anchor-Only (4-Ring + QPSK) & $27.262\pm0.006$ & $25.257\pm0.019$ & $26.659\pm0.007$ & $27.078\pm0.010$ & $24.325\pm0.008$\\
 \midrule
-COCO200 & SwinJSCC + ICL (ZC, No Scram) & $26.381\pm0.008$ & $24.238\pm0.011$ & $25.932\pm0.011$ & $25.570\pm0.068$ & $23.280\pm0.014$\\
-COCO200 & SwinJSCC + ICL (ZC, QPSK) & $26.394\pm0.005$ & $24.293\pm0.043$ & $25.934\pm0.002$ & $25.798\pm0.037$ & $23.281\pm0.003$\\
-COCO200 & ICL (Chu-4R, No Scram) & $26.416\pm0.016$ & $24.611\pm0.011$ & $25.961\pm0.011$ & $25.572\pm0.032$ & $23.301\pm0.013$\\
-COCO200 & ICL + Our Pilot (Chu-4R, QPSK) & $26.419\pm0.003$ & $24.654\pm0.006$ & $25.950\pm0.007$ & $25.845\pm0.047$ & $23.290\pm0.010$\\
-COCO200 & WL-DA (ZC, No Scram) & $26.486\pm0.016$ & $24.582\pm0.108$ & $26.002\pm0.012$ & $25.939\pm0.043$ & $23.290\pm0.005$\\
-COCO200 & WL-DA (1-Ring ZC, QPSK) & $26.430\pm0.011$ & $24.615\pm0.010$ & $25.963\pm0.005$ & $25.884\pm0.025$ & $23.296\pm0.005$\\
-COCO200 & WL-DA (Chu-4R, No Scram) & $26.541\pm0.017$ & $24.747\pm0.022$ & $26.040\pm0.020$ & $25.996\pm0.117$ & $23.308\pm0.014$\\
-COCO200 & Ours (Chu-4R, QPSK) & $26.471\pm0.015$ & $24.762\pm0.020$ & $25.990\pm0.011$ & $25.949\pm0.013$ & $23.324\pm0.011$\\
-COCO200 & WL-DA (EB-Shrink) & $26.467\pm0.011$ & $24.784\pm0.002$ & $26.002\pm0.008$ & $25.999\pm0.013$ & $23.268\pm0.011$\\
-COCO200 & Trained Anchor-Only & $26.304\pm0.002$ & $24.439\pm0.017$ & $25.684\pm0.004$ & $26.125\pm0.006$ & $23.276\pm0.005$\\
-\bottomrule\end{tabular*}
-\end{table*}
-
-\begin{table*}[!t]
-\centering\scriptsize
-\caption{Complete external generalization across all five channels on ImageNet-Ext200 (200 images, 3 draws) and COCO-Val200 (200 images, 3 draws).}\label{tab:s_tasks}
-\setlength{\tabcolsep}{2pt}\renewcommand{\arraystretch}{0.94}
-\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lccccc@{}}\toprule
-Channel & Receiver & ImageNet (dB) & Top-1 (\%) & COCO (dB) & CLIP-T\\ \midrule
-AWGN & EVM-CQI & $26.784$ & $55.17$ & $25.397$ & $0.24417$\\
-AWGN & SwinJSCC + ICL (Gauss) & $27.291\pm0.016$ & $64.78\pm0.92$ & $26.334\pm0.010$ & $0.25588\pm0.00003$\\
-AWGN & ICL + Our Pilot & $27.364\pm0.005$ & $63.83\pm0.33$ & $26.419\pm0.003$ & $0.25579\pm0.00012$\\
-AWGN & Ours & $27.420\pm0.016$ & $65.17\pm0.17$ & $26.471\pm0.015$ & $0.25609\pm0.00007$\\
-AWGN & ICL (Our Pilot) + LoRA & $27.007\pm0.006$ & $70.94\pm0.42$ & $26.061\pm0.007$ & $0.25386\pm0.00030$\\
-AWGN & No-Context LoRA & $27.071\pm0.013$ & $71.50\pm0.67$ & $26.119\pm0.013$ & $0.25385\pm0.00011$\\
-AWGN & + Perc. LoRA & $27.074\pm0.012$ & $71.28\pm0.59$ & $26.120\pm0.012$ & $0.25385\pm0.00012$\\
-\midrule
-Rapp PA & EVM-CQI & $25.563$ & $47.33$ & $23.898$ & $0.23039$\\
-Rapp PA & SwinJSCC + ICL (Gauss) & $25.029\pm0.059$ & $55.11\pm0.38$ & $24.175\pm0.052$ & $0.24745\pm0.00030$\\
-Rapp PA & ICL + Our Pilot & $25.505\pm0.010$ & $59.06\pm0.42$ & $24.654\pm0.006$ & $0.24981\pm0.00021$\\
-Rapp PA & Ours & $25.618\pm0.027$ & $60.33\pm0.44$ & $24.762\pm0.020$ & $0.25008\pm0.00011$\\
-Rapp PA & ICL (Our Pilot) + LoRA & $25.258\pm0.018$ & $64.00\pm1.59$ & $24.394\pm0.016$ & $0.24850\pm0.00016$\\
-Rapp PA & No-Context LoRA & $25.403\pm0.023$ & $64.44\pm0.51$ & $24.522\pm0.024$ & $0.24853\pm0.00011$\\
-Rapp PA & + Perc. LoRA & $25.403\pm0.025$ & $64.89\pm1.02$ & $24.520\pm0.026$ & $0.24845\pm0.00013$\\
-\midrule
-Impulsive & EVM-CQI & $24.260$ & $44.17$ & $22.798$ & $0.22641$\\
-Impulsive & SwinJSCC + ICL (Gauss) & $26.848\pm0.013$ & $60.83\pm0.33$ & $25.869\pm0.010$ & $0.25365\pm0.00003$\\
-Impulsive & ICL + Our Pilot & $26.903\pm0.004$ & $61.17\pm0.17$ & $25.950\pm0.007$ & $0.25423\pm0.00029$\\
-Impulsive & Ours & $26.954\pm0.012$ & $61.22\pm0.25$ & $25.990\pm0.011$ & $0.25437\pm0.00027$\\
-Impulsive & ICL (Our Pilot) + LoRA & $26.532\pm0.015$ & $69.94\pm0.35$ & $25.572\pm0.015$ & $0.25241\pm0.00024$\\
-Impulsive & No-Context LoRA & $26.604\pm0.013$ & $70.22\pm0.25$ & $25.628\pm0.013$ & $0.25250\pm0.00035$\\
-Impulsive & + Perc. LoRA & $26.611\pm0.012$ & $70.28\pm0.10$ & $25.633\pm0.012$ & $0.25252\pm0.00032$\\
-\midrule
-I/Q Skew & EVM-CQI & $25.785$ & $50.17$ & $24.228$ & $0.23403$\\
-I/Q Skew & SwinJSCC + ICL (Gauss) & $26.365\pm0.087$ & $61.28\pm1.00$ & $25.465\pm0.069$ & $0.25505\pm0.00013$\\
-I/Q Skew & ICL + Our Pilot & $26.820\pm0.049$ & $62.89\pm0.10$ & $25.845\pm0.047$ & $0.25467\pm0.00019$\\
-I/Q Skew & Ours & $26.931\pm0.015$ & $63.22\pm0.25$ & $25.949\pm0.013$ & $0.25523\pm0.00015$\\
-I/Q Skew & ICL (Our Pilot) + LoRA & $26.512\pm0.041$ & $70.00\pm0.29$ & $25.534\pm0.040$ & $0.25276\pm0.00012$\\
-I/Q Skew & No-Context LoRA & $26.597\pm0.020$ & $69.39\pm0.51$ & $25.613\pm0.019$ & $0.25250\pm0.00030$\\
-I/Q Skew & + Perc. LoRA & $26.597\pm0.020$ & $69.22\pm0.42$ & $25.612\pm0.020$ & $0.25246\pm0.00038$\\
-\midrule
-Fading & EVM-CQI & $11.500$ & $0.00$ & $11.243$ & $0.14725$\\
-Fading & SwinJSCC + ICL (Gauss) & $24.197\pm0.011$ & $50.11\pm0.35$ & $23.115\pm0.006$ & $0.23777\pm0.00024$\\
-Fading & ICL + Our Pilot & $24.359\pm0.013$ & $49.28\pm0.10$ & $23.290\pm0.010$ & $0.24022\pm0.00006$\\
-Fading & Ours & $24.389\pm0.015$ & $49.17\pm0.33$ & $23.324\pm0.011$ & $0.24065\pm0.00027$\\
-Fading & ICL (Our Pilot) + LoRA & $24.154\pm0.006$ & $52.72\pm0.51$ & $23.082\pm0.005$ & $0.23661\pm0.00014$\\
-Fading & No-Context LoRA & $24.188\pm0.016$ & $53.11\pm0.92$ & $23.114\pm0.015$ & $0.23743\pm0.00031$\\
-Fading & + Perc. LoRA & $24.195\pm0.015$ & $53.17\pm1.04$ & $23.121\pm0.013$ & $0.23743\pm0.00035$\\
+COCO200 & Subband ICL (Gaussian, Raw) & $26.334\pm0.010$ & $24.175\pm0.052$ & $25.869\pm0.010$ & $25.465\pm0.069$ & $23.115\pm0.006$\\
+COCO200 & Subband ICL (1-Ring ZC, Raw) & $26.381\pm0.008$ & $24.238\pm0.011$ & $25.932\pm0.011$ & $25.570\pm0.068$ & $23.280\pm0.014$\\
+COCO200 & Subband ICL (1-Ring 2D Chu, Raw) & $26.396\pm0.011$ & $24.232\pm0.020$ & $25.959\pm0.007$ & $25.626\pm0.028$ & $23.312\pm0.012$\\
+COCO200 & Subband ICL (2-Ring 2D Chu, Raw) & $26.419\pm0.012$ & $24.661\pm0.009$ & $25.964\pm0.005$ & $25.586\pm0.072$ & $23.291\pm0.012$\\
+COCO200 & Subband ICL (4-Ring 2D Chu, Raw) & $26.416\pm0.016$ & $24.611\pm0.011$ & $25.961\pm0.011$ & $25.572\pm0.032$ & $23.301\pm0.013$\\
+COCO200 & Subband ICL (1-Ring ZC + QPSK) & $26.394\pm0.005$ & $24.293\pm0.043$ & $25.934\pm0.002$ & $25.798\pm0.037$ & $23.281\pm0.003$\\
+COCO200 & Subband ICL (4-Ring 2D Chu + QPSK) & $26.419\pm0.003$ & $24.654\pm0.006$ & $25.950\pm0.007$ & $25.845\pm0.047$ & $23.290\pm0.010$\\
+COCO200 & WL-DA (1-Ring ZC, Raw) & $26.486\pm0.016$ & $24.582\pm0.108$ & $26.002\pm0.012$ & $25.939\pm0.043$ & $23.290\pm0.005$\\
+COCO200 & WL-DA (1-Ring ZC + QPSK) & $26.430\pm0.011$ & $24.615\pm0.010$ & $25.963\pm0.005$ & $25.884\pm0.025$ & $23.296\pm0.005$\\
+COCO200 & WL-DA (4-Ring 2D Chu, Raw) & $26.541\pm0.017$ & $24.747\pm0.022$ & $26.040\pm0.020$ & $25.996\pm0.117$ & $23.308\pm0.014$\\
+COCO200 & Gated WL-DA (4-Ring 2D Chu + QPSK) & $26.471\pm0.015$ & $24.762\pm0.020$ & $25.990\pm0.011$ & $25.949\pm0.013$ & $23.324\pm0.011$\\
+COCO200 & WL-DA (EB-Shrink, 4-Ring + QPSK) & $26.467\pm0.011$ & $24.784\pm0.002$ & $26.002\pm0.008$ & $25.999\pm0.013$ & $23.268\pm0.011$\\
+COCO200 & Trained Anchor-Only (4-Ring + QPSK) & $26.304\pm0.002$ & $24.439\pm0.017$ & $25.684\pm0.004$ & $26.125\pm0.006$ & $23.276\pm0.005$\\
 \bottomrule\end{tabular*}
 \end{table*}
 
 \begin{table}[!t]
 \centering\scriptsize
-\caption{Kodak24 single-pass perceptual LoRA head controls across all five channels (held-out LPIPS-VGG, mean $\pm$ seed SD).}\label{tab:s_heads}
-\setlength{\tabcolsep}{1.2pt}\renewcommand{\arraystretch}{0.94}
-\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lccc@{}}\toprule
-Channel & Receiver & PSNR (dB) & LPIPS-VGG\\ \midrule
-AWGN & Ours & $28.25\pm0.02$ & $0.3448\pm0.0016$\\
-AWGN & ICL (Gauss) + LoRA & $27.65\pm0.03$ & $0.2997\pm0.0015$\\
-AWGN & ICL (Our Pilot) + LoRA & $27.68\pm0.02$ & $0.2972\pm0.0003$\\
-AWGN & No-Context LoRA & $27.74\pm0.01$ & $0.2959\pm0.0004$\\
-AWGN & + Perc. LoRA & $27.73\pm0.01$ & $0.2961\pm0.0004$\\
+\caption{Top: Complete Kodak24 BPG + 5G NR LDPC baseline policies across all five channels (outages enter means; Oracle MCS is non-causal). Bottom: Five-step telescoping 10~dB AWGN framing decomposition on frozen Official SwinJSCC.}\label{tab:s_digital}
+\setlength{\tabcolsep}{1.3pt}\renewcommand{\arraystretch}{0.94}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lcccc@{}}\toprule
+Channel & Policy / Framing Stage & PSNR & LPIPS-VGG & Out\% / $\Delta$\\ \midrule
+AWGN & BPG + 5G NR (Pilot-CQI) & 28.37 & 0.434 & 0.0\\
+AWGN & BPG + 5G NR (EVM-CQI) & 28.02 & 0.447 & 0.0\\
+AWGN & BPG + 5G NR (Oracle MCS) & 28.71 & 0.419 & 0.0\\
 \midrule
-Rapp PA & Ours & $26.57\pm0.03$ & $0.3799\pm0.0006$\\
-Rapp PA & ICL (Gauss) + LoRA & $25.74\pm0.05$ & $0.3443\pm0.0004$\\
-Rapp PA & ICL (Our Pilot) + LoRA & $26.12\pm0.02$ & $0.3330\pm0.0010$\\
-Rapp PA & No-Context LoRA & $26.23\pm0.04$ & $0.3363\pm0.0006$\\
-Rapp PA & + Perc. LoRA & $26.23\pm0.05$ & $0.3369\pm0.0008$\\
+Rapp PA & BPG + 5G NR (Pilot-CQI) & 12.82 & 0.855 & 100.0\\
+Rapp PA & BPG + 5G NR (EVM-CQI) & 27.05 & 0.488 & 0.0\\
+Rapp PA & BPG + 5G NR (Oracle MCS) & 28.01 & 0.447 & 0.0\\
 \midrule
-Impulsive & Ours & $27.86\pm0.02$ & $0.3624\pm0.0012$\\
-Impulsive & ICL (Gauss) + LoRA & $27.28\pm0.02$ & $0.3155\pm0.0018$\\
-Impulsive & ICL (Our Pilot) + LoRA & $27.30\pm0.02$ & $0.3141\pm0.0004$\\
-Impulsive & No-Context LoRA & $27.37\pm0.01$ & $0.3126\pm0.0006$\\
-Impulsive & + Perc. LoRA & $27.37\pm0.01$ & $0.3124\pm0.0006$\\
+Impulsive & BPG + 5G NR (Pilot-CQI) & 12.82 & 0.855 & 100.0\\
+Impulsive & BPG + 5G NR (EVM-CQI) & 26.06 & 0.502 & 8.3\\
+Impulsive & BPG + 5G NR (Oracle MCS) & 27.64 & 0.463 & 0.0\\
 \midrule
-I/Q Skew & Ours & $27.82\pm0.02$ & $0.3576\pm0.0012$\\
-I/Q Skew & ICL (Gauss) + LoRA & $26.92\pm0.02$ & $0.3164\pm0.0014$\\
-I/Q Skew & ICL (Our Pilot) + LoRA & $27.26\pm0.03$ & $0.3096\pm0.0007$\\
-I/Q Skew & No-Context LoRA & $27.34\pm0.02$ & $0.3077\pm0.0006$\\
-I/Q Skew & + Perc. LoRA & $27.34\pm0.02$ & $0.3081\pm0.0007$\\
+I/Q Imbal. & BPG + 5G NR (Pilot-CQI) & 27.48 & 0.469 & 0.0\\
+I/Q Imbal. & BPG + 5G NR (EVM-CQI) & 27.38 & 0.473 & 0.0\\
+I/Q Imbal. & BPG + 5G NR (Oracle MCS) & 27.87 & 0.453 & 0.0\\
 \midrule
-Fading & Ours & $25.54\pm0.02$ & $0.4337\pm0.0013$\\
-Fading & ICL (Gauss) + LoRA & $25.04\pm0.02$ & $0.3971\pm0.0009$\\
-Fading & ICL (Our Pilot) + LoRA & $25.20\pm0.00$ & $0.3903\pm0.0008$\\
-Fading & No-Context LoRA & $25.22\pm0.02$ & $0.3878\pm0.0005$\\
-Fading & + Perc. LoRA & $25.23\pm0.01$ & $0.3872\pm0.0004$\\
+Stale Fading & BPG + 5G NR (Pilot-CQI) & 12.82 & 0.855 & 100.0\\
+Stale Fading & BPG + 5G NR (EVM-CQI) & 12.82 & 0.855 & 100.0\\
+Stale Fading & BPG + 5G NR (Oracle MCS) & 25.81 & 0.538 & 1.7\\
+\midrule
+AWGN & Step 0: Whole-img, unpiloted & 29.04 & -- & ref.\\
+AWGN & Step 1: Subband interleaving & 29.04 & -- & $-0.003$\\
+AWGN & Step 2: Per-tile RMS norm & 28.95 & -- & $-0.082$\\
+AWGN & Step 3: + 10-bit AGC quant. & 28.95 & -- & $+0.000$\\
+AWGN & Step 4: + 1.56\% puncturing (ZF) & 28.77 & -- & $-0.187$\\
+AWGN & Step 5: + Un-tuned LMMSE scale & 28.18 & -- & $-0.586$\\
 \bottomrule\end{tabular*}
 \end{table}
 
 \begin{table}[!t]
 \centering\scriptsize
-\caption{Kodak24 in-band $[32,10,12]$ BCH-coded 10-bit frame AGC ($5/256=1.953\%$ total non-payload slots). Last three columns count header errors per 720 frames across seeds 1--3 (assuming independent frames within each fixed seed, a zero-error count has rule-of-three 95\% upper bound $3/720=0.417\%$).}\label{tab:s_agc}
-\setlength{\tabcolsep}{1.2pt}\renewcommand{\arraystretch}{0.94}
+\caption{Kodak24 in-band $[32,10,12]$ BCH-coded 10-bit frame AGC ($5/256=1.953\%$ total non-payload slots). Last three columns count header errors per 720 frames across seeds 1--3 (rule-of-three 95\% upper bound $3/720=0.417\%$ for zero errors).}\label{tab:s_agc}
+\setlength{\tabcolsep}{1.3pt}\renewcommand{\arraystretch}{0.94}
 \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lccccc@{}}\toprule
 Channel & Decoder & PSNR (dB) & S1 & S2 & S3\\ \midrule
 AWGN & Soft BCH & $28.210\pm0.021$ & 0 & 0 & 0\\
@@ -156,31 +122,140 @@ Impulsive & Soft BCH & $27.830\pm0.018$ & 0 & 0 & 0\\
 Impulsive & Hard BCH & $27.830\pm0.018$ & 0 & 0 & 0\\
 Impulsive & Rep3 & $27.787\pm0.018$ & 5 & 5 & 5\\
 \midrule
-I/Q Skew & Soft BCH & $27.782\pm0.020$ & 0 & 0 & 0\\
-I/Q Skew & Hard BCH & $27.782\pm0.020$ & 0 & 0 & 0\\
-I/Q Skew & Rep3 & $27.782\pm0.020$ & 1 & 1 & 1\\
+I/Q Imbal. & Soft BCH & $27.782\pm0.020$ & 0 & 0 & 0\\
+I/Q Imbal. & Hard BCH & $27.782\pm0.020$ & 0 & 0 & 0\\
+I/Q Imbal. & Rep3 & $27.782\pm0.020$ & 1 & 1 & 1\\
 \midrule
-Fading & Soft BCH & $25.512\pm0.027$ & 0 & 1 & 1\\
-Fading & Hard BCH & $24.657\pm0.163$ & 65 & 73 & 68\\
-Fading & Rep3 & $25.012\pm0.089$ & 78 & 70 & 77\\
+Stale Fading & Soft BCH & $25.512\pm0.027$ & 0 & 1 & 1\\
+Stale Fading & Hard BCH & $24.657\pm0.163$ & 65 & 73 & 68\\
+Stale Fading & Rep3 & $25.012\pm0.089$ & 78 & 70 & 77\\
 \bottomrule\end{tabular*}
 \end{table}
 
 \begin{table*}[!t]
 \centering\scriptsize
-\caption{Unseen normalized Saleh TWT Kodak24 PSNR (dB) across IBO at 12~dB SNR ($k=32$, $R=4$; mean $\pm$ seed SD over three seeds for learned equalizers).}\label{tab:s_saleh}
-\setlength{\tabcolsep}{2pt}\renewcommand{\arraystretch}{0.94}
+\caption{Unseen normalized Saleh TWT Kodak24 PSNR (dB) across IBO at 12~dB SNR ($k=32$, $R=4$; mean $\pm$ seed SD over three seeds).}\label{tab:s_saleh}
+\setlength{\tabcolsep}{2.0pt}\renewcommand{\arraystretch}{0.94}
 \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lcccc@{}}\toprule
 Receiver / Policy & IBO 0 dB & IBO 1 dB & IBO 3 dB & IBO 6 dB\\ \midrule
 BPG + 5G NR (Pilot-CQI) & $15.06$ & $14.04$ & $19.73$ & $24.45$\\
 BPG + 5G NR (EVM-CQI) & $26.10$ & $26.33$ & $27.04$ & $27.57$\\
 SwinJSCC + LMMSE & $24.51$ & $24.99$ & $25.83$ & $26.80$\\
-SwinJSCC + ICL (Gauss) & $24.44\pm0.09$ & $24.93\pm0.08$ & $25.82\pm0.06$ & $26.85\pm0.04$\\
-SwinJSCC + ICL (ZC) & $24.62\pm0.02$ & $25.10\pm0.02$ & $25.98\pm0.02$ & $27.00\pm0.02$\\
-ICL + Our Pilot & $24.55\pm0.03$ & $25.03\pm0.03$ & $25.92\pm0.03$ & $27.00\pm0.02$\\
-WL-DA (1-Ring ZC) & $24.69\pm0.03$ & $25.10\pm0.03$ & $25.86\pm0.03$ & $26.91\pm0.01$\\
-Ours & $24.68\pm0.05$ & $25.09\pm0.05$ & $25.85\pm0.03$ & $26.91\pm0.02$\\
+Subband ICL (Gaussian, Raw) & $24.44\pm0.09$ & $24.93\pm0.08$ & $25.82\pm0.06$ & $26.85\pm0.04$\\
+Subband ICL (1-Ring ZC, Raw) & $24.62\pm0.02$ & $25.10\pm0.02$ & $25.98\pm0.02$ & $27.00\pm0.02$\\
+Subband ICL (4-Ring Chu + QPSK) & $24.55\pm0.03$ & $25.03\pm0.03$ & $25.92\pm0.03$ & $27.00\pm0.02$\\
+WL-DA (1-Ring ZC + QPSK) & $24.69\pm0.03$ & $25.10\pm0.03$ & $25.86\pm0.03$ & $26.91\pm0.01$\\
+Gated WL-DA (4-Ring Chu + QPSK) & $24.68\pm0.05$ & $25.09\pm0.05$ & $25.85\pm0.03$ & $26.91\pm0.02$\\
 \bottomrule\end{tabular*}
 \end{table*}
 
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{../figures/figS1_visual_rgb_plate.pdf}
+\caption{Single-draw CPU reconstructions on \texttt{kodim08} (Rapp PA, 12~dB, $\mathrm{IBO}=1$~dB) and \texttt{kodim23} (Middleton-A impulsive noise, 8~dB), annotated with full-image PSNR (dB) / held-out LPIPS-VGG.}
+\label{fig:s_visual}
+\end{figure*}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{../figures/figS2_lora_rdp_and_multicbr.pdf}
+\caption{(a) Optional receiver-side perceptual LoRA trade-off ($\alpha\in[0,1]$) on Kodak24 Rapp PA and I/Q imbalance. (b) Jointly trained multi-rate Rapp PA scaling across nominal $\mathrm{CBR}\in\{1/48,1/24,1/16\}$ ($k\in\{32,64,96\}$, $R=4$).}
+\label{fig:s_lora}
+\end{figure*}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{../figures/figS3_fisher_operator_lda.pdf}
+\caption{Offline post-hoc validation-fitted Fisher LDA projection of frozen $128$-D pilot-operator embeddings on Kodak24 (unused during reception): (a) $(\mathrm{LD1},\mathrm{LD2})$ overview, (b) proper-channel triad $(\mathrm{LD2},\mathrm{LD3})$ zoom, and (c) three-seed mean row-normalized recall matrix ($99.1\%$).}
+\label{fig:s_lda}
+\end{figure*}
+
+\begin{table}[!t]
+\centering\scriptsize
+\caption{Kodak24 optional single-pass perceptual LoRA display-head controls across all five channels (held-out LPIPS-VGG, mean $\pm$ seed SD).}\label{tab:s_heads}
+\setlength{\tabcolsep}{1.3pt}\renewcommand{\arraystretch}{0.94}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lccc@{}}\toprule
+Channel & Receiver & PSNR (dB) & LPIPS-VGG\\ \midrule
+AWGN & Gated WL-DA (4-Ring Chu + QPSK) & $28.25\pm0.02$ & $0.3448\pm0.0016$\\
+AWGN & ICL (Gauss.) + LoRA & $27.65\pm0.03$ & $0.2997\pm0.0015$\\
+AWGN & ICL (4R + QPSK) + LoRA & $27.68\pm0.02$ & $0.2972\pm0.0003$\\
+AWGN & No-Context LoRA & $27.74\pm0.01$ & $0.2959\pm0.0004$\\
+AWGN & WL-DA + Perc. LoRA & $27.73\pm0.01$ & $0.2961\pm0.0004$\\
+\midrule
+Rapp PA & Gated WL-DA (4-Ring Chu + QPSK) & $26.57\pm0.03$ & $0.3799\pm0.0006$\\
+Rapp PA & ICL (Gauss.) + LoRA & $25.74\pm0.05$ & $0.3443\pm0.0004$\\
+Rapp PA & ICL (4R + QPSK) + LoRA & $26.12\pm0.02$ & $0.3330\pm0.0010$\\
+Rapp PA & No-Context LoRA & $26.23\pm0.04$ & $0.3363\pm0.0006$\\
+Rapp PA & WL-DA + Perc. LoRA & $26.23\pm0.05$ & $0.3369\pm0.0008$\\
+\midrule
+Impulsive & Gated WL-DA (4-Ring Chu + QPSK) & $27.86\pm0.02$ & $0.3624\pm0.0012$\\
+Impulsive & ICL (Gauss.) + LoRA & $27.28\pm0.02$ & $0.3155\pm0.0018$\\
+Impulsive & ICL (4R + QPSK) + LoRA & $27.30\pm0.02$ & $0.3141\pm0.0004$\\
+Impulsive & No-Context LoRA & $27.37\pm0.01$ & $0.3126\pm0.0006$\\
+Impulsive & WL-DA + Perc. LoRA & $27.37\pm0.01$ & $0.3124\pm0.0006$\\
+\midrule
+I/Q Imbal. & Gated WL-DA (4-Ring Chu + QPSK) & $27.82\pm0.02$ & $0.3576\pm0.0012$\\
+I/Q Imbal. & ICL (Gauss.) + LoRA & $26.92\pm0.02$ & $0.3164\pm0.0014$\\
+I/Q Imbal. & ICL (4R + QPSK) + LoRA & $27.26\pm0.03$ & $0.3096\pm0.0007$\\
+I/Q Imbal. & No-Context LoRA & $27.34\pm0.02$ & $0.3077\pm0.0006$\\
+I/Q Imbal. & WL-DA + Perc. LoRA & $27.34\pm0.02$ & $0.3081\pm0.0007$\\
+\midrule
+Stale Fading & Gated WL-DA (4-Ring Chu + QPSK) & $25.54\pm0.02$ & $0.4337\pm0.0013$\\
+Stale Fading & ICL (Gauss.) + LoRA & $25.04\pm0.02$ & $0.3971\pm0.0009$\\
+Stale Fading & ICL (4R + QPSK) + LoRA & $25.20\pm0.00$ & $0.3903\pm0.0008$\\
+Stale Fading & No-Context LoRA & $25.22\pm0.02$ & $0.3878\pm0.0005$\\
+Stale Fading & WL-DA + Perc. LoRA & $25.23\pm0.01$ & $0.3872\pm0.0004$\\
+\bottomrule\end{tabular*}
+\end{table}
+
+\begin{table*}[!t]
+\centering\scriptsize
+\caption{Complete external generalization and downstream task scores across all five channels on ImageNet-Ext200 (ConvNeXt Top-1 \%) and COCO-Val200 (CLIP image--text cosine).}\label{tab:s_tasks}
+\setlength{\tabcolsep}{2.0pt}\renewcommand{\arraystretch}{0.94}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lccccc@{}}\toprule
+Channel & Receiver & ImageNet (dB) & Top-1 (\%) & COCO (dB) & CLIP-T\\ \midrule
+AWGN & BPG + 5G NR (EVM-CQI) & $26.784$ & $55.17$ & $25.397$ & $0.24417$\\
+AWGN & Subband ICL (Gaussian, Raw) & $27.291\pm0.016$ & $64.78\pm0.92$ & $26.334\pm0.010$ & $0.25588\pm0.00003$\\
+AWGN & Subband ICL (4-Ring Chu + QPSK) & $27.364\pm0.005$ & $63.83\pm0.33$ & $26.419\pm0.003$ & $0.25579\pm0.00012$\\
+AWGN & Gated WL-DA (4-Ring Chu + QPSK) & $27.420\pm0.016$ & $65.17\pm0.17$ & $26.471\pm0.015$ & $0.25609\pm0.00007$\\
+AWGN & ICL (4R + QPSK) + LoRA & $27.007\pm0.006$ & $70.94\pm0.42$ & $26.061\pm0.007$ & $0.25386\pm0.00030$\\
+AWGN & No-Context LoRA & $27.071\pm0.013$ & $71.50\pm0.67$ & $26.119\pm0.013$ & $0.25385\pm0.00011$\\
+AWGN & WL-DA + Perc. LoRA & $27.074\pm0.012$ & $71.28\pm0.59$ & $26.120\pm0.012$ & $0.25385\pm0.00012$\\
+\midrule
+Rapp PA & BPG + 5G NR (EVM-CQI) & $25.563$ & $47.33$ & $23.898$ & $0.23039$\\
+Rapp PA & Subband ICL (Gaussian, Raw) & $25.029\pm0.059$ & $55.11\pm0.38$ & $24.175\pm0.052$ & $0.24745\pm0.00030$\\
+Rapp PA & Subband ICL (4-Ring Chu + QPSK) & $25.505\pm0.010$ & $59.06\pm0.42$ & $24.654\pm0.006$ & $0.24981\pm0.00021$\\
+Rapp PA & Gated WL-DA (4-Ring Chu + QPSK) & $25.618\pm0.027$ & $60.33\pm0.44$ & $24.762\pm0.020$ & $0.25008\pm0.00011$\\
+Rapp PA & ICL (4R + QPSK) + LoRA & $25.258\pm0.018$ & $64.00\pm1.59$ & $24.394\pm0.016$ & $0.24850\pm0.00016$\\
+Rapp PA & No-Context LoRA & $25.403\pm0.023$ & $64.44\pm0.51$ & $24.522\pm0.024$ & $0.24853\pm0.00011$\\
+Rapp PA & WL-DA + Perc. LoRA & $25.403\pm0.025$ & $64.89\pm1.02$ & $24.520\pm0.026$ & $0.24845\pm0.00013$\\
+\midrule
+Impulsive & BPG + 5G NR (EVM-CQI) & $24.260$ & $44.17$ & $22.798$ & $0.22641$\\
+Impulsive & Subband ICL (Gaussian, Raw) & $26.848\pm0.013$ & $60.83\pm0.33$ & $25.869\pm0.010$ & $0.25365\pm0.00003$\\
+Impulsive & Subband ICL (4-Ring Chu + QPSK) & $26.903\pm0.004$ & $61.17\pm0.17$ & $25.950\pm0.007$ & $0.25423\pm0.00029$\\
+Impulsive & Gated WL-DA (4-Ring Chu + QPSK) & $26.954\pm0.012$ & $61.22\pm0.25$ & $25.990\pm0.011$ & $0.25437\pm0.00027$\\
+Impulsive & ICL (4R + QPSK) + LoRA & $26.532\pm0.015$ & $69.94\pm0.35$ & $25.572\pm0.015$ & $0.25241\pm0.00024$\\
+Impulsive & No-Context LoRA & $26.604\pm0.013$ & $70.22\pm0.25$ & $25.628\pm0.013$ & $0.25250\pm0.00035$\\
+Impulsive & WL-DA + Perc. LoRA & $26.611\pm0.012$ & $70.28\pm0.10$ & $25.633\pm0.012$ & $0.25252\pm0.00032$\\
+\midrule
+I/Q Imbal. & BPG + 5G NR (EVM-CQI) & $25.785$ & $50.17$ & $24.228$ & $0.23403$\\
+I/Q Imbal. & Subband ICL (Gaussian, Raw) & $26.365\pm0.087$ & $61.28\pm1.00$ & $25.465\pm0.069$ & $0.25505\pm0.00013$\\
+I/Q Imbal. & Subband ICL (4-Ring Chu + QPSK) & $26.820\pm0.049$ & $62.89\pm0.10$ & $25.845\pm0.047$ & $0.25467\pm0.00019$\\
+I/Q Imbal. & Gated WL-DA (4-Ring Chu + QPSK) & $26.931\pm0.015$ & $63.22\pm0.25$ & $25.949\pm0.013$ & $0.25523\pm0.00015$\\
+I/Q Imbal. & ICL (4R + QPSK) + LoRA & $26.512\pm0.041$ & $70.00\pm0.29$ & $25.534\pm0.040$ & $0.25276\pm0.00012$\\
+I/Q Imbal. & No-Context LoRA & $26.597\pm0.020$ & $69.39\pm0.51$ & $25.613\pm0.019$ & $0.25250\pm0.00030$\\
+I/Q Imbal. & WL-DA + Perc. LoRA & $26.597\pm0.020$ & $69.22\pm0.42$ & $25.612\pm0.020$ & $0.25246\pm0.00038$\\
+\midrule
+Stale Fading & BPG + 5G NR (EVM-CQI) & $11.500$ & $0.00$ & $11.243$ & $0.14725$\\
+Stale Fading & Subband ICL (Gaussian, Raw) & $24.197\pm0.011$ & $50.11\pm0.35$ & $23.115\pm0.006$ & $0.23777\pm0.00024$\\
+Stale Fading & Subband ICL (4-Ring Chu + QPSK) & $24.359\pm0.013$ & $49.28\pm0.10$ & $23.290\pm0.010$ & $0.24022\pm0.00006$\\
+Stale Fading & Gated WL-DA (4-Ring Chu + QPSK) & $24.389\pm0.015$ & $49.17\pm0.33$ & $23.324\pm0.011$ & $0.24065\pm0.00027$\\
+Stale Fading & ICL (4R + QPSK) + LoRA & $24.154\pm0.006$ & $52.72\pm0.51$ & $23.082\pm0.005$ & $0.23661\pm0.00014$\\
+Stale Fading & No-Context LoRA & $24.188\pm0.016$ & $53.11\pm0.92$ & $23.114\pm0.015$ & $0.23743\pm0.00031$\\
+Stale Fading & WL-DA + Perc. LoRA & $24.195\pm0.015$ & $53.17\pm1.04$ & $23.121\pm0.013$ & $0.23743\pm0.00035$\\
+\bottomrule\end{tabular*}
+\end{table*}
+
+\bibliographystyle{IEEEtran}
+\bibliography{references_supp}
 \end{document}

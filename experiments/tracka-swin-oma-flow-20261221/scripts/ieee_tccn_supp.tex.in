@@ -1,24 +1,57 @@
 \RequirePackage[T1]{fontenc}
 \documentclass[10pt,journal,letterpaper]{IEEEtran}
-\usepackage{amsmath,amssymb,booktabs,url}
+\usepackage{amsmath,amssymb,graphicx,booktabs,cite,url}
 \usepackage[hidelinks]{hyperref}
 \renewcommand{\thetable}{S\arabic{table}}
+\renewcommand{\thefigure}{S\arabic{figure}}
 \begin{document}
-\title{Supplemental Material: Interpretable Dual-Domain Multi-Ring Pilot Probing, Unitary Scrambling, and Widely-Linear Equalization for Impairment-Adaptive Image JSCC}
+\title{Supplemental Material: Structured Pilot Design for Impairment-Adaptive Image JSCC}
 \author{Lu~Liu}
 \maketitle
 
-\section*{Overview}
-This supplemental document provides the complete three-dataset $2\times 2\times 2$ factorial PSNR tables across all five core wireless channels (Table~\ref{tab:s_factorial}), the complete five-channel external generalization tables on ImageNet-Ext200 and COCO-Val200 (Table~\ref{tab:s_tasks}), the full Kodak24 perceptual LoRA head endpoint controls and in-band $[32,10,12]$ BCH-coded 10-bit automatic gain control (AGC) decoding error counts (Tables~\ref{tab:s_heads}--\ref{tab:s_agc}), and the full unseen normalized Saleh TWT input back-off (IBO) sweep (Table~\ref{tab:s_saleh}).
+\section*{Overview and Extended Reproducibility Notes}
+This supplemental document accompanies \emph{Structured Pilot Design for Impairment-Adaptive Image JSCC} and provides complete multi-seed numerical tables and auxiliary diagnostics moved out of the 12-page main manuscript to keep the primary exposition focused on structured pilot design, Hua-inspired subband in-context learning (ICL)~\cite{hua2026icl} on the SwinJSCC backbone~\cite{yang2024swinjscc}, and intervenable gated widely linear data-aided (WL-DA) reception:
+\begin{itemize}
+\item \textbf{Table~\ref{tab:s_factorial}:} Complete three-dataset PSNR means and seed standard deviations across all five core wireless test links for the $2\times 2\times 2$ pilot--scrambling--receiver factorial, the matched $1$- and $2$-ring two-dimensional Chu unscrambled Subband ICL controls (Experiment~A), the combined empirical-Bayes null-variance shrinkage variant (\text{WL-DA (EB-Shrink)}), and the independently trained \text{Trained Anchor-Only} reference.
+\item \textbf{Table~\ref{tab:s_digital} and Table~\ref{tab:s_agc}:} Complete separated \text{BPG}~\cite{bellard2014bpg} + 5G NR LDPC~\cite{3gpp38212,3gpp38214} CQI policies (\text{Pilot-CQI}, \text{EVM-CQI}, and non-causal \text{Oracle MCS}), the five-step telescoping 10~dB AWGN framing cost decomposition on frozen Official SwinJSCC weights ($-@c1_tilenorm@$~dB tile RMS normalization, $-@c1_punc@$~dB $1.56\%$ tail puncturing, and $-@c1_mmse_drop@$~dB un-adapted LMMSE scaling), and in-band $[32,10,12]$ Soft/Hard BCH decoding error counts for the 10-bit tile RMS gain header ($5/256=1.953\%$ total non-payload overhead).
+\item \textbf{Table~\ref{tab:s_saleh}:} Complete unseen normalized Saleh traveling-wave tube (TWT)~\cite{saleh1981twt} input back-off (IBO) sweep across $0$--$6$~dB at 12~dB SNR.
+\item \textbf{Table~\ref{tab:s_heads}, Table~\ref{tab:s_tasks}, and Figs.~\ref{fig:s_visual}--\ref{fig:s_lora}:} Qualitative single-draw Kodak reconstructions and optional single-pass receiver-side perceptual low-rank adaptation (LoRA)~\cite{hu2022lora} display plug-in controls navigating the perception--distortion trade-off~\cite{blau2018perception} ($\alpha\in[0,1]$, trading $@perc_c2_cost@$~dB PSNR on Kodak Rapp PA for lower held-out LPIPS-VGG~\cite{zhang2018lpips} from $@vgg0@$ to $@vgg1@$, alongside DISTS~\cite{ding2020dists}, DINOv2~\cite{oquab2024dinov2}, ConvNeXt~\cite{liu2022convnext} ImageNet-Ext200 Top-1 accuracy $+@taskgain@$ percentage points, and CLIP~\cite{radford2021clip} image--text cosine on COCO-Val200; \text{No-Context LoRA} reaches $@vggN@$ LPIPS-VGG on Rapp PA, confirming that LoRA acts as a generic display-side option rather than an operator-specific gain).
+\item \textbf{Fig.~\ref{fig:s_lda}:} Post-hoc validation-fitted supervised Fisher linear discriminant analysis (LDA) of frozen $128$-D global pilot-operator tokens ($@fmean@\%$ three-seed mean Kodak24 five-link frame recall), retained purely as an offline representation diagnostic that does not participate in receiver decisions.
+\end{itemize}
 
 @s_factorial@
 
-@s_tasks@
-
-@s_heads@
+@s_digital@
 
 @s_agc@
 
 @s_saleh@
 
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{../figures/figS1_visual_rgb_plate.pdf}
+\caption{Single-draw CPU reconstructions on \texttt{kodim08} (Rapp PA, 12~dB, $\mathrm{IBO}=1$~dB) and \texttt{kodim23} (Middleton-A impulsive noise, 8~dB), annotated with full-image PSNR (dB) / held-out LPIPS-VGG.}
+\label{fig:s_visual}
+\end{figure*}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{../figures/figS2_lora_rdp_and_multicbr.pdf}
+\caption{(a) Optional receiver-side perceptual LoRA trade-off ($\alpha\in[0,1]$) on Kodak24 Rapp PA and I/Q imbalance. (b) Jointly trained multi-rate Rapp PA scaling across nominal $\mathrm{CBR}\in\{1/48,1/24,1/16\}$ ($k\in\{32,64,96\}$, $R=4$).}
+\label{fig:s_lora}
+\end{figure*}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{../figures/figS3_fisher_operator_lda.pdf}
+\caption{Offline post-hoc validation-fitted Fisher LDA projection of frozen $128$-D pilot-operator embeddings on Kodak24 (unused during reception): (a) $(\mathrm{LD1},\mathrm{LD2})$ overview, (b) proper-channel triad $(\mathrm{LD2},\mathrm{LD3})$ zoom, and (c) three-seed mean row-normalized recall matrix ($@fmean@\%$).}
+\label{fig:s_lda}
+\end{figure*}
+
+@s_heads@
+
+@s_tasks@
+
+\bibliographystyle{IEEEtran}
+\bibliography{references_supp}
 \end{document}
