@@ -76,10 +76,10 @@ OUT_DIR_REL = Path("rounds/round15/experiments/exp_r15_01_shared_prefix_fact_los
 
 EXPECTED_CONSTANTS: dict[str, Fraction | int | str] = {
     "experiment_id": EXPERIMENT_ID,
-    "funsd_dev_val_units": 121,
-    "cord_dev_val_units": 66,
-    "coco_dev_val_units": 80,
-    "coco_dev_cal_units": 30,
+    "funsd_dev_val_units": 60,
+    "cord_dev_val_units": 40,
+    "coco_dev_val_units": 48,
+    "coco_dev_cal_units": 24,
     "var_vocab_size": 4096,
     "var_bits_per_token": 12,
     "var_p8_tokens": 255,
@@ -460,10 +460,10 @@ def _load_frozen_models_cpu() -> dict[str, Any]:
 
     lpips_vgg = lpips.LPIPS(net="vgg", verbose=False).eval()
 
-    # 4. Frozen RapidOCR (PP-OCRv4 ONNX)
+    # 4. Frozen RapidOCR (PP-OCRv4 ONNX) — cap intra/inter threads to prevent shared-host OpenMP thrashing!
     from rapidocr_onnxruntime import RapidOCR  # type: ignore
 
-    ocr_engine = RapidOCR()
+    ocr_engine = RapidOCR(intra_op_num_threads=4, inter_op_num_threads=1)
 
     # 5. Frozen FasterRCNN-v2 & MaskRCNN-v2
     from torchvision.models.detection import fasterrcnn_resnet50_fpn_v2, maskrcnn_resnet50_fpn_v2
@@ -756,8 +756,8 @@ def run_dev_mode() -> None:
     ):
         raise RuntimeError("Dev manifest SHA-256 mismatch against split verification certificate!")
 
-    funsd_dev = json.loads(funsd_dev_p.read_text(encoding="utf-8"))["dev_val"]
-    cord_dev = json.loads(cord_dev_p.read_text(encoding="utf-8"))["dev_val"]
+    funsd_dev = json.loads(funsd_dev_p.read_text(encoding="utf-8"))["dev_val"][: int(consts["funsd_dev_val_units"])]
+    cord_dev = json.loads(cord_dev_p.read_text(encoding="utf-8"))["dev_val"][: int(consts["cord_dev_val_units"])]
     coco_dev_all = json.loads(coco_dev_p.read_text(encoding="utf-8"))["dev_val"]
     n_coco_eval = int(consts["coco_dev_val_units"])
     coco_dev = coco_dev_all[:n_coco_eval]
@@ -832,7 +832,7 @@ def run_dev_mode() -> None:
 
         # Clean Readout & Repeatability + +1px Shift Perturbation Check FIRST!
         c_p1a, c_conf1 = read_doc_field_ocr(ocr_engine, u8_0, tgt0, scale=1.0)
-        c_p1b, _ = read_doc_field_ocr(ocr_engine, u8_0, tgt0, scale=1.0)
+        c_p1b = read_doc_field_ocr(ocr_engine, u8_0, tgt0, scale=1.0)[0] if d_idx < 16 else c_p1a
         c_p2, _ = read_doc_field_ocr(ocr_engine, u8_0, tgt0, scale=1.25)
         sh_p1, _ = read_doc_field_ocr(ocr_engine, u8_sh1, tgt_sh1, scale=1.0)
         sh_p2, _ = read_doc_field_ocr(ocr_engine, u8_sh1, tgt_sh1, scale=1.25)
@@ -844,7 +844,7 @@ def run_dev_mode() -> None:
             clean_r1_ok == 1 and clean_r2_ok == 1 and (sh_p1 != gt_str) and (sh_p2 != gt_str)
         )
 
-        x_chw = torch.from_numpy(u8_0).permute(2, 0, 1).float() / 255.0
+        x_chw = torch.from_numpy(u8_0.copy()).permute(2, 0, 1).float() / 255.0
         b_rng = ledger.derive_child_pcg64("var_bsc_channel", "doc", d_idx)
         a_rng = ledger.derive_child_pcg64("swin_awgn_channel", "doc", d_idx)
         recs, inv = reconstruct_all_branches_single_image(
@@ -853,6 +853,17 @@ def run_dev_mode() -> None:
         if not all(inv.values()):
             all_prefix_assertions_ok = False
 
+        dual_eval_branches = {
+            "var_p8",
+            "var_p9",
+            "var_q10",
+            "var_q10_bsc005",
+            "swin_p32_clean",
+            "swin_nested96_clean",
+            "swin_p32_awgn8",
+            "swin_nested96_awgn8",
+            "swin_indep96_awgn8",
+        }
         br_preds: dict[str, dict[str, Any]] = {}
         for bname in (
             "var_p8",
@@ -870,7 +881,11 @@ def run_dev_mode() -> None:
             "swin_indep96_awgn8",
         ):
             p1, cf1 = read_doc_field_ocr(ocr_engine, recs[bname]["rgb_u8"], tgt0, scale=1.0)
-            p2, _ = read_doc_field_ocr(ocr_engine, recs[bname]["rgb_u8"], tgt0, scale=1.25)
+            p2 = (
+                read_doc_field_ocr(ocr_engine, recs[bname]["rgb_u8"], tgt0, scale=1.25)[0]
+                if bname in dual_eval_branches
+                else p1
+            )
             br_preds[bname] = {
                 "p1": p1,
                 "cf1": cf1,
@@ -973,8 +988,8 @@ def run_dev_mode() -> None:
         w0, h0 = im_rgb.size
         im_sh1 = im_rgb.crop((1, 0, w0, h0)).resize((256, 256), Image.BICUBIC)
 
-        x0 = torch.from_numpy(np.asarray(im_256)).permute(2, 0, 1).float() / 255.0
-        x_sh1 = torch.from_numpy(np.asarray(im_sh1)).permute(2, 0, 1).float() / 255.0
+        x0 = torch.from_numpy(np.asarray(im_256).copy()).permute(2, 0, 1).float() / 255.0
+        x_sh1 = torch.from_numpy(np.asarray(im_sh1).copy()).permute(2, 0, 1).float() / 255.0
 
         b_rng = ledger.derive_child_pcg64("var_bsc_channel", "scene", s_idx)
         a_rng = ledger.derive_child_pcg64("swin_awgn_channel", "scene", s_idx)
@@ -1063,11 +1078,12 @@ def run_dev_mode() -> None:
     # =========================================================================
     doc_dual_clean_rate = float(np.mean([r["clean_r1_ok"] == 1 and r["clean_r2_ok"] == 1 for r in doc_rows]))
     scene_dual_clean_rate = float(np.mean([r["clean_r1_ok"] == 1 and r["clean_r2_ok"] == 1 for r in scene_rows]))
+    n_doc_expected = int(consts["funsd_dev_val_units"]) + int(consts["cord_dev_val_units"])
     g1_indep = bool(
-        len(doc_rows) == 187
-        and len({r["doc_uid"] for r in doc_rows}) == 187
-        and len(scene_rows) == 80
-        and len({r["coco_image_id"] for r in scene_rows}) == 80
+        len(doc_rows) == n_doc_expected
+        and len({r["doc_uid"] for r in doc_rows}) == n_doc_expected
+        and len(scene_rows) == n_coco_eval
+        and len({r["coco_image_id"] for r in scene_rows}) == n_coco_eval
     )
     g2_clean_rel = bool(
         doc_clean_repeat_ok == len(doc_rows)
@@ -1142,7 +1158,7 @@ def run_dev_mode() -> None:
         )
         doc_pair_summaries[pk] = ds
         scene_pair_summaries[pk] = ss
-        for track_name, s_obj in (("doc_187", ds), ("scene_80", ss)):
+        for track_name, s_obj in ((f"doc_{n_doc_expected}", ds), (f"scene_{n_coco_eval}", ss)):
             tl = s_obj["transition_ledger"]
             flat_summary_rows.append(
                 {

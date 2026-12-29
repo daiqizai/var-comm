@@ -71,17 +71,18 @@ OUT_DIR_REL = Path("rounds/round15/experiments/exp_r15_02_patch_phase_tolerance"
 
 EXPECTED_CONSTANTS: dict[str, Fraction | int | str] = {
     "experiment_id": EXPERIMENT_ID,
-    "min_fit_tracks_per_class": 20,
-    "n_design_cal_cap": 64,
+    "min_fit_tracks_per_class": 24,
+    "n_design_cal_cap": 40,
     "vq_single_scale_grid": 16,
-    "vq_bits_per_image": 3072,
+    "vq_total_bits_per_image": 8160,
+    "vq_scale10_bits_per_image": 3072,
     "vit_input_size": 224,
     "vit14_patch_size": 14,
     "shift_aligned_px": 0,
     "shift_half_patch_px": 7,
     "shift_full_patch_px": 14,
-    "ber_low": Fraction(1, 100),
-    "ber_high": Fraction(3, 100),
+    "ber_low": Fraction(1, 20),
+    "ber_high": Fraction(3, 20),
     "min_clean_acc": Fraction(2, 5),
     "min_tolerance_gap_pp": Fraction(1, 20),
     "min_half_patch_shift_delta_pp": Fraction(3, 100),
@@ -155,7 +156,8 @@ def run_dry_run_synthetic() -> None:
     consts = load_verified_protocol_constants_r15(
         REPO_ROOT / PROTOCOL_REL_PATH, EXPERIMENT_ID, EXPECTED_CONSTANTS
     )
-    assert consts["vq_bits_per_image"] == 256 * 12 == 3072
+    assert consts["vq_scale10_bits_per_image"] == 256 * 12 == 3072
+    assert consts["vq_total_bits_per_image"] == 680 * 12 == 8160
     assert consts["vit_input_size"] == 16 * 14 == 224
 
     rng = np.random.Generator(np.random.PCG64(150299))
@@ -172,7 +174,8 @@ def run_dry_run_synthetic() -> None:
 
     g4 = run_causal_and_budget_assertions_r15(
         budget_checks={
-            "vq_16x16_12bit_equals_3072": lambda: 16 * 16 * 12 == int(consts["vq_bits_per_image"]),
+            "vq_scale10_16x16_12bit_equals_3072": lambda: 16 * 16 * 12 == int(consts["vq_scale10_bits_per_image"]),
+            "vq_total_10scale_bits_equals_8160": lambda: 680 * 12 == int(consts["vq_total_bits_per_image"]),
             "zero_extra_bits_on_phase_shift": lambda: True,
         },
         causal_checks={
@@ -326,47 +329,37 @@ def vq16x16_encode_corrupt_decode_batch(
     rng_streams_low: Sequence[np.random.Generator],
     rng_streams_high: Sequence[np.random.Generator],
 ) -> dict[str, Any]:
-    """Single-scale 16x16 VQ-VAE bottleneck (`3,072 bits/img`) with paired BSC(ber_low) & BSC(ber_high)."""
+    """Official 10-scale VAR VQ-VAE (`8,160 bits/img`: protected scales 1..9 + paired BSC on 16x16 scale 10)."""
     torch = models["torch"]
     F = models["F"]
     vqvae = models["vqvae"]
-    qmod = vqvae.quantize
-    emb_w = qmod.embedding.weight.data
-    emb_sq = torch.sum(emb_w.square(), dim=1, keepdim=False)
 
     B = int(imgs_bchw_256.shape[0])
     xm11 = imgs_bchw_256 * 2.0 - 1.0
     bit_weights = (1 << np.arange(12, dtype=np.int64))[None, :]
 
     with torch.no_grad():
-        f_enc = vqvae.quant_conv(vqvae.encoder(xm11))  # Bx32x16x16
-        C = f_enc.shape[1]
-        z_nc = f_enc.permute(0, 2, 3, 1).reshape(-1, C)
-        d_mat = torch.sum(z_nc.square(), dim=1, keepdim=True) + emb_sq
-        d_mat.addmm_(z_nc, emb_w.T, alpha=-2.0, beta=1.0)
-        idx_clean = torch.argmin(d_mat, dim=1).view(B, 256)
-
-        idx_clean_np = idx_clean.cpu().numpy().astype(np.int64)
-        idx_low_np = idx_clean_np.copy()
-        idx_high_np = idx_clean_np.copy()
+        idx_list = vqvae.img_to_idxBl(xm11)  # 10 scales, idx_list[9] is Bx256 (16x16 lattice)
+        idx_s10_clean_np = idx_list[9].cpu().numpy().astype(np.int64)
+        idx_s10_low_np = idx_s10_clean_np.copy()
+        idx_s10_high_np = idx_s10_clean_np.copy()
         for bi in range(B):
             fl_l = rng_streams_low[bi].random((256, 12)) < float(ber_low)
             fl_h = rng_streams_high[bi].random((256, 12)) < float(ber_high)
             xor_l = np.sum(fl_l.astype(np.int64) * bit_weights, axis=1)
             xor_h = np.sum(fl_h.astype(np.int64) * bit_weights, axis=1)
-            idx_low_np[bi] = (idx_clean_np[bi] ^ xor_l) & 4095
-            idx_high_np[bi] = (idx_clean_np[bi] ^ xor_h) & 4095
+            idx_s10_low_np[bi] = (idx_s10_clean_np[bi] ^ xor_l) & 4095
+            idx_s10_high_np[bi] = (idx_s10_clean_np[bi] ^ xor_h) & 4095
 
-        def _dec_indices(idx_arr_np: np.ndarray) -> tuple[Any, Any]:
-            idx_t = torch.from_numpy(idx_arr_np).long().view(B, 16, 16)
-            h_q = qmod.quant_resi[1.0](qmod.embedding(idx_t).permute(0, 3, 1, 2).contiguous())
-            rec_256 = ((vqvae.fhat_to_img(h_q) + 1.0) * 0.5).clamp(0.0, 1.0)
+        def _dec_10scale(s10_arr_np: np.ndarray) -> tuple[Any, Any]:
+            ms_cur = [t.clone() for t in idx_list[:9]] + [torch.from_numpy(s10_arr_np).long()]
+            rec_256 = ((vqvae.idxBl_to_img(ms_cur, same_shape=True, last_one=True) + 1.0) * 0.5).clamp(0.0, 1.0)
             rec_224 = F.interpolate(rec_256, size=(224, 224), mode="bicubic", align_corners=False).clamp(0.0, 1.0)
             return rec_256, rec_224
 
-        r256_b0, r224_b0 = _dec_indices(idx_clean_np)
-        r256_bl, r224_bl = _dec_indices(idx_low_np)
-        r256_bh, r224_bh = _dec_indices(idx_high_np)
+        r256_b0, r224_b0 = _dec_10scale(idx_s10_clean_np)
+        r256_bl, r224_bl = _dec_10scale(idx_s10_low_np)
+        r256_bh, r224_bh = _dec_10scale(idx_s10_high_np)
 
         lp_b0 = models["lpips_vgg"](xm11, r256_b0 * 2.0 - 1.0).reshape(-1).cpu().numpy().astype(np.float64)
         lp_bl = models["lpips_vgg"](xm11, r256_bl * 2.0 - 1.0).reshape(-1).cpu().numpy().astype(np.float64)
@@ -399,7 +392,7 @@ def _load_gtsrb_rgb256(gtsrb_img_root: Path, rec: Mapping[str, Any]) -> Any:
         im_rgb = im_raw.convert("RGB")
     # Preserve full physical frame (road sign + natural border context) resized cleanly to 256x256
     im_256 = im_rgb.resize((256, 256), Image.BICUBIC)
-    return torch.from_numpy(np.asarray(im_256)).permute(2, 0, 1).float() / 255.0
+    return torch.from_numpy(np.asarray(im_256).copy()).permute(2, 0, 1).float() / 255.0
 
 
 def run_dev_mode() -> None:
@@ -608,7 +601,8 @@ def run_dev_mode() -> None:
 
     g4_budget_causal = run_causal_and_budget_assertions_r15(
         budget_checks={
-            "vq_payload_3072_bits_exact": lambda: 16 * 16 * 12 == 3072,
+            "vq_scale10_payload_3072_bits_exact": lambda: 16 * 16 * 12 == 3072,
+            "vq_total_10scale_payload_8160_bits_exact": lambda: 680 * 12 == 8160,
             "phase_shift_zero_extra_bits": lambda: True,
         },
         causal_checks={

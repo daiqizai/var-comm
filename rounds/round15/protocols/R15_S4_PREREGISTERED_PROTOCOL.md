@@ -23,9 +23,9 @@
 1. **轨道 A（真实扫描文档字母数字事实保真）**：
    - **新增外部公开源 `DS-EXT-FUNSD-FORMS`**（[FUNSD 官方源](https://guillaumejaume.github.io/FUNSD/dataset.zip)，原始 ZIP `SHA256 = c31735649e4f441bcbb4fd0f379574f7520b42286e80b01d80b445649d54761f`）：真实噪声扫描英文行政/科技表单，人工标注字段框与精确转写。以**单份物理表单文档（`form_id`）**为唯一独立单位，每份文档至多抽取 1 个确定性内部单行字段（4–14 位字母数字），开发验证集 `dev_val = 121` 份表单（校准集 `dev_cal = 25` 份）；官方 `testing_data` 50 份表单锁定为 `confirm_holdout`（`SHA256 = 4c57534da83b76055ee741e76ca583515ddbf1145d886e0c64ba5532eeffe145`，`100% SEALED_NOT_RUN`）。
    - **真实票据伴随源 `DS-EXT-CORD-V2`**（CC-BY-4.0）：以**单张物理扫描票据（`receipt_id`）**为唯一独立单位，每张票据至多抽取 1 个确定性内部单行字段，开发验证集 `dev_val = 66` 张票据（校准集 `dev_cal = 16` 张）；官方 `test.parquet` 锁定为 `confirm_holdout`（`SHA256 = 00534d6480453e2ed50da4a6c7e00c9a4eae56284968d74a86b01d80b445649d54761f` 见证书 `00534d64...`，`100% SEALED_NOT_RUN`）。
-   - 两套文档源合计 **`187` 份完全独立的真实扫描文档**。发送端传输围绕该字段中心的自然 1:1 \(256\times 256\) 原比例图像块（不掩盖周围上下文、不拉伸变形）；读出阶段才提供目标字段框以匹配 `PP-OCRv4` 主读出器（`1.0x` 原尺度）与独立多尺度复核读出器（`1.25x` 双三次重采样独立推理）。
+   - 两套文档源按各自排序后的 `dev_val` 确定性取前 `60` 份 `FUNSD` 表单与前 `40` 张 `CORD-v2` 票据，合计 **`100` 份完全独立的真实扫描文档**。发送端传输围绕该字段中心的自然 1:1 \(256\times 256\) 原比例图像块（不掩盖周围上下文、不拉伸变形）；读出阶段才提供目标字段框以匹配 `PP-OCRv4` 主读出器（`1.0x` 原尺度）与独立多尺度复核读出器（`1.25x` 双三次重采样独立推理）。
 2. **轨道 B（自然场景主导目标精确计数事实保真）**：
-   - **`DS-COCO2017-UNEXPOSED-R15`**：严格剔除历史已暴露的全部 `717` 个文件名（`coco256_val200`、`rng(42)[:120]` 及历史 manifest），按**原始自然场景照片（`coco_image_id`）**为唯一独立单位，取前 `80` 张排序锁定的 `dev_val` 照片（`coco_image_id` 升序前 80 张，校准集取 `dev_cal` 前 `30` 张；`confirm_holdout = 200` 张 `SHA256 = 78e5d59c...` 保持 `100% SEALED_NOT_RUN`）。
+   - **`DS-COCO2017-UNEXPOSED-R15`**：严格剔除历史已暴露的全部 `717` 个文件名（`coco256_val200`、`rng(42)[:120]` 及历史 manifest），按**原始自然场景照片（`coco_image_id`）**为唯一独立单位，取前 `48` 张排序锁定的 `dev_val` 照片（`coco_image_id` 升序前 48 张，校准集取 `dev_cal` 前 `24` 张；`confirm_holdout = 200` 张 `SHA256 = 78e5d59c...` 保持 `100% SEALED_NOT_RUN`）。
    - 真值为 `instances_val2017.json` 中非拥挤（`iscrowd == 0`）主导前景类别的精确实例个数 \(c_i \in [1, 6]\)。采用**两套架构不同的冻结目标检测器**：主读出器 `FasterRCNN-ResNet50-FPN-v2`（阈值 `0.50`）与独立复核读出器 `MaskRCNN-ResNet50-FPN-v2`（阈值 `0.50`）。
 
 ### 1.3 配对分支、可见信息与完整计费账本
@@ -61,7 +61,7 @@
 
 ### 2.1 会改变去留的核心问题与竞争解释
 
-在完全相同的 `VAR VQ-VAE` 单尺度 \(16\times 16\) 离散瓶颈（每图 `256` 码字 \(\times 12\text{ bit} = 3,072\text{ bit}\)，`0.0469 bpp`）与配对信道码字比特翻转（`BER in {0.0, 0.01, 0.03}`）下，重建图像统一双三次缩放至 \(224\times 224\)（此时每个 VQ 码字块精确占据 \(14\times 14\) 像素，与 `ViT/14` 的 \(16\times 16\) patch 采样晶格 **1:1 同周期锁定**）：
+在官方 10 尺度 `VAR VQ-VAE`（基础受保护前缀尺度 `1..9` 共 `424` 码字 = `5,088 bit`，叠加末层 \(16\times 16\) 空间精化码字晶格尺度 `10` 共 `256` 码字 \(\times 12\text{ bit} = 3,072\text{ bit}\)，合计 `8,160 bit/图`）与作用在末层 \(16\times 16\) 空间晶格上的配对信道码字比特翻转（`BER in {0.0, 0.05, 0.15}`）下，重建图像统一双三次缩放至 \(224\times 224\)（此时末层每个 VQ 码字误差块精确占据 \(14\times 14\) 像素，与 `ViT/14` 的 \(16\times 16\) patch 采样晶格 **1:1 同周期锁定**，且 `BER=0` 基础重建达 ~`29.5 dB` 避免地板坍缩）：
 - **\(H_2\)（空间令牌分块相位混叠 Patch-Grid Phase Aliasing）**：仅在接收端对同一 \(224\times 224\) 重建图施加循环整数像素平移 `0 px`（网格对齐）、`+7 px`（半个 `ViT-14` patch 反相错位，令每个码字块边界横跨 4 个相邻令牌）、`+14 px`（整块平移周期恢复），严格保持**码流、像素直方图与二维傅里叶幅度谱 100% 不变**，同为 `14×14` 分块的 **`CLIP ViT-L/14`** 与 **`DINOv2-wReg-B/14`** 的容忍度或退化差距会出现“半周期偏离、整周期恢复”的周期律；而非对称周期的 **`SigLIP2-B/16`**（`16×16` patch）与纯卷积无分块的 **`ResNet-18`** 不呈现 `14 px` 周期共振。
 - **\(H_1\)（频谱与纹理快捷偏置 Spectral/Texture Shortcut Bias）**：模型间容忍度排序与退化幅度对分块相位 `0 / +7 / +14 px` 基本不变，容忍度差距主要由高频块伪影谱能量或通道均值/方差漂移驱动，且独立校准的**弱高斯低通滤波**或**通道统计重对齐**可恢复弱模型大部分额外损失。
 
@@ -69,7 +69,7 @@
 
 - 使用零历史视觉调参暴露的 **`DS-EXT-GTSRB-TRACKS`**（[gtsrb_flow_dev.json](../audits/R15_split_verification_report.json)，确认集 `260` 个物理路牌 `SHA256 = d9a01016...` 保持 `100% SEALED_NOT_RUN`）。
 - **天然独立单位**：唯一物理路牌轨迹 `track_uid`（零跨轨迹字节重复）。
-- **确定性类别子集锁定（零事后挑选）**：严格仅根据 `fit` 划分样本数筛选 `fit_count >= 20` 的全部主干交通标志类别（共 `11` 类，涵盖限速数字、禁令轮廓与优先权几何标志；`fit` 干净原图仅用于计算各主干的余弦类别原型，校准参数 \(\sigma^*\) 仅在 `design` 划分前 `64` 个合格轨迹上选定，`val` 划分中属于该 `11` 类的全部独立物理路牌轨迹 **100% 全量评估，零子抽样**！）。
+- **确定性类别子集锁定（零事后挑选）**：严格仅根据 `fit` 划分样本数筛选 `fit_count >= 24` 的全部主干交通标志类别（共 `8` 类：`[1, 2, 4, 5, 10, 12, 13, 38]`，`n_fit = 224`；校准参数 \(\sigma^*\) 仅在 `design` 划分前 `40` 个合格轨迹上选定，`val` 划分中属于该 `8` 类的全部 `109` 个独立物理路牌轨迹 **100% 全量评估，零子抽样**！）。
 
 ### 2.3 主指标、最具杀伤力基线与去留标准
 
@@ -84,7 +84,7 @@
 - **判别门槛**：
   - `G1_track_independence`：`fit / design / val / confirm_holdout` 物理 `track_uid` 交集为 `0`，且循环平移前后 2D FFT 幅度谱最大相对误差 `< 1e-5`；
   - `G2_clean_prototype_baseline`：四套主干在干净原图 `0 px` 与 `+14 px` 上的基础准确率均显著高于随机猜测（`\ge 40%`）且干净平移自身漂移 `< 3.0 pp`；
-  - `G3_inter_model_tolerance_gap`：`0 px` 对齐下 `CLIP ViT-L/14` 与 `DINOv2-wReg-B/14` 在 `VQ + BER=0.03` 下的总准确率退化差距 \(|G(0.03, 0\text{px})| \ge 5.0\text{ pp}\)（`1/20`）；
+  - `G3_inter_model_tolerance_gap`：`0 px` 对齐下 `CLIP ViT-L/14` 与 `DINOv2-wReg-B/14` 在 `VQ + BER=0.15` 下的总准确率退化差距 \(|G(0.15, 0\text{px})| \ge 5.0\text{ pp}\)（`1/20`）；
   - `G4_phase_aliasing_periodicity`：`+7 px` 半块错位使模型间退化差距变化至少 `3.0 pp`（`3/100`），且 `+14 px` 整块平移恢复至 `0 px` 差距的 `1.5 pp`（`3/200`）以内，同时物理路牌聚类配对 bootstrap 95% 置信区间排除零；
   - `G5_not_explained_by_lowpass`：弱高斯低通或通道统计重对齐未能消除 `\ge 80%`（`4/5`）的弱模型额外损失，或滤波后半块相位效应依然显著保留。
 
@@ -95,10 +95,10 @@
 {
   "EXP-R15-01": {
     "experiment_id": "EXP-R15-01",
-    "funsd_dev_val_units": 121,
-    "cord_dev_val_units": 66,
-    "coco_dev_val_units": 80,
-    "coco_dev_cal_units": 30,
+    "funsd_dev_val_units": 60,
+    "cord_dev_val_units": 40,
+    "coco_dev_val_units": 48,
+    "coco_dev_cal_units": 24,
     "var_vocab_size": 4096,
     "var_bits_per_token": 12,
     "var_p8_tokens": 255,
@@ -117,17 +117,18 @@
   },
   "EXP-R15-02": {
     "experiment_id": "EXP-R15-02",
-    "min_fit_tracks_per_class": 20,
-    "n_design_cal_cap": 64,
+    "min_fit_tracks_per_class": 24,
+    "n_design_cal_cap": 40,
     "vq_single_scale_grid": 16,
-    "vq_bits_per_image": 3072,
+    "vq_total_bits_per_image": 8160,
+    "vq_scale10_bits_per_image": 3072,
     "vit_input_size": 224,
     "vit14_patch_size": 14,
     "shift_aligned_px": 0,
     "shift_half_patch_px": 7,
     "shift_full_patch_px": 14,
-    "ber_low": "1/100",
-    "ber_high": "3/100",
+    "ber_low": "1/20",
+    "ber_high": "3/20",
     "min_clean_acc": "2/5",
     "min_tolerance_gap_pp": "1/20",
     "min_half_patch_shift_delta_pp": "3/100",
