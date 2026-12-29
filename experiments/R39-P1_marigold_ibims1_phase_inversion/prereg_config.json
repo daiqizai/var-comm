@@ -1,0 +1,174 @@
+{
+  "experiment_id": "R39-P1_marigold_ibims1_phase_inversion",
+  "round_id": "R39",
+  "authorization_ref": "R39-REV-ADVANCE-01 (Blind-2, 30/40 ADVANCE)",
+  "prereg_version": "1.0.0",
+  "dataset": {
+    "name": "iBims-1",
+    "official_url": "https://www.asg.ed.tum.de/en/lmf/ibims1/",
+    "webdav_base": "https://dataserv.ub.tum.de/public.php/webdav",
+    "webdav_share_token": "m1455541",
+    "core_zip_filename": "iBims1_core_mat.zip",
+    "core_zip_bytes": 169453682,
+    "core_zip_sha512": "cae479ad99ca57f358ab46af496a36634e52cbde6aa0c140bae1a46b7cdbcb1f16578b560e500bb48947eae9e83eed4eb1abd1366ea2e99a5cc1359d4cfc0ae1",
+    "imagelist_filename": "imagelist.txt",
+    "imagelist_bytes": 1344,
+    "imagelist_sha512": "45d62faf9055cb68ce52182104486cf2fde9bf5b94da7ffac2ac7697b99d9b6c192dbe15f7d7b581841c05f6be535079c5975dbd197d1d2b8e299347f94fd2f4",
+    "license": "iBims-1 Academic Research (TUM Remote Sensing Technology, Koch et al. ECCVW 2018)",
+    "native_height": 480,
+    "native_width": 640
+  },
+  "population": {
+    "num_scenes_total": 24,
+    "num_cal_scenes": 8,
+    "num_eval_scenes": 16,
+    "facts_per_scene": 128,
+    "eval_total_facts": 2048,
+    "partition_hash_salt": "R39-P1-IBIMS1-SCENE-PARTITION-V1",
+    "fact_hash_salt": "R39-P1-IBIMS1-FACT-ORDER-V1",
+    "near_dup_dhash_hamming_max": 8,
+    "near_dup_rgb16_corr_min": 0.92
+  },
+  "fact_rules": {
+    "transition_offset_px": 4,
+    "axes": ["H", "V"],
+    "min_abs_depth_diff_m": 0.30,
+    "border_margin_px": 32,
+    "neighborhood_size": 3,
+    "max_neighborhood_depth_range_m": 0.10,
+    "prevent_endpoint_reuse": true,
+    "ground_truth_definition": "A_star = 1[D_star(u) < D_star(v)]"
+  },
+  "codecs": {
+    "target_total_bytes": 12288,
+    "header_bytes": 4,
+    "max_payload_bytes": 12284,
+    "bpp_at_vga": 0.32,
+    "arms": ["JPEG", "JPEG2000", "WebP", "RGB"],
+    "rate_matched_arms": ["JPEG", "JPEG2000", "WebP"],
+    "jpeg": {
+      "format": "JPEG",
+      "subsampling": 0,
+      "optimize": true,
+      "quality_min": 1,
+      "quality_max": 100
+    },
+    "jpeg2000": {
+      "format": "JPEG2000",
+      "quality_mode": "rates",
+      "irreversible": true,
+      "rate_min": 10.0,
+      "rate_max": 250.0,
+      "binary_search_iters": 18
+    },
+    "webp": {
+      "format": "WEBP",
+      "method": 6,
+      "quality_min": 0,
+      "quality_max": 100
+    }
+  },
+  "models": {
+    "marigold": {
+      "repo_id": "prs-eth/marigold-depth-v1-1",
+      "revision": "9571e7123e258cf052b4e54241f17971c290e9a8",
+      "license": "openrail++",
+      "dtype": "float16",
+      "processing_resolution": 0,
+      "match_input_resolution": true,
+      "scheduler": "DDIMScheduler",
+      "timestep_spacing": "trailing",
+      "eta": 0.0,
+      "primary_num_inference_steps": 1,
+      "primary_batch_size": 8,
+      "polarity": "depth_smaller_is_closer"
+    },
+    "dav2_small": {
+      "repo_id": "depth-anything/Depth-Anything-V2-Small-hf",
+      "revision": "5426e4f0f36572d16453bbda7a8389317b1bef99",
+      "license": "apache-2.0",
+      "dtype": "float32",
+      "polarity": "disparity_larger_is_closer"
+    }
+  },
+  "interventions": {
+    "A_phase_mixing": {
+      "shifts_dx": [0, 1, 2, 3, 4, 5, 6, 7],
+      "num_seeds_per_phase": 8,
+      "padding_mode": "reflect",
+      "seed_salt": "R39-P1-SEED-INT-A-V1",
+      "high_conf_threshold": 0.875,
+      "tie_error": 0.5,
+      "arms": ["JPEG", "JPEG2000", "WebP", "RGB"]
+    },
+    "B_codec_origin": {
+      "codec_origins_a": [0, 4],
+      "model_shifts_b": [0, 4, 8, 12],
+      "num_noises_per_cell": 4,
+      "reused_from_A_cells": [[0, 0], [0, 4]],
+      "reused_k_indices": [0, 1, 2, 3],
+      "additional_cells": [[0, 8], [0, 12], [4, 0], [4, 4], [4, 8], [4, 12]],
+      "arms": ["JPEG", "JPEG2000", "RGB"],
+      "seed_salt": "R39-P1-SEED-INT-B-V1"
+    },
+    "C_controls": {
+      "vertical_shifts_dy": [4, 8],
+      "vertical_arms": ["JPEG", "RGB"],
+      "vertical_num_noises": 4,
+      "vertical_seed_salt": "R39-P1-SEED-INT-C-VERT-V1",
+      "flip_tta_arm": "JPEG",
+      "flip_tta_num_flipped_noises": 4,
+      "flip_tta_reused_unflipped_k": [0, 1, 2, 3],
+      "flip_tta_seed_salt": "R39-P1-SEED-INT-C-FLIP-V1",
+      "multistep_arm": "JPEG",
+      "twostep_num_samples": 4,
+      "fourstep_num_samples": 2,
+      "multistep_seed_salt": "R39-P1-SEED-INT-C-MULTI-V1",
+      "rand_shift_tta_seed": 2026122901,
+      "vae_diag_arms": ["JPEG", "JPEG2000", "RGB"],
+      "vae_diag_min_remaining_gpu_sec": 300.0
+    }
+  },
+  "statistics": {
+    "bootstrap_replicates": 20000,
+    "bootstrap_seed": 2026122902,
+    "permutation_replicates": 10000,
+    "permutation_seed": 2026122903,
+    "tie_break_salt": "R39-P1-SELECTIVE-TIEBREAK-V1",
+    "selective_coverage_primary": 0.80,
+    "conformal_alphas": [0.10, 0.20],
+    "cal_margin_l2_C": 1.0,
+    "iqr_low_pct": 10.0,
+    "iqr_high_pct": 90.0
+  },
+  "gates": {
+    "P1_min_scenes_ge8_mixed_facts": 12,
+    "P1_min_mixed_facts_per_scene": 8,
+    "P2_max_concordance": 0.45,
+    "P2_max_upper95_concordance": 0.50,
+    "P3_min_recoverable_rate": 0.10,
+    "P3_min_excess_over_perm_null": 0.03,
+    "P4_min_relative_hcw_reduction": 0.25,
+    "P4_min_absolute_hcw_reduction": 0.01,
+    "P5_min_selective80_gain_over_best_cal_fixed": 0.02,
+    "P5_require_positive_lower95": true,
+    "P6_max_full_error_deterioration": 0.0,
+    "P6_max_upper95_deterioration": 0.01,
+    "P7_min_S_JPEG": 0.010,
+    "P7_min_excess_over_JP2": 0.005,
+    "P7_min_excess_over_RGB": 0.005,
+    "P7_require_positive_lower95_both": true,
+    "P8_min_selective80_gain_over_stronger_flip_or_multistep": 0.01
+  },
+  "compute_budget": {
+    "hard_cap_gpu_seconds": 1800.0,
+    "scheduled_marigold_denoiser_evals": {
+      "intervention_A": 6144,
+      "intervention_B_additional": 1728,
+      "vertical_controls": 384,
+      "flip_tta_additional": 96,
+      "multistep_2_and_4": 384,
+      "total": 8736
+    }
+  }
+}
