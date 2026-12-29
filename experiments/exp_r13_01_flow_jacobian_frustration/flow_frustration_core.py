@@ -559,7 +559,8 @@ def compute_flow_endpoints_and_frustration(params: Mapping[str, np.ndarray]) -> 
     y_128, jac_128 = compute_analytical_jacobians_batch(c_128, z_128, params)
 
     # Verify analytical dY/dZ_i against central finite differences across all 128 * 4 = 512 vectors
-    eps = 1e-7
+    # (eps = 1e-6 ~ eps_mach^(1/3) avoids float64 subtraction cancellation noise ~1.2e-8 at eps=1e-7)
+    eps = 1e-6
     max_jac_fd_err = 0.0
     for i in range(4):
         zp = z_128.copy()
