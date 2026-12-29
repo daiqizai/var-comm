@@ -11,9 +11,10 @@ Implements Stage 3 (`R14_adversarial_review.md` Section 3) and closes `R13-F01..
 4. Weighted 4D k-means++ + Lloyd vector quantization (`K=4`, `K=5` tag-compensated, `K=2` 1-bit) and split-band
    2D baselines (`(1,1)` fixed vs `(0,2)/(2,0)` adaptive).
 5. Deterministic Global Continuous `R^4` 4-Center Lower-Bound Certificate (`certify_4d_4center_global_lb`):
-   uses HiGHS sparse dual LP + mean-shift cutting planes ONLY to propose a non-negative dual potential vector
-   `beta >= 0`, and certifies `B_UB(beta) >= sup_{z in R^4} sum_i p_i [beta_i - ||v_i - z||^2]_+` via a 100%
-   pure-NumPy Secant-Paraboloid 4D Branch-and-Bound over `R^4` (zero solver-optimality trust assumption!).
+   uses pure-NumPy BLAS-vectorized smoothed saddle-point + mean-shift cutting planes ONLY to propose a
+   non-negative dual potential vector `beta >= 0`, and certifies
+   `B_UB(beta) >= sup_{z in R^4} sum_i p_i [beta_i - ||v_i - z||^2]_+` via a 100% pure-NumPy
+   Secant-Paraboloid 4D Branch-and-Bound over `R^4` (zero external solver dependency or trust assumption!).
 6. Exact finite-distribution indirect MSE integration over `Z_12 x E` + paired shared-uniform `U_i` MC check,
    exact all-`2^N` paired subject sign-flip test, and subject-cluster bootstrap.
 """
@@ -27,14 +28,6 @@ from pathlib import Path
 from typing import Any, Mapping, Sequence
 
 import numpy as np
-
-try:
-    from scipy import sparse
-    from scipy.optimize import linprog
-
-    _HAS_SCIPY_LP = True
-except Exception:
-    _HAS_SCIPY_LP = False
 
 
 def build_complementary_jitter_pmf(q: Fraction) -> dict[int, Fraction]:
@@ -667,92 +660,85 @@ def certify_4d_4center_global_lb(
     n = X1.shape[0]
     p = np.full(n, 1.0 / float(n), dtype=np.float64)
     V = np.hstack([math.sqrt(w1) * X1, math.sqrt(w2) * X2])
+    v_norm2 = np.sum(V ** 2, axis=1)
     d2_c = np.sort(np.sum((V[:, None, :] - feasible_v_centers[None, :, :]) ** 2, axis=2), axis=1)
-    beta_cap = d2_c[:, 1] * 1.5 + 1e-4
+    beta_cap = d2_c[:, 1] * 1.25 + 1e-4
 
-    # Subsample candidate initial grid if N is huge so LP runs in <1s while V itself remains full N in dual!
-    if n <= 450:
-        z_init = V.copy()
-    else:
-        sub_idx = rng.choice(n, size=400, replace=False)
-        z_init = V[sub_idx]
-    Z_pool = np.vstack([feasible_v_centers, z_init])
+    sub_size = min(224, n)
+    z_init = V[rng.choice(n, size=sub_size, replace=False)] if n > sub_size else V.copy()
+    jit_init = feasible_v_centers[rng.integers(4, size=96)] + 0.12 * math.sqrt(max(feasible_c4_ub, 1e-8)) * rng.normal(
+        size=(96, 4)
+    )
+    Z_pool = np.vstack([feasible_v_centers, z_init, jit_init])
 
-    best_ms_lb = -float("inf")
+    # Pure-NumPy BLAS-vectorized smoothed saddle-point + mean-shift cutting-plane proposal for beta >= 0:
+    # max_{0 <= beta <= beta_cap} [ p^T beta - 4 * max_z sum_i p_i [beta_i - ||v_i - z||^2]_+ ]
+    beta = 0.5 * (d2_c[:, 0] + d2_c[:, 1])
     best_beta = d2_c[:, 0].copy()
+    best_ms_lb = -float("inf")
+    lr_base = 0.08 * max(float(np.median(d2_c[:, 1])), 1e-8)
 
-    if _HAS_SCIPY_LP:
-        for _ in range(7):
-            m_cand = Z_pool.shape[0]
-            D = np.sum((V[:, None, :] - Z_pool[None, :, :]) ** 2, axis=2)
-            mask = D < beta_cap[:, None]
-            mask[:, :4] = True
-            ii, mm = np.nonzero(mask)
-            n_edges = len(ii)
-            n_vars = n + 1 + n_edges
-            c_obj = np.zeros(n_vars, dtype=np.float64)
-            c_obj[:n] = -(1.0 - 1e-7) * p
-            c_obj[n] = 4.00005
-            r_b1 = np.concatenate([np.arange(n_edges), np.arange(n_edges)])
-            c_b1 = np.concatenate([ii, n + 1 + np.arange(n_edges)])
-            v_b1 = np.concatenate([p[ii], -np.ones(n_edges)])
-            rhs_b1 = p[ii] * D[ii, mm]
-            r_b2 = np.concatenate([n_edges + mm, n_edges + np.arange(m_cand)])
-            c_b2 = np.concatenate([n + 1 + np.arange(n_edges), np.full(m_cand, n)])
-            v_b2 = np.concatenate([np.ones(n_edges), -np.ones(m_cand)])
-            A_ub = sparse.csr_matrix(
-                (np.concatenate([v_b1, v_b2]), (np.concatenate([r_b1, r_b2]), np.concatenate([c_b1, c_b2]))),
-                shape=(n_edges + m_cand, n_vars),
-            )
-            b_ub = np.concatenate([rhs_b1, np.zeros(m_cand)])
-            bounds = [(0.0, float(beta_cap[i])) for i in range(n)] + [(0.0, None)] * (1 + n_edges)
-            res = linprog(c_obj, A_ub=A_ub, b_ub=b_ub, bounds=bounds, method="highs")
-            if not res.success:
-                break
-            beta_cur = np.maximum(0.0, res.x[:n])
-            gamma_lp = float(res.x[n])
+    for _ in range(4):
+        z_norm2 = np.sum(Z_pool ** 2, axis=1)
+        D = np.maximum(0.0, v_norm2[:, None] + z_norm2[None, :] - 2.0 * (V @ Z_pool.T))
+        m_adam = np.zeros(n, dtype=np.float64)
+        v_adam = np.zeros(n, dtype=np.float64)
+        best_grid_beta = beta.copy()
+        best_grid_lb = -float("inf")
 
-            # Fast mean-shift stationary-point search to find continuous violators between grid points
-            pos = beta_cur > 0.0
-            if not np.any(pos):
-                break
-            Vp, bp, pp = V[pos], beta_cur[pos], p[pos]
-            jit = feasible_v_centers[rng.integers(4, size=96)] + 0.12 * math.sqrt(max(feasible_c4_ub, 1e-8)) * rng.normal(size=(96, 4))
-            mid = 0.5 * (z_init[rng.integers(len(z_init), size=96)] + z_init[rng.integers(len(z_init), size=96)])
-            Z_ms = np.vstack([feasible_v_centers, z_init[: min(200, len(z_init))], jit, mid])
-            for _ in range(16):
-                d2_m = np.sum((Z_ms[:, None, :] - Vp[None, :, :]) ** 2, axis=2)
-                w_m = (d2_m < bp[None, :]) * pp[None, :]
-                ws = np.sum(w_m, axis=1, keepdims=True)
-                val_m = ws[:, 0] > 0.0
-                Z_next = Z_ms.copy()
-                Z_next[val_m] = (w_m[val_m] @ Vp) / ws[val_m]
-                if float(np.max(np.abs(Z_next - Z_ms))) <= 1e-12:
-                    Z_ms = Z_next
-                    break
+        for t in range(1, 181):
+            slack = np.maximum(0.0, beta[:, None] - D)
+            g_m = p @ slack
+            g_max = float(np.max(g_m))
+            cur_grid_lb = float(np.dot(p, beta)) - 4.0 * g_max
+            if cur_grid_lb > best_grid_lb:
+                best_grid_lb = cur_grid_lb
+                best_grid_beta = beta.copy()
+
+            tau = max(1e-6 * max(feasible_c4_ub, 1e-12), 0.02 * max(feasible_c4_ub, 1e-12) / math.sqrt(float(t)))
+            logits = np.maximum(-60.0, (g_m - g_max) / tau)
+            w_q = np.exp(logits)
+            w_q /= float(np.sum(w_q))
+            grad = 1.0 - 4.0 * ((beta[:, None] > D) @ w_q)
+            m_adam = 0.9 * m_adam + 0.1 * grad
+            v_adam = 0.99 * v_adam + 0.01 * (grad * grad)
+            step = (lr_base / math.sqrt(1.0 + 0.03 * float(t))) * m_adam / (np.sqrt(v_adam) + 1e-8)
+            beta = np.clip(beta + step, 0.0, beta_cap)
+
+        pos = best_grid_beta > 0.0
+        if not np.any(pos):
+            break
+        Vp, bp, pp = V[pos], best_grid_beta[pos], p[pos]
+        vp_norm2 = v_norm2[pos]
+        jit_ms = feasible_v_centers[rng.integers(4, size=80)] + 0.10 * math.sqrt(max(feasible_c4_ub, 1e-8)) * rng.normal(
+            size=(80, 4)
+        )
+        mid_ms = 0.5 * (
+            z_init[rng.integers(len(z_init), size=64)] + z_init[rng.integers(len(z_init), size=64)]
+        )
+        Z_ms = np.vstack([feasible_v_centers, z_init[: min(128, len(z_init))], jit_ms, mid_ms])
+        for _ in range(14):
+            zm_norm2 = np.sum(Z_ms ** 2, axis=1)
+            d2_m = np.maximum(0.0, zm_norm2[:, None] + vp_norm2[None, :] - 2.0 * (Z_ms @ Vp.T))
+            w_m = (d2_m < bp[None, :]) * pp[None, :]
+            ws = np.sum(w_m, axis=1, keepdims=True)
+            val_m = ws[:, 0] > 0.0
+            Z_next = Z_ms.copy()
+            Z_next[val_m] = (w_m[val_m] @ Vp) / ws[val_m]
+            if float(np.max(np.abs(Z_next - Z_ms))) <= 1e-12:
                 Z_ms = Z_next
-            d2_m = np.sum((Z_ms[:, None, :] - Vp[None, :, :]) ** 2, axis=2)
-            g_vals = np.maximum(0.0, bp[None, :] - d2_m) @ pp
-            g_ms_max = float(np.max(g_vals))
-            ms_lb = float(np.dot(p, beta_cur)) - 4.0 * g_ms_max
-            if ms_lb > best_ms_lb:
-                best_ms_lb = ms_lb
-                best_beta = beta_cur.copy()
-            if (feasible_c4_ub - ms_lb) <= 2e-4 * max(feasible_c4_ub, 1e-12):
                 break
-            ord_idx = np.argsort(g_vals)[::-1]
-            viol: list[np.ndarray] = []
-            for idx_v in ord_idx:
-                if g_vals[idx_v] <= gamma_lp + 1e-9:
-                    break
-                zv = Z_ms[idx_v]
-                if all(float(np.linalg.norm(zv - prev)) > 1e-4 for prev in viol):
-                    viol.append(zv)
-                    if len(viol) >= 20:
-                        break
-            if not viol:
-                break
-            Z_pool = np.vstack([Z_pool, np.asarray(viol, dtype=np.float64)])
+            Z_ms = Z_next
+
+        d2_exact = np.sum((Z_ms[:, None, :] - Vp[None, :, :]) ** 2, axis=2)
+        g_vals = np.maximum(0.0, bp[None, :] - d2_exact) @ pp
+        ms_lb = float(np.dot(p, best_grid_beta)) - 4.0 * float(np.max(g_vals))
+        if ms_lb > best_ms_lb:
+            best_ms_lb = ms_lb
+            best_beta = best_grid_beta.copy()
+        ord_idx = np.argsort(g_vals)[::-1]
+        Z_pool = np.vstack([Z_pool, Z_ms[ord_idx[:24]]])
+        beta = best_grid_beta.copy()
 
     # Rigorous pure-NumPy Secant-Paraboloid 4D Branch-and-Bound certification over ALL of R^4
     bnb = certify_B_secant_paraboloid_bnb_pure_numpy(
