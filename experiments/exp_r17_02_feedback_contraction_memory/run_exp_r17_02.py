@@ -728,7 +728,7 @@ def run_dev_experiment() -> None:
                 rng=ledger.derive_child_pcg64("bootstrap_scion_blocks", "p4_vs_kb1", s_idx),
             )
             sf_p4_kb1 = paired_sign_flip_test_r17(
-                save_p4_kb1,
+                save_p4_vs_kb1,
                 rng=ledger.derive_child_pcg64("signflip_scion_blocks", "p4_vs_kb1", s_idx),
                 n_perm_large_n=int(consts["n_perm_signflip"]),
             )
