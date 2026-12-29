@@ -1,0 +1,43 @@
+# R52-V1 Audit Amendment (`PASS_WITH_AMENDMENTS`)
+
+- **Audited Artifact Package (Preserved 100% Unmodified)**: `experiments/R52-V1_var_blind_adaptive_uep/{run_r52_v1.py, r52_v1_dataset_64.csv, r52_v1_per_image.csv, r52_v1_summary.json}`.
+- **Independent Forensic Audit**: `rounds/R52/reviews/R52_audit_V1_codex.md` (`agy-codex --read-only --ephemeral --effort xhigh`, `12m07s`, `0.0` GPU-min).
+- **Numerical, Cohort, Blind-Receiver & Physical Replay Verification**:
+  - **PASS — `max_abs_err = 0.0`** across all `924` numerical fields (`27` aggregate rows / `582` fields, `6` pooled rows / `72` fields, `5` pooled contrasts / `30` fields, `24` per-SNR contrasts / `240` fields), all `1,728` per-image records, and all `24` exact McNemar + `Holm-24` p-values (`<= 1.08e-19` vs exact integer binomial tail).
+  - **PASS — Five-Exclusion Cohort Isolation**: `64/64` exact selection and SHA-256 matches from `1,030` eligible photos (`0/3,057` hist, `0/128` locked reserved confirm, `0/80` R25, `0/128` R50, `0/128` R51; deferred post-selection file hashing).
+  - **PASS — Genuine Blind 4-Mode Coded Routing & Exact `1,092`-Use Accounting**: `blind_decode_coded_frame(y_hdr_18, y_pay_1074, sigma)` verified to take strictly noisy floats & `sigma` (zero `mode_id`, `gt_tokens`, cached reconstructions, or oracle flags); minimum Hamming distance `6` across all 8 header codewords; `1,092` exact uses on all `1,536` active-arm records.
+  - **PASS — Frozen-Weight CPU Token Extraction & Independent Polar-SCL Channel Replay**: Both frozen checkpoints (`VQ-VAE`, `VAR-d16`) loaded on CPU, `PCA-2opt` distortion reproduced (`1.01975557`), and all `1,028` physical Polar-SCL calls replayed via both the repo codec and an independent recursive min-sum list decoder (`1,280/1,280` coded-arm telemetry records exact, `0` mismatches, `0` observed undetected CRC-16 errors; `618` CRC passes = `618` exact prefixes; both physical header misroutes on image `481390` at `−2 dB` failed CRC and triggered source-independent fallback).
+  - **Audit Boundary**: Fresh neural image reconstruction and `Qwen2-VL / LPIPS / DINOv2` evaluator forward inference were `NOT_RUN` on CPU; their recorded outputs were independently verified for numerical consistency, pairing, and statistical reproducibility.
+
+---
+
+## Binding Scientific, Statistical & Reporting Amendments (`F1–F8` Fully Adopted)
+
+1. **`F1` — Multiplicity & Adaptive Superiority (HIGH)**:
+   - Withdraw any claim of confirmed pooled semantic (`YN_pair`) superiority over the strongest cliff-free fixed arm (`Fixed_M0_Polar1074_s1to4`): pooled `ΔYN = +5.08 pp [−3.13, +13.28]` (strict `>0.5`: `+6.25 pp [−2.34, +14.84]`; auditor exploratory exact paired sign-flip `p = 0.2626`) is **UNCONFIRMED**.
+   - Explicitly label all pooled intervals and `LPIPS` intervals (including `Adaptive − M0` pooled `ΔLPIPS = −0.04024 [−0.05218, −0.02695]`) as **nominal** (no Holm adjustment was applied to pooled contrasts or `LPIPS`; `Holm-24` covers only the `24` per-SNR `YN_pair` McNemar tests; the broader pooled Holm adjustment mentioned in the runner docstring/design was not implemented).
+   - Both design narrowing triggers (header misrouting at `−2 dB` and unconfirmed pooled `YN_pair` over strongest fixed arm) are explicitly acknowledged.
+2. **`F2` — Adaptive Reuse & Physical Decoder Semantics (HIGH)**:
+   - Clearly distinguish **`1,024` unique fixed coded transmissions**, **`256` reused adaptive observations** (valid predetermined SNR-to-mode routing with zero source/quality peeking, logged with `phys_polar_calls = 0`), and **`4` repeated `ri == 0` determinism verification calls** (`1,024 + 4 = 1,028` total physical Polar calls; runner asserted mode & CRC match, and the independent audit additionally verified full payload identity).
+   - Clarify that for `M2_Hybrid_P918_SoftMAP13`, `payload_exact` covers strictly the CRC-protected `660`-bit coarse prefix (`s1–5`); the `156` uncoded soft-MAP fine-layer bits lie outside CRC coverage. Anchor `crc_pass` / `payload_exact` fields are placeholders and are treated as `N/A`.
+3. **`F3` — Residual Evaluator Jitter Qualification (MEDIUM)**:
+   - Restrict the `0.00e+00` jitter claim strictly to the verified anchor check (`Prior_Only_s1to5` vs `Fixed_M1@+1.0/+2.0 dB`: `64/64` exact prefixes, `max |ΔLPIPS| = 0.00e+00`, `max |ΔP_pos| = 0.00e+00`, `max |ΔP_neg| = 0.00e+00`, `0` YN/MCQ flips) and the elimination of differing evaluation batch sizes (`R51` confound).
+   - Disclose negligible residual batch-position float jitter in `LPIPS` across the `256` reused adaptive duplicates occupying different slots in the `batch = 6` tensor: `64/256` pairs differ by at most **`1.1921e−7`** (`21/64` at `−2 dB`, `13/64` at `0 dB`, `14/64` at `+1 dB`, `16/64` at `+2 dB`; zero differences in `P_pos`, `P_neg`, `YN`, `MCQ`, or `DINO`; zero impact on any conclusion).
+4. **`F4` — Hybrid (`M2`) vs `M1` at `+2.0 dB` Interpretation (HIGH)**:
+   - Replace "replicates R51's exact pattern" with **"replicates the direction of the nominal `LPIPS` benefit (`−0.01632 [−0.02152, −0.01115]`), with semantic superiority remaining unconfirmed (`ΔYN = 0.00 pp [−10.94, +10.94]`, `6/6`, `p = 1.0`, strict `0.00 pp`)."**
+   - Treat `MCQ` (`+4.69 pp [−3.13, +12.50]`, `5/2`, `p = 0.453`) and `DINO` (`+0.02139 [−0.00326, +0.04792]`) as descriptive / unconfirmed; note that `0.00 pp` observed `ΔYN` at `N = 64` establishes neither equivalence nor absence of a meaningful effect.
+5. **`F5` — `M2` vs `M3 (AllDig_Joint1074)` Outage Decomposition (HIGH)**:
+   - At `+1.0 dB`, `M2 − M3` is confirmed (`+62.50 pp`, `p_Holm24 = 4.37×10⁻¹¹`, `ΔLPIPS = −0.4718`). At `+2.0 dB`, `ΔYN = +10.94 pp` (`10/3`, raw `p = 0.0923`, **`p_Holm24 = 1.0`**) is unconfirmed, and the auditor's image-level decomposition reveals:
+     - On `16` images where `M3` failed CRC: `M2 − M3` gained **`+7` net `YN` successes** and **`ΔLPIPS = −0.540922`**.
+     - On `48` images where BOTH `M2` and `M3` passed CRC: `M2 − M3` had **`0` net `YN` successes** and **`ΔLPIPS = +0.013058`** (`M3` had better mean `LPIPS`!).
+   - **Binding calibration**: Attribute `M2`'s realized overall advantage over `M3` strictly to **outage resilience under these particular rate allocations** (`R = 0.797` joint block vs `R = 0.736` coarse prefix); explicitly do **NOT** claim intrinsic hybrid fine-layer superiority or general dominance over joint digital coding.
+6. **`F6` — CSI, Header Scope & Paired Common-Noise Dependence (MEDIUM)**:
+   - Explicitly state **four-mode blind coded routing** (`0..3`; decoded modes `4..7` invoke fallback; the third header bit is constant `0` across all 4 transmitted coded modes) with `M4_Uncoded_SeqMMSE_PCA2opt` evaluated as a **separately configured uncoded comparator** without a header.
+   - Retain perfect **TX-side SNR knowledge** AND explicitly add **known RX noise variance `sigma`** as CSI assumptions.
+   - Disclose that the same standard-normal noise vector is reused across arms and SNRs for each photograph (paired common-noise design). Replace "at ALL 4 SNRs independently" with **"all four per-SNR comparisons survive `Holm-24` correction."**
+7. **`F7` — Protocol Departures, Cohort Provenance & Round Budget Disclosure (MEDIUM)**:
+   - Disclose the down-scope from planned `N = 128, batch = 3` (`R52_RESEARCH_DESIGN.md`) to executed `N = 64, batch = 6` to enforce the hard rolling `360.0` GPU-min cap, noting that stale runner docstrings/helper names still reference the superseded `128 / batch 3` plan.
+   - Qualify "fresh" strictly relative to the 5 specified exclusions (`3,057` hist, `128` confirm, `80` R25, `128` R50, `128` R51): `6` photos appear in unlocked, unexecuted `R20 FIT` and `6` in unlocked `R20 DEV` (`R20-C2` deferred with `0.0` GPU-min), and `R50`'s earlier candidate-stage file hashing touched all eligible candidates prior to `R52` selection.
+   - Disclose exact compute honestly: `R52-V1` consumed `11.7333` (cancelled attempt 0) `+ 17.6018` (official) `= 29.3351` GPU-min; combined `R52` (`R52-C1 18.5067 + R52-V1 29.3351 = 47.8418` GPU-min) exceeded the round design target of `22.0` GPU-min while respecting the hard rolling `360.0` GPU-min cap (`359.9268 / 360.0000` GPU-min used, `0.0732` GPU-min remaining).
+8. **`F8` — Threshold Sensitivity & Supported Core Finding (MEDIUM)**:
+   - Disclose `26` positive-probability and `11` negative-probability ties across the `1,728` records (`26` paired outcomes change across `10` photos under strict `> 0.5`). All `11` `Holm-24`-significant primary per-SNR `YN_pair` contrasts remain significant under strict scoring, led by `Adaptive_Blind_UEP` vs `Fixed_M4_Uncoded_SeqMMSE_PCA2opt` across all four SNRs (`+42.19 / +34.38 / +37.50 / +25.00 pp`, `p_Holm24 = 1.90e−6 / 8.92e−4 / 1.35e−4 / 2.03e−3`).
