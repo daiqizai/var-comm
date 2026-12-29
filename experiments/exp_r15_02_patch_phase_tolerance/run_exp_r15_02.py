@@ -197,7 +197,19 @@ def _load_models_r15_02() -> dict[str, Any]:
     # 1. Frozen VAR VQ-VAE (single-scale 16x16 discrete bottleneck)
     rt_root = WORKSPACE_ROOT / "var_comm_runtime_20261010"
     var_code_dir = rt_root / "assets" / "var_upstream_candidate_v1"
-    vq_ckpt = next((rt_root / "assets" / "model_seed_v1").rglob("vae_ch160v4096z32.pth"))
+    owner_slug = WORKSPACE_ROOT.name
+    vq_search_roots = (
+        rt_root / "assets" / "model_seed_v1",
+        WORKSPACE_ROOT.parent.parent
+        / "liberai-checkpoint"
+        / owner_slug
+        / "var_comm"
+        / "code_assets_20261028"
+        / "var_comm_runtime_20261010"
+        / "assets"
+        / "model_seed_v1",
+    )
+    vq_ckpt = next(p for sr in vq_search_roots if sr.is_dir() for p in sr.rglob("vae_ch160v4096z32.pth"))
     if str(var_code_dir) not in sys.path:
         sys.path.insert(0, str(var_code_dir))
     from models.vqvae import VQVAE  # type: ignore
