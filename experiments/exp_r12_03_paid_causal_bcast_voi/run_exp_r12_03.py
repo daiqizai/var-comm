@@ -125,13 +125,30 @@ def unpack_mercator_bursts(recs: list[dict[str, Any]]) -> tuple[np.ndarray, np.n
 
 
 def fit_frozen_platt_calibrator(logits_cal: np.ndarray, f_cal: np.ndarray) -> tuple[float, float]:
-    """One-shot frozen logistic calibration `sigma(a + b * logit)` fitted strictly on `cal` (§E3.2)."""
-    x = np.asarray(logits_cal, dtype=np.float64)[:, None]
-    prep_cal = fit_standardizer_and_logistic_scorer(x, np.asarray(f_cal, dtype=np.float64), lambda_reg_q=Fraction(1, 200))
-    mu = float(prep_cal["mu_raw_active"][0])
-    sd = float(prep_cal["std_raw_active"][0])
-    b0 = float(prep_cal["logistic_b"])
-    w1 = float(prep_cal["logistic_w"][0])
+    """One-shot frozen 1D logistic calibration `sigma(a + b * logit)` fitted strictly on `cal` (§E3.2)."""
+    from scipy.optimize import minimize
+
+    z = np.asarray(logits_cal, dtype=np.float64)
+    y = np.asarray(f_cal, dtype=np.float64)
+    mu = float(np.mean(z))
+    sd = float(np.std(z))
+    if sd <= 1e-12:
+        p_bar = float(np.clip(np.mean(y), 1e-6, 1.0 - 1e-6))
+        return float(np.log(p_bar / (1.0 - p_bar))), 0.0
+    zs = (z - mu) / sd
+    lam = float(Fraction(1, 200))
+    n = float(zs.shape[0])
+
+    def obj_grad(th: np.ndarray) -> tuple[float, np.ndarray]:
+        b0, w1 = float(th[0]), float(th[1])
+        lg = b0 + w1 * zs
+        loss = float(np.mean(np.logaddexp(0.0, lg) - y * lg) + lam * (w1 * w1))
+        diff = (expit(lg) - y) / n
+        g = np.array([float(np.sum(diff)), float(np.dot(zs, diff)) + 2.0 * lam * w1], dtype=np.float64)
+        return loss, g
+
+    res = minimize(obj_grad, np.zeros(2, dtype=np.float64), jac=True, method="L-BFGS-B", options={"gtol": 1e-13})
+    b0, w1 = float(res.x[0]), float(res.x[1])
     slope = w1 / sd
     intercept = b0 - (w1 * mu / sd)
     return intercept, slope
