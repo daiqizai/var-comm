@@ -1,0 +1,675 @@
+{
+  "artifact_sha256": {
+    "frozen_params_dev.json": "babf40b0d2cfdd2f5133f874256ad02f8bf3e93aa3a69411bbec7d6c9091d315",
+    "horizon_sweep_landsat_dev.csv": "55aa03ce8f1a64f3aab18d6b4ce0c588240f4453d69b3caa057ac2e8fbb90286",
+    "per_tile_landsat_metrics_dev.csv": "2b56003424b76f7d512635ffa2c08971b88fa739eb4da844e90db4de14923f75",
+    "per_transect_covertype_metrics_dev.csv": "26a8917ac15d49e7eb0f50e8aa03377e2a1cf728183ec1604a2f8e6e0811e182"
+  },
+  "blind_proposal_id": "P-1",
+  "executable_assertions": {
+    "budget_all_passed": true,
+    "budget_checks": {
+      "closed_loop_unicast_feedback_explicitly_billed_at_2bits": true,
+      "full_upload_3class_billed_at_2bits_per_step": true,
+      "open_loop_schedules_strict_1bit_zero_header_zero_feedback": true
+    },
+    "causal_visibility_all_passed": true,
+    "causal_visibility_checks": {
+      "confirm_holdout_never_opened": true,
+      "horizon_T1_memory_gain_identically_zero": true,
+      "receiver_uses_only_cal_confusion_never_val_truth": true
+    },
+    "executable_assertions_passed": true
+  },
+  "experiment_id": "EXP-R16-01",
+  "gpu_hours_used": 0.0,
+  "hypothesis_decisions": {
+    "G4_landsat_mse_vs_decision_reversal_confirmed": true,
+    "G5_cost_matrix_reversal_flips_optimal_history": false,
+    "G6_natural_transect_voi_beats_min_prior_mse_with_higher_mse": false,
+    "G7_survives_zero_feedback_round_robin_and_unicast_billing": false,
+    "confirm_holdout_status": "SEALED_NOT_RUN",
+    "holdout_opening_requested": false
+  },
+  "mode": "dev",
+  "prerequisite_evaluation": {
+    "evaluated_prior_to_confirmatory_tests": true,
+    "evaluation_order": [
+      "G1_zero_pixel_and_wilderness_overlap",
+      "G2_non_collapse_and_full_repeatability",
+      "G3_minimum_discordant_power"
+    ],
+    "failed_prerequisite_gates": [
+      "G2_non_collapse_and_full_repeatability",
+      "G3_minimum_discordant_power"
+    ],
+    "inference_regime": "EXPLORATORY_DIAGNOSTIC_ONLY_PREREQ_FAILED",
+    "prerequisite_all_passed": false,
+    "prerequisite_gates": {
+      "G1_zero_pixel_and_wilderness_overlap": true,
+      "G2_non_collapse_and_full_repeatability": false,
+      "G3_minimum_discordant_power": false
+    }
+  },
+  "provenance": {
+    "executed_git_head": "dcdb853cc0ff57a5ece7d2e5f106f45b6744b3ad",
+    "num_family_locked_files": 6,
+    "watched_source_sha256": {
+      "experiments/exp_r16_01_prior_vs_decision_ambiguity/run_exp_r16_01.py": "e9911d93167937f45e5f0a2b25d2a630d37e393a3d0da050ce0fd9bc55042804",
+      "experiments/exp_r16_02_search_pool_winner_curse/run_exp_r16_02.py": "8c91b3ac187413e89e372de27b25f6adbb7f9af84d083ef2ee6b3ed4723d6c57",
+      "experiments/r16_exact_stats.py": "7ea96b09d7c280f4cfde521e34388f64eaf69d38364300112aa021f53f215d82",
+      "rounds/round16/audits/R16_split_verification_report.json": "6e6b0c43312af9d40cdcabd831ebab5537ab80f163fc05c1116a1488db5dc6d3",
+      "rounds/round16/protocols/R16_S4_PREREGISTERED_PROTOCOL.md": "7b5b9cbc78e239805592baaad277ded06087298a63de2f2dea5fc7a6ac1bebb1",
+      "scripts/prepare_and_verify_r16_datasets.py": "7b38929cfbdb1ad214872ed20fee588937ac83212998644e39dfe551e4a8b868"
+    }
+  },
+  "runtime_environment": {
+    "cuda_available_in_process": false,
+    "numpy_version": "2.2.6",
+    "os_cpu_count": 128,
+    "python_version": "3.10.12",
+    "thread_environment": {
+      "CUDA_VISIBLE_DEVICES": "",
+      "MKL_NUM_THREADS": "1",
+      "NUMEXPR_NUM_THREADS": "unset_default",
+      "OMP_NUM_THREADS": "32",
+      "OPENBLAS_NUM_THREADS": "1",
+      "VECLIB_MAXIMUM_THREADS": "unset_default"
+    },
+    "torch_num_interop_threads": 64,
+    "torch_num_threads": 1,
+    "torch_version": "2.11.0+cu128"
+  },
+  "seed_ledger": {
+    "call_events": [
+      {
+        "call_index": 0,
+        "call_site": "landsat_bootstrap",
+        "child_index": null,
+        "child_label": null,
+        "endpoint": "bootstrap_landsat",
+        "generator_type": "PCG64",
+        "paired_with": null,
+        "parent_endpoint": null,
+        "role": "Macro-tile cluster bootstrap on DS-EXT-UCI-LANDSAT-146",
+        "seed": 1601011,
+        "stream_kind": "independent_primary"
+      },
+      {
+        "call_index": 1,
+        "call_site": "landsat_signflip",
+        "child_index": null,
+        "child_label": null,
+        "endpoint": "signflip_landsat",
+        "generator_type": "PCG64",
+        "paired_with": null,
+        "parent_endpoint": null,
+        "role": "Macro-tile paired sign-flip on DS-EXT-UCI-LANDSAT-146",
+        "seed": 1601012,
+        "stream_kind": "independent_primary"
+      },
+      {
+        "call_index": 2,
+        "call_site": "covertype_bootstrap",
+        "child_index": null,
+        "child_label": null,
+        "endpoint": "bootstrap_covertype",
+        "generator_type": "PCG64",
+        "paired_with": null,
+        "parent_endpoint": null,
+        "role": "Natural transect cluster bootstrap on DS-EXT-UCI-COVERTYPE-31 (N=1000 transects)",
+        "seed": 1601013,
+        "stream_kind": "independent_primary"
+      },
+      {
+        "call_index": 3,
+        "call_site": "covertype_signflip",
+        "child_index": null,
+        "child_label": null,
+        "endpoint": "signflip_covertype",
+        "generator_type": "PCG64",
+        "paired_with": null,
+        "parent_endpoint": null,
+        "role": "Natural transect paired Rademacher sign-flip on DS-EXT-UCI-COVERTYPE-31",
+        "seed": 1601014,
+        "stream_kind": "independent_primary"
+      },
+      {
+        "call_index": 4,
+        "call_site": "landsat_horizon_root",
+        "child_index": null,
+        "child_label": null,
+        "endpoint": "mc_horizon_landsat",
+        "generator_type": "PCG64",
+        "paired_with": null,
+        "parent_endpoint": null,
+        "role": "Paired episode sampling for T in {1,2,4,8,16} horizon sweep on Landsat macro-tiles",
+        "seed": 1601015,
+        "stream_kind": "independent_primary"
+      },
+      {
+        "call_index": 5,
+        "call_site": "derived_child",
+        "child_index": 1,
+        "child_label": "horizon_T",
+        "endpoint": "[\"mc_horizon_landsat\",\"horizon_T\",1]",
+        "generator_type": "PCG64",
+        "paired_with": null,
+        "parent_endpoint": "mc_horizon_landsat",
+        "role": "Paired episode sampling for T in {1,2,4,8,16} horizon sweep on Landsat macro-tiles::horizon_T",
+        "seed": 7140080204832157760,
+        "stream_kind": "derived_child_stream"
+      },
+      {
+        "call_index": 6,
+        "call_site": "derived_child",
+        "child_index": 2,
+        "child_label": "horizon_T",
+        "endpoint": "[\"mc_horizon_landsat\",\"horizon_T\",2]",
+        "generator_type": "PCG64",
+        "paired_with": null,
+        "parent_endpoint": "mc_horizon_landsat",
+        "role": "Paired episode sampling for T in {1,2,4,8,16} horizon sweep on Landsat macro-tiles::horizon_T",
+        "seed": 7762604774341557913,
+        "stream_kind": "derived_child_stream"
+      },
+      {
+        "call_index": 7,
+        "call_site": "derived_child",
+        "child_index": 4,
+        "child_label": "horizon_T",
+        "endpoint": "[\"mc_horizon_landsat\",\"horizon_T\",4]",
+        "generator_type": "PCG64",
+        "paired_with": null,
+        "parent_endpoint": "mc_horizon_landsat",
+        "role": "Paired episode sampling for T in {1,2,4,8,16} horizon sweep on Landsat macro-tiles::horizon_T",
+        "seed": 4587125121251255153,
+        "stream_kind": "derived_child_stream"
+      },
+      {
+        "call_index": 8,
+        "call_site": "derived_child",
+        "child_index": 8,
+        "child_label": "horizon_T",
+        "endpoint": "[\"mc_horizon_landsat\",\"horizon_T\",8]",
+        "generator_type": "PCG64",
+        "paired_with": null,
+        "parent_endpoint": "mc_horizon_landsat",
+        "role": "Paired episode sampling for T in {1,2,4,8,16} horizon sweep on Landsat macro-tiles::horizon_T",
+        "seed": 4530944226910754632,
+        "stream_kind": "derived_child_stream"
+      },
+      {
+        "call_index": 9,
+        "call_site": "derived_child",
+        "child_index": 16,
+        "child_label": "horizon_T",
+        "endpoint": "[\"mc_horizon_landsat\",\"horizon_T\",16]",
+        "generator_type": "PCG64",
+        "paired_with": null,
+        "parent_endpoint": "mc_horizon_landsat",
+        "role": "Paired episode sampling for T in {1,2,4,8,16} horizon sweep on Landsat macro-tiles::horizon_T",
+        "seed": 3033600625905945746,
+        "stream_kind": "derived_child_stream"
+      }
+    ],
+    "framing_version": "R16_JSON_ARRAY_V2",
+    "num_actual_rng_calls": 10,
+    "num_derived_child_streams": 5,
+    "num_registered_primary_endpoints": 5,
+    "registered_spec": {
+      "bootstrap_covertype": {
+        "allow_children": false,
+        "paired_with": null,
+        "role": "Natural transect cluster bootstrap on DS-EXT-UCI-COVERTYPE-31 (N=1000 transects)",
+        "seed": 1601013
+      },
+      "bootstrap_landsat": {
+        "allow_children": false,
+        "paired_with": null,
+        "role": "Macro-tile cluster bootstrap on DS-EXT-UCI-LANDSAT-146",
+        "seed": 1601011
+      },
+      "mc_horizon_landsat": {
+        "allow_children": true,
+        "paired_with": null,
+        "role": "Paired episode sampling for T in {1,2,4,8,16} horizon sweep on Landsat macro-tiles",
+        "seed": 1601015
+      },
+      "signflip_covertype": {
+        "allow_children": false,
+        "paired_with": null,
+        "role": "Natural transect paired Rademacher sign-flip on DS-EXT-UCI-COVERTYPE-31",
+        "seed": 1601014
+      },
+      "signflip_landsat": {
+        "allow_children": false,
+        "paired_with": null,
+        "role": "Macro-tile paired sign-flip on DS-EXT-UCI-LANDSAT-146",
+        "seed": 1601012
+      }
+    },
+    "zero_unregistered_reuse": true
+  },
+  "track_a_landsat146": {
+    "cal_front_end_acc_logreg": 0.9300699300699301,
+    "horizon_sweep_summary": [
+      {
+        "acc_best_fixed_bayes": 0.667,
+        "acc_full_upload_2bit": 0.7583333333333333,
+        "acc_no_memory_fixed": 0.667,
+        "acc_online_boundary_voi": 0.667,
+        "acc_online_min_prior_mse": 0.667,
+        "acc_online_myopic_acc": 0.667,
+        "acc_round_robin_bayes": 0.667,
+        "horizon_T": 1,
+        "n_paired_episodes": 3000,
+        "prior_mse_online_boundary_voi": 0.5924139359874598,
+        "prior_mse_online_min_prior_mse": 0.5924139359874598,
+        "voi_gain_over_min_mse_pp": 0.0,
+        "voi_gain_over_no_memory_pp": 0.0
+      },
+      {
+        "acc_best_fixed_bayes": 0.6725,
+        "acc_full_upload_2bit": 0.7286666666666667,
+        "acc_no_memory_fixed": 0.6725,
+        "acc_online_boundary_voi": 0.656,
+        "acc_online_min_prior_mse": 0.6348333333333334,
+        "acc_online_myopic_acc": 0.6725,
+        "acc_round_robin_bayes": 0.652,
+        "horizon_T": 2,
+        "n_paired_episodes": 3000,
+        "prior_mse_online_boundary_voi": 0.3209735911463783,
+        "prior_mse_online_min_prior_mse": 0.31264113387994175,
+        "voi_gain_over_min_mse_pp": 2.1166666666666667,
+        "voi_gain_over_no_memory_pp": -1.65
+      },
+      {
+        "acc_best_fixed_bayes": 0.6660833333333334,
+        "acc_full_upload_2bit": 0.7419166666666667,
+        "acc_no_memory_fixed": 0.6666666666666666,
+        "acc_online_boundary_voi": 0.65175,
+        "acc_online_min_prior_mse": 0.5948333333333333,
+        "acc_online_myopic_acc": 0.6274166666666666,
+        "acc_round_robin_bayes": 0.6134166666666667,
+        "horizon_T": 4,
+        "n_paired_episodes": 3000,
+        "prior_mse_online_boundary_voi": 0.1780103985795358,
+        "prior_mse_online_min_prior_mse": 0.17658017563550982,
+        "voi_gain_over_min_mse_pp": 5.691666666666666,
+        "voi_gain_over_no_memory_pp": -1.4916666666666667
+      },
+      {
+        "acc_best_fixed_bayes": 0.668125,
+        "acc_full_upload_2bit": 0.7412083333333334,
+        "acc_no_memory_fixed": 0.6658333333333334,
+        "acc_online_boundary_voi": 0.6409583333333333,
+        "acc_online_min_prior_mse": 0.5686666666666667,
+        "acc_online_myopic_acc": 0.6285833333333334,
+        "acc_round_robin_bayes": 0.6069166666666667,
+        "horizon_T": 8,
+        "n_paired_episodes": 3000,
+        "prior_mse_online_boundary_voi": 0.11127630366785413,
+        "prior_mse_online_min_prior_mse": 0.10966413976656986,
+        "voi_gain_over_min_mse_pp": 7.229166666666667,
+        "voi_gain_over_no_memory_pp": -2.4875
+      },
+      {
+        "acc_best_fixed_bayes": 0.6668333333333333,
+        "acc_full_upload_2bit": 0.7425,
+        "acc_no_memory_fixed": 0.6677083333333333,
+        "acc_online_boundary_voi": 0.653,
+        "acc_online_min_prior_mse": 0.5501666666666667,
+        "acc_online_myopic_acc": 0.6488958333333333,
+        "acc_round_robin_bayes": 0.6085208333333333,
+        "horizon_T": 16,
+        "n_paired_episodes": 3000,
+        "prior_mse_online_boundary_voi": 0.08419758797900483,
+        "prior_mse_online_min_prior_mse": 0.09114499742568179,
+        "voi_gain_over_min_mse_pp": 10.283333333333333,
+        "voi_gain_over_no_memory_pp": -1.4708333333333334
+      }
+    ],
+    "macro_tile_bootstrap_step4_reversal_pp": {
+      "ci95_two_sided": [
+        3.380438197740815,
+        6.17737328893081
+      ],
+      "lcb_one_sided": 3.380438197740815,
+      "mean": 4.73666805103275,
+      "median": 5.465329589777779,
+      "n_boot": 4000,
+      "n_independent_units": 14,
+      "p10_tail": 1.4776350462427934,
+      "p90_tail": 5.923603797077804,
+      "positive_resample_fraction": 1.0,
+      "std_across_units": 2.742967040894167,
+      "ucb_one_sided": 6.17737328893081
+    },
+    "macro_tile_mean_cum_gain_over_fixed_pp": 1.7344704867715275,
+    "macro_tile_mean_prior_mse_diff_dec_minus_mse": 0.0052079952744994865,
+    "macro_tile_signflip_step4_reversal": {
+      "exact_ge_abs_count": 4,
+      "exact_ge_count": 2,
+      "exact_total_flips": 16384,
+      "mode": "exact_2powN",
+      "n_independent_units": 14,
+      "num_negative_units": 1,
+      "num_nonzero_units": 14,
+      "num_positive_units": 13,
+      "observed_mean_excess": 4.73666805103275,
+      "p_exact_binomial_sign_one_sided": 0.00091552734375,
+      "p_exact_binomial_sign_two_sided": 0.0018310546875,
+      "p_sign_flip_one_sided": 0.0001220703125,
+      "p_sign_flip_two_sided": 0.000244140625,
+      "threshold_tested": 0.0
+    },
+    "n_cal_soil_windows": 429,
+    "n_fit_soil_windows": 429,
+    "n_val_macro_tiles": 14,
+    "n_val_soil_windows": 493,
+    "non_collapse_check": {
+      "baserate_accuracy": 0.3333333333333333,
+      "branch_accuracy": 0.9300699300699301,
+      "excess_over_baserate": 0.5967365967365967,
+      "min_required_excess": 0.15,
+      "non_collapse_passed": true
+    },
+    "population_exact_logreg": {
+      "all81_max_cum": {
+        "cum4_mean_acc": 0.6650109621205267,
+        "cum4_mean_risk": 0.33498903787947326,
+        "prior_mse_after_3": 0.07148710652970576,
+        "step1_acc": 0.6418439716312057,
+        "step2_acc": 0.6727332922836338,
+        "step3_acc": 0.6727332922836339,
+        "step4_acc": 0.6727332922836334,
+        "step4_risk": 0.3272667077163663
+      },
+      "all81_min_mse": {
+        "cum4_mean_acc": 0.6503427688378312,
+        "cum4_mean_risk": 0.34965723116216885,
+        "prior_mse_after_3": 0.06845677716500331,
+        "step1_acc": 0.6629213483146067,
+        "step2_acc": 0.6629213483146067,
+        "step3_acc": 0.6629213483146067,
+        "step4_acc": 0.6126070304075044,
+        "step4_risk": 0.3873929695924956
+      },
+      "c0_no_memory": {
+        "cum4_mean_acc": 0.6576520041437565,
+        "cum4_mean_risk": 0.3423479958562436,
+        "prior_mse_after_3": 0.08166666666666669,
+        "step1_acc": 0.6418439716312057,
+        "step2_acc": 0.6629213483146068,
+        "step3_acc": 0.6629213483146068,
+        "step4_acc": 0.6629213483146066,
+        "step4_risk": 0.3370786516853934
+      },
+      "c1_full_upload_no_memory": {
+        "cum4_mean_acc": 0.7429675671368238,
+        "cum4_mean_risk": 0.2570324328631764,
+        "step4_acc": 0.7429675671368239,
+        "step4_risk": 0.25703243286317656
+      },
+      "c1_full_upload_with_memory": {
+        "cum4_mean_acc": 0.7429675671368238,
+        "cum4_mean_risk": 0.2570324328631764,
+        "step4_acc": 0.7429675671368239,
+        "step4_risk": 0.25703243286317656
+      },
+      "cost_intervention_asym_risk_asym_sched": 0.3426966292134833,
+      "cost_intervention_asym_risk_mse_sched": 0.3426966292134833,
+      "cost_intervention_asym_risk_sym_sched": 0.3426966292134832,
+      "cost_intervention_risk_drop_vs_mse": 0.0,
+      "full_upload_memory_gain_pp": 0.0,
+      "kb1_best_fixed": {
+        "cum4_mean_acc": 0.6629202110839099,
+        "cum4_mean_risk": 0.3370797889160902,
+        "prior_mse_after_3": 0.06845677716500331,
+        "step1_acc": 0.6629213483146067,
+        "step2_acc": 0.6629213483146067,
+        "step3_acc": 0.6629213483146067,
+        "step4_acc": 0.6629167993918192,
+        "step4_risk": 0.3370832006081809
+      },
+      "kb2_round_robin": {
+        "cum4_mean_acc": 0.6022721935433059,
+        "cum4_mean_risk": 0.3977278064566942,
+        "prior_mse_after_3": 0.07543980077082942,
+        "step1_acc": 0.6418439716312057,
+        "step2_acc": 0.4598117528225526,
+        "step3_acc": 0.676024245755449,
+        "step4_acc": 0.6314088039640161,
+        "step4_risk": 0.3685911960359838
+      },
+      "matched_q4_boundary_weighted": {
+        "cum4_mean_acc": 0.49759089990808353,
+        "cum4_mean_risk": 0.5024091000919164,
+        "prior_mse_after_3": 0.08329543230641062,
+        "step1_acc": 0.43445692883895126,
+        "step2_acc": 0.4344569288389513,
+        "step3_acc": 0.43492179069652187,
+        "step4_acc": 0.6865279512579097,
+        "step4_risk": 0.3134720487420902
+      },
+      "matched_q4_max_decision": {
+        "cum4_mean_acc": 0.49759089990808353,
+        "cum4_mean_risk": 0.5024091000919164,
+        "prior_mse_after_3": 0.08329543230641062,
+        "step1_acc": 0.43445692883895126,
+        "step2_acc": 0.4344569288389513,
+        "step3_acc": 0.43492179069652187,
+        "step4_acc": 0.6865279512579097,
+        "step4_risk": 0.3134720487420902
+      },
+      "matched_q4_min_mse": {
+        "cum4_mean_acc": 0.6629202110839099,
+        "cum4_mean_risk": 0.3370797889160902,
+        "prior_mse_after_3": 0.06845677716500331,
+        "step1_acc": 0.6629213483146067,
+        "step2_acc": 0.6629213483146067,
+        "step3_acc": 0.6629213483146067,
+        "step4_acc": 0.6629167993918192,
+        "step4_risk": 0.3370832006081809
+      },
+      "matched_q4_prior_mse_diff_dec_minus_mse": 0.014838655141407309,
+      "matched_q4_step4_acc_gain_pp_bw_over_mse": 2.361115186609042,
+      "matched_q4_step4_acc_gain_pp_dec_over_mse": 2.361115186609042,
+      "one_bit_memory_gain_pp": 0.735895797677022,
+      "simplex21_prior_mse_diff_dec_minus_mse": 0.0682462017017526,
+      "simplex21_step4_acc_gain_pp_dec_over_mse": 6.067306094965663
+    },
+    "population_exact_ncc_companion": {
+      "all81_max_cum": {
+        "cum4_mean_acc": 0.48463974711444985,
+        "cum4_mean_risk": 0.5153602528855502,
+        "prior_mse_after_3": 0.08348787571683994,
+        "step1_acc": 0.4510319547374293,
+        "step2_acc": 0.4510319547374293,
+        "step3_acc": 0.5182475394914704,
+        "step4_acc": 0.5182475394914705,
+        "step4_risk": 0.4817524605085297
+      },
+      "all81_min_mse": {
+        "cum4_mean_acc": 0.4528750395178992,
+        "cum4_mean_risk": 0.5471249604821008,
+        "prior_mse_after_3": 0.0840572183151588,
+        "step1_acc": 0.44925890509203914,
+        "step2_acc": 0.44925890509203914,
+        "step3_acc": 0.44925890509203914,
+        "step4_acc": 0.4637234427954793,
+        "step4_risk": 0.5362765572045206
+      },
+      "c0_no_memory": {
+        "cum4_mean_acc": 0.4501454299147342,
+        "cum4_mean_risk": 0.5498545700852658,
+        "prior_mse_after_3": 0.08166666666666668,
+        "step1_acc": 0.4510319547374293,
+        "step2_acc": 0.4510319547374293,
+        "step3_acc": 0.44925890509203914,
+        "step4_acc": 0.44925890509203925,
+        "step4_risk": 0.5507410949079611
+      },
+      "c1_full_upload_no_memory": {
+        "cum4_mean_acc": 0.6622218680550023,
+        "cum4_mean_risk": 0.33777813194499784,
+        "step4_acc": 0.6622218680550025,
+        "step4_risk": 0.3377781319449978
+      },
+      "c1_full_upload_with_memory": {
+        "cum4_mean_acc": 0.6622218680550023,
+        "cum4_mean_risk": 0.33777813194499784,
+        "step4_acc": 0.6622218680550025,
+        "step4_risk": 0.3377781319449978
+      },
+      "cost_intervention_asym_risk_asym_sched": 0.8316399713124552,
+      "cost_intervention_asym_risk_mse_sched": 0.8316399713124553,
+      "cost_intervention_asym_risk_sym_sched": 0.8316399713124552,
+      "cost_intervention_risk_drop_vs_mse": 1.1102230246251565e-16,
+      "full_upload_memory_gain_pp": 0.0,
+      "kb1_best_fixed": {
+        "cum4_mean_acc": 0.45168794036823695,
+        "cum4_mean_risk": 0.5483120596317631,
+        "prior_mse_after_3": 0.0840572183151588,
+        "step1_acc": 0.44925890509203914,
+        "step2_acc": 0.44925890509203914,
+        "step3_acc": 0.44925890509203914,
+        "step4_acc": 0.4589750461968303,
+        "step4_risk": 0.5410249538031698
+      },
+      "kb2_round_robin": {
+        "cum4_mean_acc": 0.4898665192691456,
+        "cum4_mean_risk": 0.5101334807308545,
+        "prior_mse_after_3": 0.07978744584120719,
+        "step1_acc": 0.4510319547374293,
+        "step2_acc": 0.5592576205735691,
+        "step3_acc": 0.4830586251841341,
+        "step4_acc": 0.4661178765814498,
+        "step4_risk": 0.5338821234185503
+      },
+      "matched_q4_boundary_weighted": {
+        "cum4_mean_acc": 0.539001854738455,
+        "cum4_mean_risk": 0.46099814526154503,
+        "prior_mse_after_3": 0.07385930913118792,
+        "step1_acc": 0.5445232466509062,
+        "step2_acc": 0.5445232466509062,
+        "step3_acc": 0.5444829888789929,
+        "step4_acc": 0.5224779367730147,
+        "step4_risk": 0.4775220632269855
+      },
+      "matched_q4_max_decision": {
+        "cum4_mean_acc": 0.539001854738455,
+        "cum4_mean_risk": 0.46099814526154503,
+        "prior_mse_after_3": 0.07385930913118792,
+        "step1_acc": 0.5445232466509062,
+        "step2_acc": 0.5445232466509062,
+        "step3_acc": 0.5444829888789929,
+        "step4_acc": 0.5224779367730147,
+        "step4_risk": 0.4775220632269855
+      },
+      "matched_q4_min_mse": {
+        "cum4_mean_acc": 0.45168794036823695,
+        "cum4_mean_risk": 0.5483120596317631,
+        "prior_mse_after_3": 0.0840572183151588,
+        "step1_acc": 0.44925890509203914,
+        "step2_acc": 0.44925890509203914,
+        "step3_acc": 0.44925890509203914,
+        "step4_acc": 0.4589750461968303,
+        "step4_risk": 0.5410249538031698
+      },
+      "matched_q4_prior_mse_diff_dec_minus_mse": -0.010197909183970885,
+      "matched_q4_step4_acc_gain_pp_bw_over_mse": 6.350289057618435,
+      "matched_q4_step4_acc_gain_pp_dec_over_mse": 6.350289057618435,
+      "one_bit_memory_gain_pp": 3.449431719971563,
+      "simplex21_prior_mse_diff_dec_minus_mse": -0.061602160816616375,
+      "simplex21_step4_acc_gain_pp_dec_over_mse": 9.148742228008095
+    },
+    "repeatability_check": {
+      "coverage_fraction": 1.0,
+      "disagree_count": 0,
+      "disagree_rate": 0.0,
+      "max_abs_diff": 0.0,
+      "n_checked": 493,
+      "n_expected_full": 493,
+      "repeatability_passed": true
+    }
+  },
+  "track_b_covertype31_natural_drift": {
+    "bootstrap_voi_minus_minmse_pp": {
+      "ci95_two_sided": [
+        0.0,
+        0.0
+      ],
+      "lcb_one_sided": 0.0,
+      "mean": 0.0,
+      "median": 0.0,
+      "n_boot": 4000,
+      "n_independent_units": 1000,
+      "p10_tail": 0.0,
+      "p90_tail": 0.0,
+      "positive_resample_fraction": 0.0,
+      "std_across_units": 0.0,
+      "ucb_one_sided": 0.0
+    },
+    "discordant_power_check": {
+      "min_achievable_one_sided_sign_p": 1.0,
+      "min_discordant_units_required": 15,
+      "n_nonzero_units": 0,
+      "power_prerequisite_passed": false
+    },
+    "mean_acc_best_fixed_bayes": 0.7423125,
+    "mean_acc_full_upload_2bit": 0.742375,
+    "mean_acc_no_memory_fixed": 0.7423125,
+    "mean_acc_online_boundary_voi": 0.742375,
+    "mean_acc_online_min_prior_mse": 0.742375,
+    "mean_acc_online_myopic_acc": 0.742375,
+    "mean_acc_round_robin_0fb": 0.7423125,
+    "mean_final_prior_mse_boundary_voi": 0.3998492080542969,
+    "mean_final_prior_mse_min_prior_mse": 0.3998492080542969,
+    "mean_prior_mse_diff_voi_minus_minmse": 0.0,
+    "mean_second_half_acc_boundary_voi": 0.741125,
+    "mean_second_half_acc_min_prior_mse": 0.741125,
+    "mean_voi_minus_best_fixed_bayes_pp": 0.00625,
+    "mean_voi_minus_nomem_pp": 0.00625,
+    "mean_voi_minus_round_robin_0fb_pp": 0.00625,
+    "n_cal_transects": 800,
+    "n_fit_transects": 1000,
+    "n_val_transects": 1000,
+    "non_collapse_check": {
+      "baserate_accuracy": 0.618984375,
+      "branch_accuracy": 0.618984375,
+      "excess_over_baserate": 0.0,
+      "min_required_excess": 0.05,
+      "non_collapse_passed": false
+    },
+    "repeatability_check": {
+      "coverage_fraction": 1.0,
+      "disagree_count": 0,
+      "disagree_rate": 0.0,
+      "max_abs_diff": 0.0,
+      "n_checked": 16000,
+      "n_expected_full": 16000,
+      "repeatability_passed": true
+    },
+    "signflip_voi_minus_minmse": {
+      "mc_ge_abs_count": 20000,
+      "mc_ge_count": 20000,
+      "mc_n_perm": 20000,
+      "mode": "rademacher_monte_carlo_plus_exact_sign",
+      "n_independent_units": 1000,
+      "num_negative_units": 0,
+      "num_nonzero_units": 0,
+      "num_positive_units": 0,
+      "observed_mean_excess": 0.0,
+      "p_exact_binomial_sign_one_sided": 1.0,
+      "p_exact_binomial_sign_two_sided": 1.0,
+      "p_sign_flip_one_sided": 1.0,
+      "p_sign_flip_two_sided": 1.0,
+      "threshold_tested": 0.0
+    },
+    "transect_len": 16,
+    "unicast_2bit_feedback_dominated_by_2bit_forward_upload": false
+  },
+  "wall_clock_seconds": 144.496
+}

@@ -69,3 +69,14 @@
      - 为什么能填补关键证据缺口：利用官方 `train-annotations-human-imagelabels-boxable.csv` 中经人类评审员显式确认 `Confidence = 0`（机器提议可能存在、人工确认**绝对不存在**的困难负例）与 `Confidence = 1` 且在 `oidv6-train-annotations-bbox.csv` 拥有精确人工边界框的正例，彻底消除多目标数据集可能存在的“漏标假误报”疑虑！
      - 历史去重与跨集近重复排雷：显式排除历史已用 `260` 张 OpenImages 清单，并对入选图像与 `COCO` 全部划分执行**原始文件字节 SHA-256 零交集 + $8\times 8$ 灰度余弦相似度 $< 0.990$ 近重复排雷**，锁定互不相交的 `val_ood`（`300` 张独立原图）与物理封存的 `confirm_holdout_ood`（`300` 张独立原图，`100% SEALED_NOT_RUN`）。
    - **预训练暴露透明度声明**：`CLIP ViT-L/14` 与 `SigLIP2-B/16` 的公开预训练语料为大规模互联网图文对，无法从外部完全排除与 Flickr 源图像的潜在分布接触；但本实验为**同一张图像在随机分配搜索规模 $M \in \{4, 64\}$ 及同一条已生成消息上改变过程元信息标记 $M$ 的严格配对组内因果干预**（随机化的 $M$ 与预训练语料严格独立，$I(\text{Pretrain}; M)=0$），且校准器仅在图像零交集的 `cal` 集拟合，任何静态预训练熟悉度均在配对差值中被精确抵消。
+
+
+---
+
+## 四、锁仓后数据证书口径对照补记（保留初稿原文，回应阶段 5 审计 `R16-F40, R16-F41`）
+
+为保持时间因果审计的原始历史记录，上文第 3.1–3.2 节保留了数据准备脚本最终落盘前的初稿文字，在此集中列出以最终锁定划分证书 [R16_split_verification_report.json](../audits/R16_split_verification_report.json) 与预注册协议 [R16_S4_PREREGISTERED_PROTOCOL.md](../protocols/R16_S4_PREREGISTERED_PROTOCOL.md)（锁定提交 `dcdb853cc0ff57a5ece7d2e5f106f45b6744b3ad`）为准的精确执行口径：
+1. `DS-COCO2017-UNEXPOSED-R16`：实际合并排除历史暴露 `val2017` 文件名共 `1,226` 张（剩余 `3,774` 张未暴露原图中符合多目标筛选条件 `2,629` 张），最终锁定 `cal = 160`、`val = 320`、`confirm_holdout = 320` 张独立原图（`confirm_holdout` `100% SEALED_NOT_RUN`）；
+2. `DS-OPENIMAGES-HUMAN-HARDNEG-R16`：最终增加域内校准划分，锁定 `cal = 120`、`val = 240`、`confirm_holdout = 240` 张独立原图（按人工显式核验图像级正例 `Confidence=1` 与困难负例 `Confidence=0` 筛选并通过跨库 `8×8` 灰度余弦 `< 0.990` 排雷，未逐张强制校验正例边界框；`confirm_holdout` `100% SEALED_NOT_RUN`）；
+3. `DS-EXT-UCI-COVERTYPE-31`：`Rawah` 保护区内 `fit`（前 `110,000` 个过滤后观测内步幅 `80` 抽取 `1,000` 条 `16` 格样带）与 `cal`（起点为第 `115,000` 个过滤后观测，抽取 `800` 条样带）之间隔离至少 `5,000` 个过滤后观测（实际未用间隔更大），`Comanche Peak` 验证集 `1,000` 条样带第 `0` 类真实比例 `10% / 50% / 90%` 分位数为 `0.000 / 0.000 / 0.8125`；
+4. `DS-EXT-UCI-LANDSAT-146`：本轮预注册主程序锁定并实测三类土壤与湿度边界 `{1: red soil, 3: grey soil, 4: damp grey soil}`，初稿提及的 `{3, 4, 7}` 附录辅助组合未纳入本轮执行脚本。
