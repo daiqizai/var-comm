@@ -72,4 +72,22 @@
    - 必须从实验设计底层**把纯问题名称/文本先验准确率数学锁死在 `50.000000%`**（彻底消除 `R16` 中 `COCO` 问题名称 `71.72%` 先验混杂），必须将 $8\times 8$ 灰度余弦 $< 0.990$ 近重复排雷扩展至**单库内部所有划分之间**（消除 `R16` 中 `COCO` 内部 13 对高相似图像），且必须与 `R1–R16`（含 `R16` 开发集及 `R16` 封存确认集！）保持 **`0` 张图像重合**，同时全程不得打开任何 `R16/R17` 确认集文件。
 2. **实际零暴露双库配对构造与核验结果**：
    - **`DS-COCO2017-QUERYBAL-R17`**（https://cocodataset.org/ ）：在运行时文件访问监控 `HoldoutZeroAccessMonitorR17` 保护下（`9,253` 次文件打开审计、`0` 次触碰任何 `R16/R17` 确认集），精确复现排除 `R1–R15` 历史暴露 `1,226` 张图像及 `R16` `PCG64(1602101)` 全部 `800` 张图像（与 `coco_r16_dev.json` `480/480` ID 交叉核验一致，从而在不读取 `coco_r16_confirm_holdout.json` 的前提下 100% 排除 `R16` 全部 `320` 张确认集原图！），并执行单库内部全对 $8\times 8$ 灰度余弦 $< 0.990$ 排雷（剔除 `68` 张内部高相似图，入选全集最大余弦 `0.989898`）。在互不相交的原图池内构造**零共享照片的双图同问题配对 `(pos_photo [Y=1], neg_photo [Y=0], shared_query_name)`**：锁定 `cal = 80` 对（`160` 张独立原图，覆盖 `69` 个类别）、`val = 160` 对（`320` 张独立原图，覆盖 `77` 个类别）与 `confirm_holdout = 320` 张独立原图（`100% SEALED_NOT_RUN`）。任意问题字符串在 `cal` 与 `val` 内正负出现次数精确 `1:1`，任何不看图像的纯文本分类器理论准确率恒为 `50.000000%`！
-   - **`DS-OPENIMAGES-QUERYBAL-R17`**（https://storage.googleapis.com/openimages/web/index.html ）：直接跳过包含 `R16` 全部候选的 `all_pos_ids[:15000]` 区间（从 `15000:38000` 扫描，与 `R1–R16` 100% 零交集），同时施加对全部 `COCO` 图像（最大余弦 `0.989928`）及 `OpenImages` 内部全集（最大余弦 `0.988737`）的双重 $< 0.990$ 近重复排雷（剔除 `18` 张），对具体实体类别构造**人工显式核验 `Confidence=1` 正例照片与同一类别人工显式核验 `Confidence=0` 困难负例照片的零重用双图配对**：锁定 `cal = 60` 对（`120` 张独立原图，覆盖 `60` 个类别）、`val = 120` 对（`240` 张独立原图，覆盖 `100` 个类别）与 `confirm_holdout = 240` 张独立原图（`100% SEALED_NOT_RUN`）。
+   - **`DS-OPENIMAGES-QUERYBAL-R17`**（https://storage.googleapis.com/openimages/web/index.html ）：直接跳过包含 `R16` 全部候选的 `all_pos_ids[:15000]` 区间（从 `15000:38000` 扫描，与 `R1–R16` 100% 零交集），同时施加对全部 `COCO` 图像（最大余弦 `0.989928`）及 `OpenImages` 内部全集（最大余弦 `0.988737`）的双重 $< 0.990$ 近重复排雷（剔除 `18` 张），对具体实体类别构造**人工显式核验 `Confidence=1` 正例照片与同一类别人工显式核验 `Confidence=0` 困难负例照片的零重用双图配对**：锁定 `cal = 60` 对（`120` 张独立原图，覆盖 `60` 个类别）、`val = 120` 对（`240` 张独立原图，覆盖 `100` 个类别）与 `confirm_holdout = 320` 之外独立的 `240` 张原图（`confirm_holdout = 240` 张，`100% SEALED_NOT_RUN`）。
+
+---
+
+## 四、阶段 5 独立法医审计勘误与补充披露（针对 `R17-F01`、`R17-F03`、`R17-F31`）
+
+遵照长期执行指令第四节“若发现错误，保留原始产物，单列修订和受影响结论”，保留上文第 1–3 节原始记录不作篡改，单列阶段 5 独立只读审计（[R17_S5_independent_audit_dev.md](../confirmation/R17_S5_independent_audit_dev.md)）查出的三项记录与隔离边界修正：
+
+1. **`R17-F01`（五份匿名提案完整文件 SHA-256 勘误）**：
+   - 第 1 节第 25–29 行初版手工抄录 `P-1..P-5` 的 SHA-256 时，仅前 8 个十六进制字符与实际冻结文件及查重前 Git 锚定提交 `5706adef23f0b1bfdedb12801439ae16e7c13769` 中的真实字节流一致，后 56 个十六进制字符抄录有误（盲评报告 `R17_S2_blind_initial_review.md` 的 64 位 SHA-256 `cc710b78f4f50936b08a9cc6f50c1d121de3330ade927bece6bfb6d68ef45e62` 完全一致）。
+   - `5706adef23f0b1bfdedb12801439ae16e7c13769` 锚定提交与当前工作树中五份匿名提案的真实完整字节 SHA-256（两者之间 `0` 字节差异）如下：
+     - `R17_BLIND_P1_future_interpreter_alignment_anchor.md`（`14,675` 字节）：`bd48f95bfad32d41309e4f2537cb737f49df67c3e920db7ef7696a8d72194bf5`
+     - `R17_BLIND_P2_codeword_uniformity_bias_reversal.md`（`7,143` 字节）：`dd2c16c3a067ef55f8071fad7beecb35680fe920b3f1ff919582a7bfb0f49f50`
+     - `R17_BLIND_P3_competitive_omission_copula_shift.md`（`14,467` 字节）：`328e7d9ba4c1cf53b1045ebf8e1bf8d223ea28d7fd4941e7d98836fff3b467d6`
+     - `R17_BLIND_P4_feedback_learning_contraction_failure.md`（`13,669` 字节）：`7d4ec5075093d35e8769564a5fff3cbd3b654073389aa442c3e2945ad2abebfe`
+     - `R17_BLIND_P5_screening_arrived_codeword_reversal.md`（`9,868` 字节）：`bf66883ae3e8f04c7b9d47eca853032f68c326c68c51d3510e9dbbac522c5d07`
+   - **受影响结论收窄与后续根治**：撤回本轮初版“六份冻结原稿完整摘要均已核实”的表述（仅维持“查重前独立 Git 提交 `5706adef23f0b1bfdedb12801439ae16e7c13769` 顺序与工作树 `6/6` 文件零字节改动成立”）；自第 18 轮起，冻结清单 `freeze_manifest.json` 直接由脚本自动写入最终匿名文件 `file_sha256` 并在入库前做逐位程序断言。
+2. **`R17-F03`（历史确认集通配匹配静态路径边界）**：`scripts/prepare_and_verify_r17_datasets.py` 在收集早期轮次已暴露 COCO 文件名时仅显式拦截了第 16、17 轮的 `confirm_holdout` 清单，存在匹配读取早期历史 COCO 封存清单的静态代码路径；撤回“全部历史轮次确认集均零读取”的广义表述（本轮与第 16 轮共 8 份确认集零读取成立），并在第 18 轮起将 `confirm_holdout` 子串全局硬阻断应用于所有历史目录。
+3. **`R17-F31`（R1 更宽 441 图保守隔离口径下的 18 张重合敏感性）**：本轮复现了第 16 轮的 `1,226` 张历史排除集合，但若采用第 1 轮 `prepare_and_verify_r1_datasets.py` 更宽的 441 张保守隔离口径（`all_files[:250]` vs `[:200]`），`COCO` 开发集中有 `18` 张（`cal` 8 张、`val` 10 张）落入该早期保守隔离范围；阶段 5 独立剔除涉及该 `10` 张验证图的全部配对后复算 `COCO CLIP`，`Cell_11 - B1 = +0.1219 nats`（$p=0.00005$）、`Cell_11 - Cell_01 = +0.0787 nats`（$p=0.00135$）结论稳健不变。
