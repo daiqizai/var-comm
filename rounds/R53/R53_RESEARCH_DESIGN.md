@@ -1,0 +1,35 @@
+# Round 53 Research Design (`Instance C New Mission R11` · `0.0` GPU-min Pure-CPU Analytical & Cross-Horizon Synthesis)
+
+- **Round / Instance**: Round 53 (`Instance C New Mission R11`) | Task `semcom-research-lead` | Branch `explore/semcom-lead-20261227`
+- **GPU Budget Enforcement**: **`0.0` A800 GPU-min** (strictly CPU-only; rolling 6.00 GPU-h window is locked at `359.9268 / 360.0000` GPU-min with ZERO further GPU jobs permitted without explicit user quota renewal).
+- **Holdout Isolation Contract**: **ZERO access** to `ALOI-CONFIRM` (`0/1` sealed), **ZERO access** to `COCO2017` `128` locked confirmation photos (`0/128` sealed), and **ZERO access** to all `18/18` historical locked holdouts. Reads ONLY already-audited lossless development/calibration NPZs from `R52-C1` (`r52_c1_beta_sweep_utilities.npz`) and `R46-C1` (`r46_aloi_calib_twoaxis.csv`).
+
+---
+
+## 1. Decisive Scientific Question (Directly Closing Instance C's Remaining Core Mandate)
+
+Instance C's core question asks: *"When 1-packet and 2-packet arrival probabilities are identical, under what conditions does knowing the 3-packet joint arrival law change the optimal transmit action? Do stronger fusion receivers, view-selection freedom, and feedback acquisition costs amplify or eliminate the gain?"*
+
+`R50–R52` empirically uncovered the **Two-Mechanism Switching Bifurcation** between pure multi-view fusion (`QualityGate`) and cross-domain joint denoising (`LearnedAttn_COILtoALOI`), and verified its interior stability at `β_cap = 5000` (`0/12` capped). Round 53 (`R53-C1`, `0.0` GPU-min) closes the **exact analytical theory + finite-history/feedback-cost/drift protocol synthesis** across ALL 10 interior `β_cap = 5000` receivers:
+
+1. **Exact Zero-Symmetry-Assumption Two-Mechanism Bifurcation Theorem**:
+   - Prove algebraically and verify to exact rational (`Fraction`, error `0`) and empirical (`<= 1e-15`) precision across all `10` receivers × `4` folds × `3` view pairs (`110, 101, 011`) that for ANY arbitrary 8-mask utility vector $u \in \mathbb{R}^8$ ($u_0 = 0, u_{\text{aux}} > 0$):
+     $$w_E = \frac{u_{\text{aux}} + 6\bar{\Delta}_2 + 9\Delta_3}{16\,u_{\text{aux}}}, \qquad w_O = \frac{3u_{\text{aux}} + 2\bar{\Delta}_2 + 11\Delta_3}{16\,u_{\text{aux}}},$$
+     $$W = w_O - w_E = \frac{K}{8\,u_{\text{aux}}} = \frac{u_{\text{aux}} - 2\bar{\Delta}_2 + \Delta_3}{8\,u_{\text{aux}}}, \qquad w_{\text{mid}} = \frac{u_{\text{aux}} + 2\bar{\Delta}_2 + 5\Delta_3}{8\,u_{\text{aux}}},$$
+     and at centered midpoint $w = w_{\text{mid}}$, for ANY stationary horizon $H$:
+     $$G_{\mathcal{S}}(H) \equiv U_{\mathcal{S}}(H) - U_{\text{Static}} = \frac{|K|}{32}\,\mathrm{TV}\!\left(P_{E,\mathcal{S}}^{(H)},\, P_{O,\mathcal{S}}^{(H)}\right), \qquad \mathcal{S} \in \{\text{Oracle}, \text{Full}, D, E, \text{Six}\}.$$
+   - Establish the three exact corollaries:
+     - **Corollary A (Pure Multi-View Compression)**: Any multi-view fusion holding $u_{\text{aux}}$ fixed ($\delta u_{\text{aux}} = 0$) with diminishing returns ($\delta\Delta_3 < 2\,\delta\bar{\Delta}_2$) strictly shrinks raw gain $|K|/32$, compresses width $W$, and raises $w_{\text{mid}}$ (`QualityGate`).
+     - **Corollary B (Proportional / Joint-Denoising Amplification)**: Any representation lift $(u_{\text{aux}}, \bar{\Delta}_2, \Delta_3) \mapsto \alpha(u_{\text{aux}}, \bar{\Delta}_2, \Delta_3)$ ($\alpha > 1$) preserves $(W, w_{\text{mid}})$ identically while scaling raw gain $|K|/32$ and every finite-horizon policy advantage linearly by $\alpha$ (`LearnedAttn_COILtoALOI`).
+     - **Corollary C (Exact Iso-`u3` Bifurcation)**: At fixed 3-view utility $u_3 = u_{\text{aux}} + \bar{\Delta}_2 + \Delta_3$ (symmetric $u_1$) and fixed residual $\Delta_3$, shifting quality into $u_1$ satisfies $\partial K / \partial u_1 = +3 > 0$, $\partial W / \partial u_1 = (2u_3 - 3\Delta_3)/(8 u_1^2) > 0$, and $\partial w_{\text{mid}} / \partial u_1 = -(2u_3 + 3\Delta_3)/(8 u_1^2) < 0$ — explaining the `DINOv2-B` iso-`u3 = 1.244` bifurcation without a single free parameter!
+2. **Exact Finite-History $H$-Sweep ($H \in \{1, 2, 4, 8, 12, 16, 24, 32, 48, 64\}$) & Universal Channel-Law `D/Full` Retention Curve**:
+   - Compute exact rational (`Fraction`) Total Variation curves $\mathrm{TV}_H^{\text{Full}}$, $\mathrm{TV}_H^{D}$, $\mathrm{TV}_H^{E}$ ($E = N_3 - N_0$) for ALL $H \in \{1, 2, 4, 8, 12, 16, 24, 32, 48, 64\}$ and exact $\mathrm{TV}_H^{\text{Six}}$ for $H \in \{1, 2, 4, 8, 12, 16\}$!
+   - Evaluate exact out-of-fold (`4`-fold cross-fitted, frozen on `cal_idx`, evaluated on `eval_idx`, `20,000`-draw paired object bootstrap CIs) performance across all 10 `R52-C1` interior `β_cap = 5000` receivers as a function of horizon $H$, **feedback bit-cost break-even $c_{\text{fb}}^*$ (mnat/bit)** for 1-bit action feedback vs $\lceil \log_2(2H+1)\rceil$-bit `D` feedback vs full LLR feedback, **noisy BSC feedback ($\epsilon \in \{0, 0.01, 0.05, 0.10\}$)**, and **non-stationary Markov regime switching** ($\rho_{\text{stay}} \in \{1.0, 0.99, 0.98, 0.95, 0.90, 0.80\}$ via exact causal HMM filtering)!
+3. **Full Operating-Weight Phase Diagram ($w \in [0.02, 0.50]$, step `0.005`) & Cross-Paradigm Disjointness**:
+   - For each of the 10 interior `β_cap = 5000` receivers, evaluate frozen 4-fold cross-fitted `Full(H=16)`, `D(H=16)`, `Six(H=16)`, `Static(cal)`, and `BestFixedEval(w)` at every $w$ on the grid, mapping the exact empirical **CI-verified gain intervals** (`Full − BestFixedEval > 0` and `D − Six > 0`) and proving quantitatively that `QualityGate` and `LearnedAttn_COILtoALOI` occupy **nearly disjoint operating-weight bands** (so a fixed deployment $w$ flips whether higher-order feedback has positive value purely due to receiver fusion architecture!).
+
+## 2. Falsifiable Predictions & Failure Conditions
+- **Prediction 1**: Exact closed-form formulas for $(w_E, w_O, W, w_{\text{mid}}, K)$ match `exact_policy_core_v2.py` to `0.0` exact `Fraction` error across all `10 × 4 × 3 = 120` receiver-fold-pair combinations (with non-degenerate $u_{\text{aux}} > 0$).
+- **Prediction 2**: Under `1`-bit action feedback across $H \in \{4..64\}$, `VGGT-L LearnedAttn_COILtoALOI` achieves a strictly higher break-even feedback cost $c_{\text{fb}}^*$ and strictly larger `Full − Static` than `QualityGate_COILtoALOI` and `Frozen_FA` at EVERY horizon $H \ge 4$ (`95% CI > 0`), whereas `QualityGate_COILtoALOI` never achieves CI-positive `Full − Static` at `calMid` even at $H = 64$ or `Oracle` ($H \to \infty$)!
+- **Prediction 3**: Across $H \in \{4..64\}$, 1D `D = N_1 - N_2` captures `> 96%` of `Full` TV distance at centered midpoints (monotonically approaching `100%` as $H$ grows or staying tightly bounded — we will measure the exact asymptotic behavior without guessing!), while `E = N_3 - N_0` captures far less (`< 30%`).
+- **Failure / Narrowing Condition**: If `QualityGate` DOES achieve CI-positive `Full − BestFixedEval` at larger $H$ (e.g., $H=64$) or inside its own shifted $w$-band (`w ≈ 0.34–0.43`), report that honestly as **"band shift rather than total annihilation"**! Never hide positive `QualityGate` windows inside its shifted $w$-range!
