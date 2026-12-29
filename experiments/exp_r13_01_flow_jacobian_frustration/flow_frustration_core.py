@@ -566,8 +566,8 @@ def compute_flow_endpoints_and_frustration(params: Mapping[str, np.ndarray]) -> 
         zm = z_128.copy()
         zp[:, i] += eps
         zm[:, i] -= eps
-        yp, _ = _ode_forward_batch(c_128, zp, params)
-        ym, _ = _ode_forward_batch(c_128, zm, params)
+        yp, _, _ = _ode_forward_batch(c_128, zp, params)
+        ym, _, _ = _ode_forward_batch(c_128, zm, params)
         fd = (yp - ym) / (2.0 * eps)
         max_jac_fd_err = max(max_jac_fd_err, float(np.max(np.abs(jac_128[:, i, :] - fd))))
     if max_jac_fd_err > 1e-8:
