@@ -1,0 +1,47 @@
+# R51-C1 Experiment Report (Audit-Calibrated): Three-Way Object-Disjoint Calibration, Subspace-Preserving Quality-Gated Fusion, & Cross-Domain (`COIL-100 → ALOI-CALIB`) Transfer
+
+- **Audit Status**: **`PASS_WITH_AMENDMENTS`** (`rounds/R51/reviews/R51_audit_C1_codex.md`, `agy-codex --read-only --ephemeral --effort xhigh`, `0.0` GPU-min; **`max_abs_err = 0.0`** across all `48` NPZ arrays, `160` CSV rows, `640/640` exact policies, and `1,920/1,920` decision SHA-256 digests; **ZERO `ALOI-CONFIRM` access**). Full binding corrections are documented in `AUDIT_AMENDMENT.md`. Original audited numerical files (`run_r51_c1.py`, `r51_c1_per_object_utilities.npz`, `r51_c1_summary.csv`, `r51_c1_summary.json`) are preserved unmodified.
+- **Datasets & Disjointness Scope**:
+  - **`ALOI-CALIB`**: `N = 100` physical objects (`7,200` SHA-256 verified PNGs, `144×192 → 192×192 → 128×128`, exact `L2 = (1.40, 32, 0.15)`, seeds `2401, 2402`, 4 rotating **query- and head-training-disjoint** folds of `50 Train / 25 Unseen Cal / 25 Eval = 100` unique evaluated objects under a shared 100-class closed-set gallery). **`ALOI-CONFIRM` strictly `0` touch (`0/1` sealed).**
+  - **`COIL-100`**: `N = 100` physical objects (`7,200` PNGs, exact same `128×128` + `L2` + `15°/60°` protocol) used strictly for cross-domain head training (`0` `ALOI` exposure).
+- **Compute Accounting & Measured Extraction VRAM**:
+  - Attempt 0 (failed at `VGGT-L` `Aggregator(img_size=224)` mismatch after 8 `DINOv2-B` receivers): **`22.05` GPU-min**; Official completed run (`16` receivers, GPU 3, measured extraction peak `2.18–2.38 GiB` VRAM; whole-run peak unverified): **`376.48 s` (`6.2746` GPU-min)**; Total `R51-C1`: **`28.3246` GPU-min** (reconciled in `QUEUE.json`).
+
+---
+
+## 1. Main Results Across All 16 Receivers (`ALOI-CALIB`, `N=100`, Bounded `β ∈ [10⁻³, 100]`, `H=16`, Conditional Paired `20,000`-Draw Bootstrap)
+
+*(Note: Bootstrap CIs condition on fitted heads, temperatures, frozen policies, and the retrospective pooled comparator `BestFixedEval`, excluding retraining and calibration-selection variance. All `u/κ3/policy` results are scoped to the bounded `β <= 100` protocol; unbounded sensitivity is `NOT_RUN`.)*
+
+| Receiver (`Backbone_Head`) | Head Params | `capB` (`/12`) | `Acc1 / Acc3` | `u1 / u2 / u3` (nat) | `κ3` | `calMid` vs `eval [w_lo, w_hi]` | `calMid F−St` `[95% CI]` | `calMid F−BestEv` *(pooled)* | `calMid F−6` `[95% CI]` | `D / Full` |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `DINOv2-B_Frozen_FA` | `0` | `0` | `16.71 / 17.23%` | `+0.796 / +0.888 / +0.920` | `0.810` | `0.176` vs `[0.129, 0.231]` | **`+0.00746 [+0.00394, +0.01094]`** | `+0.00746` (`AAA`) | `+0.00252 [+0.00182, +0.00324]` | `97.8%` |
+| `DINOv2-B_Frozen_CP` | `0` | `0` | `12.71 / 16.06%` | `+0.721 / +0.890 / +0.947` | `0.610` | `0.224` vs `[0.187, 0.263]` | `+0.00443 [-0.00363, +0.01303]` | `+0.00443` (`AAA`) | `+0.00171 [+0.00105, +0.00239]` | `98.4%` |
+| `DINOv2-B_Frozen_SR` | `0` | `0` | `16.71 / 16.37%` | `+0.796 / +0.885 / +0.936` | `0.840` | `0.189` vs `[0.138, 0.243]` | **`+0.00780 [+0.00294, +0.01265]`** | `+0.00780` (`AAA`) | `+0.00262 [+0.00183, +0.00340]` | `97.8%` |
+| **`DINOv2-B_QualityGate_3Way`** | `148,226` | `0` | **`16.71 / 25.60%`** | `+0.796 / +1.142 / +1.335` | `0.376` | **`0.381` vs `[0.360, 0.407]`** *(0/4 folds in-band)* | `+0.00454 [-0.01161, +0.02129]` | `+0.00307` (`AAB`) | `+0.00119 [+0.00031, +0.00211]` | `96.9%` |
+| **`DINOv2-B_QualityGate_COILtoALOI`** | `148,226` | `0` | **`16.71 / 24.33%`** | `+0.796 / +1.083 / +1.244` | `0.484` | **`0.338` vs `[0.310, 0.371]`** | `+0.00491 [-0.00851, +0.01850]` | `+0.00490` (`AAB`) | `+0.00151 [+0.00065, +0.00241]` | `97.5%` |
+| `DINOv2-B_LearnedAttn_2Way` *(reused cal)* | `921,602` | `11` | `2.71 / 3.52%` | `-12.96 / -13.49 / -13.16` | `NA` | `0.125` vs `[NA, NA]` | `-0.16879 [-0.24592, -0.09079]` | `-0.16879` (`AAA`) | `-0.04583 [-0.05462, -0.03694]` | `NA` |
+| **`DINOv2-B_LearnedAttn_3Way`** | `921,602` | **`0`** | `2.71 / 3.52%` | `+0.995 / +1.127 / +1.176` | `0.786` | `0.189` vs `[0.142, 0.240]` | **`+0.00971 [+0.00567, +0.01391]`** | `+0.00971` (`AAA`) | `+0.00307 [+0.00251, +0.00365]` | `97.6%` |
+| **`DINOv2-B_LearnedAttn_COILtoALOI`** | `921,602` | **`0`** | **`20.50 / 23.71%`** | `+1.011 / +1.177 / +1.244` | `0.737` | `0.213` vs `[0.163, 0.255]` | **`+0.01039 [+0.00452, +0.01648]`** | **`+0.00855`** (`AAB`) | `+0.00294 [+0.00216, +0.00375]` | `97.2%` |
+| `VGGT-L_Frozen_FA` | `0` | `9` | `4.56 / 4.54%` | `+0.180 / +0.183 / +0.184` | `0.976` | `0.132` vs `[0.071, 0.193]` | **`+0.00224 [+0.00106, +0.00337]`** | `+0.00223` (`AAB`) | `+0.00069 [+0.00035, +0.00101]` | `97.5%` |
+| `VGGT-L_Frozen_CP` | `0` | `9` | `3.96 / 4.21%` | `+0.184 / +0.190 / +0.193` | `0.947` | `0.146` vs `[0.085, 0.204]` | `+0.00260 [-0.00042, +0.00563]` | `+0.00181` (`AAB`) | `+0.00069 [+0.00029, +0.00107]` | `97.0%` |
+| `VGGT-L_Frozen_SR` | `0` | `9` | `4.21 / 4.23%` | `+0.186 / +0.189 / +0.191` | `0.975` | `0.134` vs `[0.078, 0.200]` | **`+0.00230 [+0.00007, +0.00455]`** | `+0.00230` (`AAA`) | `+0.00071 [+0.00033, +0.00108]` | `97.5%` |
+| `VGGT-L_QualityGate_3Way` | `180,994` | `11` | `4.56 / 5.83%` | `+0.180 / +0.234 / +0.262` | `0.550` | `0.342` vs `[0.264, 0.333]` *(0/4 in-band; F0 K<0)* | `+0.00255 [-0.00334, +0.00814]` | `-0.00079` (`AAB`) | `+0.00031 [-0.00010, +0.00069]` | `95.3%` |
+| `VGGT-L_QualityGate_COILtoALOI` | `180,994` | `11` | `4.56 / 5.75%` | `+0.180 / +0.224 / +0.245` | `0.626` | `0.290` vs `[0.220, 0.299]` | `+0.00263 [-0.00235, +0.00739]` | `+0.00020` (`AAB`) | `+0.00046 [+0.00005, +0.00085]` | `96.0%` |
+| `VGGT-L_LearnedAttn_2Way` *(reused cal)* | `1,052,930` | `12` | `10.23 / 12.15%` | `+1.059 / +1.319 / +1.399` | `0.584` | `0.147` vs `[0.200, 0.273]` | `-0.01535 [-0.02575, -0.00521]` | `-0.01535` (`AAA`) | `+0.00205 [+0.00081, +0.00331]` | `NA` |
+| **`VGGT-L_LearnedAttn_3Way`** | `1,052,930` | **`0`** | `10.23 / 12.15%` | **`+1.510 / +1.671 / +1.724`** | `0.822` | **`0.171` vs `[0.124, 0.226]`** *(missed `[0.20,0.29]`)* | **`+0.01451 [+0.00779, +0.02114]`** | **`+0.01451`** (`AAA`) | **`+0.00485 [+0.00411, +0.00562]`** (`7.025× FA`) | `97.8%` |
+| **`VGGT-L_LearnedAttn_COILtoALOI`** | `1,052,930` | `10` | **`15.60 / 18.25%`** | `+1.012 / +1.144 / +1.192` | `0.788` | `0.196` vs `[0.142, 0.241]` | **`+0.01147 [+0.00409, +0.01879]`** | **`+0.00878`** (`AAB`) | **`+0.00315 [+0.00229, +0.00404]`** | `97.1%` |
+
+---
+
+## 2. Audit-Calibrated Scientific Findings (Bounded-`β` Protocol)
+
+1. **Qualified Calibration Recovery (Preregistered Q1 Midpoint Criterion Missed)**:
+   - Replacing 2-way reused calibration with strict 3-way unseen calibration on the exact same 4 `VGGT-L` heads eliminated `β=100` saturation (`4/4` folds), increased `calMid Full − Static` by **`+0.02986 [+0.02555, +0.03427] nat`** (`−0.01535 → +0.01451 [+0.00779, +0.02114]`, `Full − BestFixedEval = +0.01451`, `Full − Six = +0.00485 = 7.025× Frozen_FA`), and restored true `eval_roots` down to `[0.124, 0.226]`. Because this moved `calMid` to `0.1712` (outside the preregistered `[0.20, 0.29]` forecast based on R50's over-sharpened 2-way `eval_roots`), preregistered Q1 formally failed its midpoint criterion while substantively confirming calibration recovery through combined temperature & operating-point correction (identically replicated on `DINOv2-B`: `−0.16879 → +0.00971 [+0.00567, +0.01391]`).
+2. **Confirmed Geometric Bifurcation of Stronger Multi-View Fusion (Q2 PASS in Substance)**:
+   - On `DINOv2-B` cross-domain transfer at equal 3-decimal `u3` (`1.244` vs `1.244`, diff `0.000424 nat`), `LearnedAttn_COILtoALOI` vs `QualityGate_COILtoALOI` shows statistically significant paired divergence in switching geometry and third-order separation: **`ΔK = +0.3597 [+0.1312, +0.5956]`**, **`Δ(eval width) = +0.0316 [+0.0198, +0.0491]`** (`QualityGate` compresses width `40.3%` cross-domain / `53.6%` in-domain vs `9.1%` for `LearnedAttn`), **`Δ(eval midpoint) = −0.1318 [−0.1980, −0.0879]`**, and **`Δ(Full − Six) = +0.00143 [+0.00042, +0.00247]`**.
+   - Gain-amplification qualification: DINO `LearnedAttn_COILtoALOI − FA` (`+39.27%` point estimate, `+0.00293 [−0.00236, +0.00847]`) and `LearnedAttn_COILtoALOI − QualityGate_COILtoALOI` `Full − Static` (`+0.00547 [−0.00660, +0.01800]`) have CIs crossing zero; on VGGT-L, `LearnedAttn_COILtoALOI − FA` `Full − Static` IS strictly CI-positive (**`+0.00923 [+0.00227, +0.01620]`**). `QualityGate_3Way` exhibits `0/4` fold-level midpoint containment on both backbones (and VGGT fold 0 `K = −0.0146`).
+3. **Cross-Domain Transfer (`COIL-100 → ALOI-CALIB`, Q3 Partial `3/4` Pass)** & **`D/Full` Scope**:
+   - Paired `Δu3` vs `Frozen_FA` passes on `3/4` cross-domain receivers (`DINO QualityGate +0.323 [+0.251, +0.402]`, `VGGT QualityGate +0.062 [+0.048, +0.077]`, `VGGT LearnedAttn +1.009 [+0.754, +1.267]`), while `DINO LearnedAttn` is inconclusive (`+0.324 [−0.023, +0.676]`).
+   - Centered `H=16` channel-law identity pins exact centered-tie `D/Full` to **`97.48647%`** (observed `95.3%–98.4%` across 14 positive-denominator `calMid` rows, `6/14` with `Full − Static` CIs crossing zero; fixed-grid positive-denominator range `66.99%–105.07%`).
+   - Raw per-class score tensors and trained head weights were not persisted; unbounded `β` sensitivity and direct prototype-attraction diagnostics remain for future runs. `ALOI-CONFIRM` remains 100% sealed (`0/1`).
