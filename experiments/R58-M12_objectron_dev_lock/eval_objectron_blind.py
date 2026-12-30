@@ -129,7 +129,7 @@ EXPECTED_BACKBONE_FILES_R58 = frozenset({
     "vggt_repo/vggt/models/aggregator.py",
 })
 
-EXPECTED_GO_AUDIT_ID = "R58-AUDIT-GO-v3"
+EXPECTED_GO_AUDIT_ID = "R58-AUDIT-GO-v4"
 EXPECTED_PUBLISH_REF = "refs/heads/explore/semcom-lead-20261227"
 
 
@@ -359,9 +359,16 @@ def validate_publish_receipt(
             require(got_sha == want_sha, f"Published commit {sha} blob SHA mismatch on {rel_p}: got={got_sha} vs want={want_sha}", bc.TamperVerificationError)
 
     if check_remote:
-        r_rem = subprocess.run(["git", "-C", str(repo_root), "ls-remote", "--heads", "origin", expected_ref], capture_output=True, text=True)
-        require(r_rem.returncode == 0 and r_rem.stdout.strip() != "", f"Failed to verify remote ref via git ls-remote: {r_rem.stderr.strip()}", bc.TamperVerificationError)
-        rem_sha = r_rem.stdout.strip().split()[0]
+        rem_sha = ""
+        last_err = ""
+        for _att in range(4):
+            r_rem = subprocess.run(["git", "-C", str(repo_root), "ls-remote", "--heads", "origin", expected_ref], capture_output=True, text=True)
+            if r_rem.returncode == 0 and r_rem.stdout.strip() != "":
+                rem_sha = r_rem.stdout.strip().split()[0]
+                break
+            last_err = r_rem.stderr.strip()
+            time.sleep(2 * (_att + 1))
+        require(rem_sha != "", f"Failed to verify remote ref via git ls-remote: {last_err}", bc.TamperVerificationError)
         require(rem_sha == sha, f"Remote origin SHA ({rem_sha}) does not match published_sha ({sha})", bc.TamperVerificationError)
 
 
@@ -503,11 +510,31 @@ def parse_pbdata_strict(raw: bytes) -> tuple[int | None, np.ndarray | None, list
                 af = _parse_fields(v2)
                 ann_oid = 0  # proto3 default for int32 object_id = 1
                 ann_vis: float | None = None
+                kp_2d: list[tuple[float, float, float]] = []
                 for f3, w3, v3 in af:
                     if f3 == 1 and w3 == 0:
                         ann_oid = int(v3)
                     elif f3 == 3 and w3 == 5 and isinstance(v3, bytes) and len(v3) == 4:
                         ann_vis = float(struct.unpack("<f", v3)[0])
+                    elif f3 == 2 and w3 == 2 and isinstance(v3, bytes):
+                        # AnnotatedKeyPoint -> NormalizedPoint2D (fn=3: x=1, y=2, depth=3)
+                        for f4, w4, v4 in _parse_fields(v3):
+                            if f4 == 3 and w4 == 2 and isinstance(v4, bytes):
+                                px = py = pd = 0.0
+                                has_any = False
+                                for f5, w5, v5 in _parse_fields(v4):
+                                    if w5 == 5 and isinstance(v5, bytes) and len(v5) == 4:
+                                        if f5 == 1:
+                                            px = float(struct.unpack("<f", v5)[0]); has_any = True
+                                        elif f5 == 2:
+                                            py = float(struct.unpack("<f", v5)[0]); has_any = True
+                                        elif f5 == 3:
+                                            pd = float(struct.unpack("<f", v5)[0]); has_any = True
+                                if has_any and np.isfinite(px) and np.isfinite(py) and np.isfinite(pd):
+                                    kp_2d.append((px, py, pd))
+                if ann_vis is None and len(kp_2d) >= 9:
+                    in_frame = sum(1 for x, y, d in kp_2d if (0.0 <= x <= 1.0 and 0.0 <= y <= 1.0 and d > 0.0))
+                    ann_vis = float(in_frame) / float(len(kp_2d))
                 if ann_oid == target_obj_id and ann_vis is not None and np.isfinite(ann_vis) and (0.0 <= ann_vis <= 1.0):
                     matched_vis = ann_vis
             elif f2 == 3 and w2 == 2 and isinstance(v2, bytes):
@@ -1327,15 +1354,26 @@ def main():
             print(f"REFUSED_PRE_LOCK: {exc}", file=sys.stderr)
             sys.exit(2)
 
-        lock_path = args.cache_root / "r58_objectron_lock/OBJECTRON_BLIND_EVAL_ATTEMPT_1_LOCK.json"
+        # Verify Attempt-1 Stage-1 abort preserved with ZERO blind images on disk before acquiring recovered Attempt-2 lock!
+        att1_lock = args.cache_root / "r58_objectron_lock/OBJECTRON_BLIND_EVAL_ATTEMPT_1_LOCK.json"
+        att1_receipt = ROOT / "experiments/R59-BLIND_objectron_joint_eval/ATTEMPT_1_ABORT_RECEIPT.json"
+        blind_cache = args.cache_root / "r59_objectron_blind_test"
+        blind_objs_dir = blind_cache / "objects"
+        existing_objs = list(blind_objs_dir.iterdir()) if blind_objs_dir.exists() else []
+        require(att1_lock.exists() and att1_receipt.exists(), "Missing preserved Attempt-1 abort record!", bc.TamperVerificationError)
+        require(len(existing_objs) == 0, f"REFUSED: blind objects dir is non-empty ({len(existing_objs)} items)!", bc.TamperVerificationError)
+
+        lock_path = args.cache_root / "r58_objectron_lock/OBJECTRON_BLIND_EVAL_ATTEMPT_2_RECOVERED_LOCK.json"
         try:
             fd = os.open(str(lock_path), os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
         except FileExistsError:
-            print(f"REFUSED: One-shot blind lock already exists ({lock_path})! Re-execution prohibited.", file=sys.stderr)
+            print(f"REFUSED: Recovered blind lock already exists ({lock_path})! Re-execution prohibited.", file=sys.stderr)
             sys.exit(3)
         with os.fdopen(fd, "w", encoding="utf-8") as lf:
             json.dump(dict(
+                attempt="2_RECOVERED_AFTER_STAGE1_SCHEMA_ABORT_ZERO_IMAGES",
                 acquired_utc=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+                attempt1_abort_receipt_sha256=bc.sha256_file(att1_receipt),
                 go_audit_sha256=bc.sha256_file(args.go_audit_json),
                 publish_receipt_sha256=bc.sha256_file(args.publish_receipt_json),
                 preregistration_sha256=prereg_sha,
@@ -1343,7 +1381,6 @@ def main():
                 bundle_file_sha256=bundle_sha,
             ), lf, indent=2)
 
-        blind_cache = args.cache_root / "r59_objectron_blind_test"
         t_stream0 = time.monotonic()
         objs, gal, evl = stream_official_test_cohort(args, excluded, blind_cache)
         stream_s = round(time.monotonic() - t_stream0, 2)

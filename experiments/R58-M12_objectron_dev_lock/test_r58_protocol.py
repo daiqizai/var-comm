@@ -164,10 +164,11 @@ def main():
                 eob.require(float(np.max(np.abs(dev_npz[f"{bkey}__{reg}__{arm}__acc_ev"][:, [1, 2, 4]] - fa_a))) == 0.0, "2B da1 != 0")
     results["T5_split_hash_and_2B_exact_iso1v"] = "PASS (204 verified exclusions, max |du1|=0.0, max |da1|=0.0)"
 
-    # T6. Blind test physical absence
-    eob.require(not (args.cache_root / "r59_objectron_blind_test").exists(), "Blind test dir must NOT exist before GO!")
-    eob.require(not (args.cache_root / "r58_objectron_lock/OBJECTRON_BLIND_EVAL_ATTEMPT_1_LOCK.json").exists(), "Lock exists prematurely!")
-    results["T6_blind_test_physically_absent"] = "PASS (0 test bytes on disk)"
+    # T6. Blind test objects strictly empty (0 images/videos on disk; Attempt-1 Stage-1 abort preserved untouched!)
+    blind_objs_dir = args.cache_root / "r59_objectron_blind_test/objects"
+    eob.require((not blind_objs_dir.exists()) or len(list(blind_objs_dir.iterdir())) == 0, "Blind objects dir must have 0 decoded objects before GO!")
+    eob.require(not (args.cache_root / "r58_objectron_lock/OBJECTRON_BLIND_EVAL_ATTEMPT_2_RECOVERED_LOCK.json").exists(), "Attempt-2 lock exists prematurely!")
+    results["T6_blind_test_zero_images_and_lock2_absent"] = "PASS (0 blind videos/JPEGs on disk; Attempt-1 Stage-1 abort preserved)"
 
     # T7. R49 Gate-C Immunity: sign-inverted eval utilities MUST invert gain identically
     pol_ent = consumed["VGGT-DINOv2-L"]["l2"]["R2A_AllView_Matched"]["policies"]["w_mid_dev"]
@@ -192,7 +193,12 @@ def main():
     eob.require(eob.qualify_pbdata_bytes("chair", "s/dup", raw_dup_fid) is None, "Failed to reject duplicate/omitted frame_ids!")
     q_ok = eob.qualify_pbdata_bytes("chair", "s/3", raw_valid)
     eob.require(q_ok is not None and q_ok["target_obj_id"] == 7 and len(set(q_ok["selected_fids"])) == 9, "Failed to accept valid pbdata!")
-    results["T8_p0_1_strict_pbdata_qualification"] = "PASS (rejected missing-ann, missing-vis, mismatched-oid, dup-fid; accepted valid)"
+    # Real DEV train .pbdata verification (proves projected 9-keypoint visibility works on authentic Google Objectron files!)
+    dev_pb = args.cache_root / "r58_objectron_dev/dev_sample_bike_batch9_37.pbdata"
+    eob.require(dev_pb.exists(), f"Missing real DEV pbdata sample: {dev_pb}")
+    q_real = eob.qualify_pbdata_bytes("bike", "bike/batch-9/37", dev_pb.read_bytes())
+    eob.require(q_real is not None and len(set(q_real["selected_fids"])) == 9 and q_real["min_pair_deg"] >= 10.0 and q_real["max_span_deg"] >= 50.0, "Real DEV pbdata failed strict qualification!")
+    results["T8_p0_1_strict_pbdata_qualification"] = f"PASS (rejected 4 invalid synth cases; accepted valid synth + real DEV bike/batch-9/37 min_pair={q_real['min_pair_deg']} deg, span={q_real['max_span_deg']} deg)"
 
     # T9. P0-2 Strict complete GO schema & Git-bound publish receipt rejection tests
     psha, msha, bsha = bc.sha256_file(prereg_p), bc.sha256_file(manifest_p), bc.sha256_file(bundle_p)
@@ -209,7 +215,7 @@ def main():
         dict(good_go, p0_blockers=False),
         dict(good_go, p0_blockers={}),
         dict(good_go, p1_findings="none"),
-        dict(good_go, audit_id="R58-AUDIT-GO-v2"),
+        dict(good_go, audit_id="R58-AUDIT-GO-v3"),
         dict(good_go, rehearsal_max_abs_diff=False),
     ]
     for bv in bad_variants:

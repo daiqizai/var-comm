@@ -1,0 +1,19 @@
+{
+  "cohort": "OBJECTRON-BLIND-EVAL",
+  "attempt": "1_ABORTED_STAGE1_METADATA_SCHEMA",
+  "lock_file_preserved_untouched": "OBJECTRON_BLIND_EVAL_ATTEMPT_1_LOCK.json",
+  "lock_acquired_utc": "2026-12-30T10:28:04Z",
+  "aborted_utc": "2026-12-30T10:32:02Z",
+  "exit_code": 1,
+  "error": "RuntimeError: Insufficient geometrically qualified test objects for bike: 0/11",
+  "root_cause": "Real Google Objectron .pbdata files omit proto3 float field 3 (ObjectAnnotation.visibility, 0/339 frames on verified DEV bike/batch-9/37.pbdata) and instead store 9 projected AnnotatedKeyPoint.point_2d coordinates (x, y, depth) per frame.",
+  "blind_exposure_proof": {
+    "videos_downloaded": 0,
+    "jpegs_decoded": 0,
+    "objects_dir_file_count": 0,
+    "backbone_inferences": 0,
+    "gpu_minutes_consumed": 0.0,
+    "evaluation_metrics_observed": 0
+  },
+  "remediation": "Preserve ATTEMPT_1_LOCK untouched; amend parse_pbdata_strict in v1.3 to compute projected keypoint in-frame visibility when wire field 3 is absent (still rejecting unannotated frames, empty annotations without >=9 keypoints, mismatched object_id, and duplicate frame_id); verify on real DEV .pbdata files; obtain independent R58-AUDIT-GO-v4 and Plan-A sync before single recovered execution (ATTEMPT_2_RECOVERED_LOCK)."
+}
