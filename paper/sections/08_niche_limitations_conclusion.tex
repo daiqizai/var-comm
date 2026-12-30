@@ -1,0 +1,58 @@
+\section{Honest Engineering Niche, External Baselines, Limitations, and Conclusion}
+\label{sec:niche_conclusion}
+
+\subsection{Tested \texttt{COIL-100} External Baselines: Interleaving, Cooperating $\mathrm{RS}(3,1)$, and Joint Drift $\times$ Delay $\times$ Noise}
+\label{sec:niche_baselines}
+
+A disciplined engineering evaluation must state not only when higher-order erasure adaptation works, but also when simpler physical-layer or coding alternatives decisively outperform it. Table~\ref{tab:r44_niche} summarizes audited \texttt{COIL-100} equal-budget comparisons (\texttt{R44-C1}, $N=100$ physical objects, calibrated strong receiver \texttt{strong\_rx\_fa\_cp}, wide-angle pair \texttt{101}, gross expected utility; strictly scoped to the tested \texttt{COIL-100} configurations and not extrapolated to untested datasets):
+\begin{itemize}
+    \item \textbf{Three-block temporal interleaving ($+2$ blocks delay):} By breaking intra-block correlation at residual mixture weight $\rho=0$ ($P(000)$ falls from $31.25\%$ to $12.50\%$), three-block interleaving outperforms one-block uncoded \texttt{Full} adaptation by $+151.5$ to $+619.2\,\mathrm{mnat}$ ($19.9\times$--$59.2\times$ the adaptive gain). Under the parametric residual-correlation mixture $P_\rho = (1-\rho)\mathrm{Ber}(0.5)^3 + \rho P_\theta$, interleaving remains ahead whenever $\rho < \rho^* \in [0.9261, 0.9834]$ (e.g., $+8.235\,\mathrm{mnat}$ at \texttt{L3} $\rho=0.90$) and flips negative only above $\rho^*$ (e.g., $-1.252\,\mathrm{mnat}$ at \texttt{L3} $\rho=0.95$).
+    \item \textbf{Cooperating three-camera Reed--Solomon $\mathrm{RS}(3,1)$:} When cameras can share features prior to packetization (incurring inter-camera backhaul and clock synchronization), \texttt{rs31\_pca256\_fp32} gains $+73.1$ to $+105.0\,\mathrm{mnat}$ on \texttt{L2}--\texttt{M1} (\texttt{L1} is inconclusive at $+3.54\,[-30.49, +35.75]\,\mathrm{mnat}$), and an analytical \texttt{INT8-AAB} counterfactual gains $+144.9$ to $+387.2\,\mathrm{mnat}$. Conversely, two-camera \texttt{RS32\_FP32\_wide101} (dropping auxiliary packet $B$) loses $-103.3$ to $-288.1\,\mathrm{mnat}$ under that tested allocation.
+    \item \textbf{Multiplicative collapse under joint drift $\times$ delay $\times$ feedback noise:} On \texttt{L3} ($w=0.23$), combining Markov switching $p_{\mathrm{sw}} = 0.05$ with $\mathrm{BSC}(\varepsilon_{\mathrm{fb}} = 0.20)$ drives uncoded $1$-bit feedback to exactly $0.000000$ even at zero extra delay ($d=0$); adding $d=2$ blocks of feedback staleness drives $D + \text{Rep-}5$ to $0.000000$ while \texttt{Full} $+\,\text{Rep-}5$ drops to $+0.176\,\mathrm{mnat}$ (and hits $0.000000$ at $d=4$). Thus coherence time, delay, and feedback error rate attenuate multiplicatively and cannot be treated as independent sufficient conditions.
+\end{itemize}
+
+\begin{table}[!t]
+\centering
+\caption{Audited \texttt{COIL-100} External Baselines and Joint Stress Collapse (\texttt{R44-C1}, $N=100$, Gross Utility vs.\ 1-Block \texttt{Full})}
+\label{tab:r44_niche}
+\scriptsize
+\setlength{\tabcolsep}{2.6pt}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}llrr@{}}
+\toprule
+\textbf{Scheme / Tested \texttt{COIL-100} Config} & \textbf{Extra Cost} & \textbf{L3 ($w=0.23$)} & \textbf{M1 ($w=0.23$)} \\
+\midrule
+1-blk \texttt{Full} (reference, gross) & $1\mathrm{b}$ RX / $9\mathrm{b}$ TX & $0.00\,\mathrm{mnat}$ & $0.00\,\mathrm{mnat}$ \\
+3-blk Interleave ($\rho=0$) & $+2$ blk delay & $\mathbf{+297.06}$ & $\mathbf{+151.45}$ \\
+3-blk Interleave ($\rho=0.90$ / $0.95$) & $+2$ blk delay & $+8.24 / -1.25$ & $+12.71 / +4.91$ \\
+3-cam \texttt{rs31\_pca256\_fp32} & 3-cam coop.\ + 789\,KB & $\mathbf{+105.00}$ & $\mathbf{+76.31}$ \\
+3-cam \texttt{RS31\_INT8\_AAB} (analyt.) & 3-cam coop.\ + 6\,KB & $\mathbf{+311.94}$ & $\mathbf{+144.86}$ \\
+2-cam \texttt{RS32\_FP32\_wide101} (no $B$) & 2-cam coop. & $-181.39$ & $-103.34$ \\
+\midrule
+Joint $(p_{\mathrm{sw}}=0.05, \varepsilon=0.20, d=0)$: 1b & Uncoded 1b & $0.000$ & --- \\
+Joint $(p_{\mathrm{sw}}=0.05, \varepsilon=0.20, d=2)$: \texttt{D+Rep5} & $5\mathrm{b}$ + hdr & $0.000$ & --- \\
+Joint $(p_{\mathrm{sw}}=0.05, \varepsilon=0.20, d=2)$: \texttt{Full+Rep5} & $5\mathrm{b}$ + hdr & $+0.176$ & --- \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\noindent\textbf{Empirical Deployment Niche.}
+Combining Sections~\ref{sec:theory}--\ref{sec:niche_baselines}, one-block uncoded higher-order adaptation is competitively justified \emph{only} inside a well-defined niche: non-cooperating distributed cameras facing strict one-block latency (or ultra-high residual inter-block correlation $\rho > \rho^*$), operating inside a receiver's switching band $w \in (\min(w_E, w_O), \max(w_E, w_O))$ with sufficient joint coherence--delay--error margin to clear reverse-link signaling and packet-header costs.
+
+\subsection{Archived \texttt{VAR} Side-Track and Scope Limitations}
+\label{sec:limitations}
+
+For completeness, our parallel exploration of hierarchical visual autoregressive (\texttt{VAR-d16}) semantic communication (\texttt{R50}--\texttt{R52}, \texttt{COCO val2017} DEV $N=64$--$128$; $128$-image confirm held $0/128$ sealed) remains archived: while blind four-mode \texttt{CRC-16 Polar-SCL} coarse-prefix protection decisively beat uncoded sequential MMSE across all four SNRs ($+25.0$ to $+42.2\,\mathrm{pp}$, $p_{\mathrm{Holm24}} \le 2.03\times 10^{-3}$), hybrid fine-layer soft-MAP improved only perceptual \texttt{LPIPS} ($-0.01632$) with $0.00\,\mathrm{pp}$ factual yes/no accuracy gain, confirming that perceptual gains cannot substitute for verified semantic fidelity.
+
+The primary multi-view findings carry explicit scope boundaries:
+\begin{enumerate}
+    \item \textbf{Finite model and domain coverage:} Studio turntable confirmation covers two vision foundation backbones and five heads on closed-set $100$-class retrieval under \texttt{L2} degradation; Section~\ref{sec:objectron_results} (populated upon completion of our pre-registered \texttt{Google Objectron} blind run) directly tests non-turntable real-world scenes and controlled recognition-matched pairs, noting that \texttt{Objectron} uses single-camera handheld walk-around videos (estimated ARKit/ARCore poses subject to documented drift~\cite{ahmadyan2021objectron}) rather than hardware-synchronized multi-camera rigs.
+    \item \textbf{Channel family:} Analytical closed forms target equal-prior binary matched-1st/2nd-moment three-packet erasures and two transmitter actions; general continuous multi-state erasure channels require numerical POMDP/experiment-value solvers.
+    \item \textbf{Overhead idealization:} Raw feedback bit counts ($1\mathrm{b}, 6\mathrm{b}, 9\mathrm{b}$) exclude physical-layer framing, CRC, FEC, and synchronization overheads, and noisy-feedback TX execution requires explicit primary/auxiliary packet-header signaling.
+\end{enumerate}
+
+\subsection{Conclusion}
+\label{sec:conclusion}
+
+We established exact switching-band geometry, finite-horizon 1D information retention, and two-mechanism neural receiver bifurcation for matched-1st/2nd-moment three-packet erasure channels. The practical design takeaway for wireless semantic communication is concrete: \emph{before adding reverse-link channel adaptation for correlated erasures, first check whether multi-block interleaving or cross-camera MDS coding is permitted (which dominate whenever latency or cooperation allows), and next inspect the receiver's scale-normalized third-order switching width $W = |K|/(8u_{[1]})$ and operating midpoint $w_{\mathrm{mid}}$, because stronger multi-view fusion does not universally expand---and can actively compress or shift---the regime where higher-order feedback pays off.}

@@ -1,0 +1,78 @@
+{
+  "authorization_id": "C-R53-VERIFY-01",
+  "cap_gpu_minutes": 60.0,
+  "prior_rolling_window_r1_r53_locked": {
+    "used_gpu_minutes": 359.9268,
+    "cap_gpu_minutes": 360.0,
+    "status": "LOCKED_UNRESET"
+  },
+  "prior_c_r53_verify_01_r54_r57_gpu_minutes": 17.5874,
+  "r58_runs": [
+    {
+      "run_label": "R58_DEV_ATTEMPT_1_FAILED_FLOAT32_2B_ASSERT",
+      "gpu_index": 1,
+      "billed_wall_s": 89.0,
+      "billed_gpu_minutes": 1.4833,
+      "status": "FAILED_CONSERVATIVELY_BILLED",
+      "note": "Caught float32 2.957e-7 singleton drift on 2B <=1e-12 assert; fixed to exact float64 sharing."
+    },
+    {
+      "run_label": "R58_DEV_EXTRACT_TRAIN_28_HEADS_AND_20_CKPT_2A_GRID",
+      "gpu_index": 1,
+      "script_wall_s": 205.64,
+      "billed_gpu_minutes": 3.4273,
+      "peak_vram_gib": 1.846,
+      "source_artifact": "experiments/R58-M12_objectron_dev_lock/r58_objectron_dev_summary.json",
+      "status": "COMPLETED"
+    },
+    {
+      "run_label": "R58_FREEZE_DEV_AND_REHEARSAL_ATTEMPT_1_HOLM_ATTR_FIX",
+      "gpu_index": 1,
+      "freeze_script_wall_s": 102.6,
+      "freeze_gpu_minutes": 1.7105,
+      "rehearsal_failed_wall_s": 77.4,
+      "billed_total_wall_s": 180.0,
+      "billed_gpu_minutes": 3.0,
+      "peak_vram_gib": 1.8,
+      "status": "FREEZE_PASSED_REHEARSAL_FAILED_CONSERVATIVELY_BILLED",
+      "note": "freeze_dev froze all 32 weights, 120 betas, 360 bitmaps cleanly (1.7105 GPU-min); rehearsal_dev caught bc.holm_adjust -> bc.holm_bonferroni_exact and was billed full 3.0000 GPU-min wall."
+    },
+    {
+      "run_label": "R58_REHEARSAL_DEV_V1_BIT_EXACT_PASS",
+      "gpu_index": 1,
+      "script_eval_wall_s": 38.57,
+      "script_eval_gpu_minutes": 0.6428,
+      "full_process_wall_s": 62.0,
+      "billed_gpu_minutes": 1.0333,
+      "peak_vram_gib": 1.8,
+      "max_abs_diff_vs_freeze_dev": 0.0,
+      "source_artifact": null,
+      "status": "SUPERSEDED_BY_V2_CONSERVATIVELY_BILLED",
+      "note": "Initial v1 rehearsal summary was superseded by the hardened v2 rehearsal summary below; ledger conservatively retains the full 62.0s (1.0333 GPU-min) process wall charge from the v1 execution log."
+    },
+    {
+      "run_label": "R58_REHEARSAL_DEV_V2_HARDENED_SCHEMA_BIT_EXACT_PASS",
+      "gpu_index": 1,
+      "script_eval_wall_s": 41.75,
+      "script_eval_gpu_minutes": 0.6958,
+      "full_process_wall_s": 75.65,
+      "billed_gpu_minutes": 1.2608,
+      "peak_vram_gib": 1.8,
+      "max_abs_diff_vs_freeze_dev": 0.0,
+      "source_artifact": "experiments/R58-M12_objectron_dev_lock/rehearsal_dev_calib/summary.json",
+      "status": "PASSED_CONSERVATIVELY_BILLED_FULL_WALL",
+      "note": "Final hardened v2 rehearsal (5-backbone SHA-256 verification + persisted Oracle + observed signed-width residual + mutually exclusive R2A balance diagnostics); eval wall 41.75s (0.6958 GPU-min), conservatively billed full 75.65s (1.2608 GPU-min) wall."
+    },
+    {
+      "run_label": "R58_AUDIT_REMEDIATION_CPU_REBIND_AND_PROTOCOL_TESTS",
+      "gpu_index": null,
+      "billed_gpu_minutes": 0.0,
+      "status": "PURE_CPU",
+      "note": "Zero GPU used for P0/P1/P2 audit fixes, backbone hash binding, and expanded 10-test tamper/parser/partition unit suite."
+    }
+  ],
+  "r58_total_gpu_minutes": 10.2047,
+  "cumulative_c_r53_verify_01_used_gpu_minutes": 27.7921,
+  "remaining_c_r53_verify_01_gpu_minutes": 32.2079,
+  "remaining_fraction_pct": 53.6798
+}

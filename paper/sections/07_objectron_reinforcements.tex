@@ -1,0 +1,77 @@
+\section{Non-Turntable Real-World Transfer and Controlled Capability Matching (\texttt{Google Objectron})}
+\label{sec:objectron_results}
+
+To answer the two principal external critiques left open by studio turntable confirmation (Section~\ref{sec:aloi_confirm})---whether higher-order bifurcation survives non-turntable real-world scenes with background clutter, occlusion, and natural camera motion, and whether it persists when two receivers share identical architecture, parameter count, and matched three-view recognition capability---we extend our frozen-bitmap protocol to \texttt{Google Objectron}~\cite{ahmadyan2021objectron} (\texttt{R58} development lock; pre-registered joint one-shot blind run scheduled for \texttt{R59}).
+
+\subsection{Dataset Selection, Wide-Baseline Extraction, and Clean-Scene Saturation}
+\label{sec:objectron_setup}
+
+Auditing eight public multi-view datasets (\texttt{R57-M1}) eliminated form-gated \texttt{MVImgNet} (custom non-open terms of use), datasets overlapping vision-foundation pretraining (\texttt{CO3Dv2}, \texttt{WildRGB-D}, \texttt{GLDv2}), and watermarked synthetic catalogs (\texttt{SOP}). We selected official \texttt{Google Objectron} (\texttt{C-UDA-1.0} license, direct official GCS distribution, nine real-world object categories: \texttt{bike}, \texttt{book}, \texttt{bottle}, \texttt{camera}, \texttt{cereal\_box}, \texttt{chair}, \texttt{cup}, \texttt{laptop}, \texttt{shoe}), which has no known explicitly listed pretraining overlap with \texttt{DINOv2} or \texttt{VGGT-1B}.
+
+To prevent consecutive near-duplicate video frames from masquerading as independent camera views, our two-stage pipeline parses lightweight \texttt{.pbdata} annotations first---strictly binding each frame's \texttt{ObjectAnnotation.object\_id} to the target \texttt{Object.id} and requiring an explicit finite \texttt{visibility} field in $[0.5, 1.0]$ (rejecting unannotated or missing-visibility frames)---and applies greedy farthest-angle selection over estimated ARKit/ARCore 3D camera-to-object unit vectors requiring $K=9$ views, minimum pairwise separation $\ge 10.0^\circ$, and total angular span $\ge 50.0^\circ$ before streaming \texttt{video.MOV}. Interleaved triplets form strictly disjoint gallery ($[0,3,6]$), calibration ($[1,4,7]$), and evaluation ($[2,5,8]$) views. Official \texttt{train} yields $100$ \texttt{OBJECTRON-DEV-TRAIN} and $100$ disjoint \texttt{OBJECTRON-DEV-CALIB} objects ($0$ overlap; realized median minimum pairwise separation $12.87^\circ / 12.73^\circ$, median span $91.95^\circ / 92.73^\circ$). Official \texttt{test} is reserved strictly for a single one-shot blind cohort \texttt{OBJECTRON-BLIND-EVAL} ($N=100$, deterministically rank-ordered with a strict zero-substitution transport-abort policy eliminating download-speed or file-size bias; physically undownloaded at \texttt{R58} lock). We explicitly note the physical-deployment boundary: \texttt{Objectron} records handheld single-camera walk-around trajectories with estimated 6-DoF AR poses (subject to pose drift~\cite{ahmadyan2021objectron}) rather than hardware-synchronized multi-camera rigs, making it a realistic simulated distributed-view proxy.
+
+\noindent\textbf{Clean-Scene Saturation Boundary (\texttt{Objectron-Natural} vs.\ \texttt{Objectron-L2}).}
+On unmodified real-world \texttt{OBJECTRON-DEV-CALIB} images (\texttt{Objectron-Natural}, zero synthetic noise), frozen foundation backbones already saturate: \texttt{Frozen\_FA} attains $\mathrm{Acc}_1 = 98.33\% / 96.33\%$ and $\mathrm{Acc}_3 = 100.00\% / 100.00\%$ ($u_3 = 4.602 / 4.596\,\mathrm{nat}$ versus $\ln 100 = 4.6052$) on \texttt{VGGT-L} / \texttt{DINOv2-B}, keeping $W \approx 0.122$, $w_{\mathrm{mid}} \approx 0.130$, and $\mathrm{Full}-\mathrm{Six} \approx +17\,\mathrm{mnat}$. In this already-saturated regime, training a $1\mathrm{M}$-parameter residual head on $100$ objects degrades clean features (\texttt{LearnedAttn\_OBJ} $\mathrm{Acc}_3 = 85.0\% / 97.0\%$), inverting \texttt{LA}$-$\texttt{QG} to $-2.34\,\mathrm{mnat}$ on \texttt{VGGT-L} and $-0.16\,\mathrm{mnat}$ on \texttt{DINOv2-B}. Consequently, \texttt{Objectron-L2} (applying the same standardized \texttt{L2} visual degradation as Section~\ref{sec:aloi_confirm}, evaluated across four deterministic seeds $2401\dots 2404$ versus two base seeds in \texttt{R54}/\texttt{R55}, bringing frozen $\mathrm{Acc}_3$ to $38.5\% / 41.0\%$) is pre-registered as the primary non-saturated regime, while \texttt{Objectron-Natural} is retained in full as a secondary clean-scene diagnostic.
+
+\subsection{Development Findings: Zero-Shot Reversal, New-Domain Transfer, and Matched-Parameter Iso-3V Bifurcation}
+\label{sec:objectron_dev}
+
+Table~\ref{tab:objectron_dev} reports complete audited development outcomes on \texttt{OBJECTRON-DEV-CALIB} ($N=100$, \texttt{Objectron-L2}, \texttt{R58-M12}). Three sharp, directly testable phenomena emerge prior to blind unsealing:
+
+\begin{enumerate}
+    \item \textbf{Zero-Shot Studio-to-Real Reversal (Honest Transfer Failure of Unconstrained Residual Heads):} Deploying studio-trained \texttt{LearnedAttn\_COIL} zero-shot onto real cluttered \texttt{Objectron} scenes causes severe collapse of its unconstrained residual projection \texttt{proj\_out} (\texttt{VGGT-L L2}: $\mathrm{Acc}_3 = 15.5\%$ vs.\ \texttt{QualityGate\_COIL} $41.5\%$, $\Delta(\mathrm{Full}-\mathrm{Six}) = -3.459\,[-4.988, -1.861]\,\mathrm{mnat}$; \texttt{VGGT-L Natural}: $\mathrm{Acc}_3 = 14.0\%$ vs.\ $98.0\%$, $-14.206\,[-15.024, -13.368]\,\mathrm{mnat}$). Subspace-preserving \texttt{QualityGate\_COIL} degrades gracefully, reversing \texttt{LA\_COIL}$-$\texttt{QG\_COIL} negatively on \emph{both} backbones and \emph{both} regimes (\texttt{DINOv2-B L2}: $-1.728\,[-2.899, -0.548]\,\mathrm{mnat}$; \texttt{Natural}: $-0.877\,[-1.404, -0.407]\,\mathrm{mnat}$).
+    \item \textbf{In-Domain Non-Turntable Bifurcation Recovery (Reinforcement~1):} Training both heads on $100$ disjoint real-world \texttt{OBJECTRON-DEV-TRAIN} objects restores positive \texttt{LearnedAttn\_OBJ}$-$\texttt{QualityGate\_OBJ} adaptation bifurcation on both backbones in \texttt{Objectron-L2} (\texttt{VGGT-L}: $+3.322\,[+1.550, +5.146]\,\mathrm{mnat}$, $\Delta K = +0.8461$; \texttt{DINOv2-B}: $+1.952\,[+0.469, +3.469]\,\mathrm{mnat}$, $\Delta K = +0.4972$, $\Delta w_{\mathrm{mid}} = -0.0218$).
+    \item \textbf{Matched-Parameter Iso-3V Sensitivity Contrast and Negative Third-Order Finite-Difference Crossing (Reinforcement~2A):} Restricting the exact same $1{,}052{,}930$-parameter (\texttt{VGGT-L}) or $921{,}602$-parameter (\texttt{DINOv2-B}) residual attention head to $|S|\ge 2$ (\texttt{R2A\_MVOnly}, $\gamma_1=0$) lifts three-view accuracy strongly ($57.25\%$ / $51.75\%$) while leaving single-view recognition frozen ($35.67\%$ / $31.42\%$). Strikingly, on \texttt{VGGT-L L2}, this steep two-view jump drives \texttt{R2A\_MVOnly} across $K=0$ into \emph{real neural negative third-order curvature} ($K = -0.2780 < 0$, reversing switching-root ordering $w_E > w_O$---which establishes root reversal rather than global supermodularity, since $u(3)=3.2596 < u(1)+u(2)=4.0931$---with compressed width $W = 0.0170$, rightward midpoint $w_{\mathrm{mid}} = 0.3042$, and $\mathrm{Full}-\mathrm{Six} = +1.091\,\mathrm{mnat}$). Compared against the deterministically DEV-selected matched-parameter checkpoint \texttt{R2A\_AllView\_Matched} ($\gamma_1=1$)---which achieves close three-view point recognition (\texttt{VGGT-L}: $\Delta\mathrm{Acc}_3 = -0.25\,\mathrm{pp}$, $\Delta u_3 = -0.0985\,\mathrm{nat}$; \texttt{DINOv2-B}: $\Delta\mathrm{Acc}_3 = 0.00\,\mathrm{pp}$, $\Delta u_3 = +0.0174\,\mathrm{nat}$)---allocating capacity to $|S|=1$ ($\Delta\mathrm{Acc}_1 = +10.08 / +6.00\,\mathrm{pp}$) expands $W$ by $6.1\times / 5.2\times$, shifts $w_{\mathrm{mid}}$ leftward by $-0.1214 / -0.0704$, and yields $\Delta(\mathrm{Full}-\mathrm{Six}) = \mathbf{+8.070\,[+4.777, +11.236]\,\mathrm{mnat}}$ (\texttt{VGGT-L}) and $\mathbf{+5.468\,[+1.676, +9.297]\,\mathrm{mnat}}$ (\texttt{DINOv2-B}).
+    \item \textbf{Honest \texttt{R57-M2} \texttt{UNMATCHED\_SENSITIVITY\_ARM} Ceiling and Exact-Iso-1V (\texttt{2B}) Verification:} Because $N=100$ DEV objects yield observed paired object-level bootstrap $95\%$ CI half-widths of $\pm 5.5$--$6.4\,\mathrm{pp}$ (wider than \texttt{R57-M2}'s strict $[-4,+4]\,\mathrm{pp}$ TOST CI criterion; $0/20$ grid checkpoints eligible), formal DEV equivalence is honestly logged as \texttt{DEV\_MATCH\_TARGET\_UNMET} and both \texttt{R2A\_AllView\_Matched} checkpoints strictly retain the \texttt{R57-M2} designation \texttt{UNMATCHED\_SENSITIVITY\_ARM} (never claiming formal equivalence or unconditional causal isolation). Blind recognition balance is recorded separately via a mutually exclusive partition of $(\Delta\mathrm{Acc}_3, \Delta u_3)$ (\texttt{DIAG\_TIGHT\_POINT\_BALANCE}, \texttt{DIAG\_CONSERVATIVE\_MV\_HIGHER}, \texttt{DIAG\_MIXED\_OR\_ALLVIEW\_HIGHER}). Under bit-exact single-view parity (\texttt{R2B}: $\max|\Delta\mathrm{Acc}_1| = 0.0$, $\max|\Delta u_1| = 0.0$), \texttt{R2B\_Fix1V\_Attn} slightly overfits multi-view features ($\delta u_3 = -0.120 / -0.156\,\mathrm{nat}$, $\delta b < 0$), which by Theorem~\ref{thm:bifurcation} increases $K$ ($+0.218 / +0.346$) and shifts $w_{\mathrm{mid}}$ leftward ($-0.010 / -0.015$) to machine precision ($\le 2.00\times 10^{-17}$).
+\end{enumerate}
+
+\begin{table*}[!t]
+\centering
+\caption{Audited Development Results on Non-Turntable \texttt{OBJECTRON-DEV-CALIB} ($N=100$ Official \texttt{train} Objects, \texttt{Objectron-L2}, $H=16$, Pair $110$, \texttt{R58-M12})}
+\label{tab:objectron_dev}
+\scriptsize
+\setlength{\tabcolsep}{2.8pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}llrrrrrrrr@{}}
+\toprule
+\textbf{Backbone} & \textbf{Receiver Arm (Params)} & \textbf{Acc1 (\%)} & \textbf{Acc3 (\%)} & \textbf{$u_1$ (nat)} & \textbf{$u_3$ (nat)} & \textbf{$K$ (nat)} & \textbf{$W$} & \textbf{$w_{\mathrm{mid}}$} & \textbf{F$-$6 (mnat)} \\
+\midrule
+\multirow{9}{*}{\texttt{VGGT-L}}
+ & \texttt{Frozen\_FA} ($0$) & $35.67$ & $38.50$ & $2.0465$ & $2.2546$ & $+1.8011$ & $0.1100$ & $0.1608$ & $+7.071$ \\
+ & \texttt{QualityGate\_COIL} ($181\mathrm{K}$, zero-shot) & $35.67$ & $41.50$ & $2.0465$ & $2.2733$ & $+1.7585$ & $0.1074$ & $0.1628$ & $+6.903$ \\
+ & \texttt{LearnedAttn\_COIL} ($1.05\mathrm{M}$, zero-shot) & $13.58$ & $15.50$ & $1.0803$ & $1.2536$ & $+0.8773$ & $0.1015$ & $0.1817$ & $+3.444$ \\
+ & \texttt{QualityGate\_OBJ} ($181\mathrm{K}$, in-domain) & $35.67$ & $38.50$ & $2.0465$ & $2.3606$ & $+1.6043$ & $0.0980$ & $0.1747$ & $+6.298$ \\
+ & \texttt{LearnedAttn\_OBJ} ($1.05\mathrm{M}$, in-domain) & $49.83$ & $61.75$ & $2.9578$ & $3.3814$ & $+2.4504$ & $0.1036$ & $0.1752$ & $+9.620$ \\
+ & \texttt{R2A\_MVOnly} ($1.05\mathrm{M}$, $\gamma_1=0$) & $35.67$ & $\mathbf{57.25}$ & $2.0465$ & $3.3612$ & $\mathbf{-0.2780}$ & $\mathbf{0.0170}$ & $\mathbf{0.3042}$ & $\mathbf{+1.091}$ \\
+ & \texttt{R2A\_AllView\_Matched} ($1.05\mathrm{M}$, $\gamma_1=1$) & $45.75$ & $\mathbf{57.00}$ & $2.8165$ & $3.2627$ & $\mathbf{+2.3337}$ & $\mathbf{0.1036}$ & $\mathbf{0.1828}$ & $\mathbf{+9.162}$ \\
+ & \texttt{R2B\_Fix1V\_FA / QG} (iso-$1\mathrm{V}$) & $54.33$ & $67.0 / 67.0$ & $3.2009$ & $3.683 / 3.666$ & $+2.636 / +2.703$ & $0.103 / 0.106$ & $0.178 / 0.178$ & $+10.35 / +10.61$ \\
+ & \texttt{R2B\_Fix1V\_Attn} (iso-$1\mathrm{V}$) & $54.33$ & $66.00$ & $3.2009$ & $3.5625$ & $+2.8543$ & $0.1115$ & $0.1680$ & $+11.205$ \\
+\midrule
+\multirow{9}{*}{\texttt{DINOv2-B}}
+ & \texttt{Frozen\_FA} ($0$) & $31.42$ & $41.00$ & $1.8874$ & $2.3586$ & $+1.3348$ & $0.0884$ & $0.2132$ & $+5.240$ \\
+ & \texttt{QualityGate\_COIL} ($148\mathrm{K}$, zero-shot) & $31.42$ & $34.75$ & $1.8874$ & $2.3130$ & $+1.5042$ & $0.0996$ & $0.2124$ & $+5.905$ \\
+ & \texttt{LearnedAttn\_COIL} ($922\mathrm{K}$, zero-shot) & $31.92$ & $43.75$ & $1.7321$ & $2.3266$ & $+1.0639$ & $0.0768$ & $0.2484$ & $+4.177$ \\
+ & \texttt{QualityGate\_OBJ} ($148\mathrm{K}$, in-domain) & $31.42$ & $41.25$ & $1.8874$ & $2.5151$ & $+1.1752$ & $0.0778$ & $0.2441$ & $+4.614$ \\
+ & \texttt{LearnedAttn\_OBJ} ($922\mathrm{K}$, in-domain) & $40.50$ & $55.75$ & $2.3700$ & $3.0057$ & $+1.6724$ & $0.0882$ & $0.2223$ & $+6.566$ \\
+ & \texttt{R2A\_MVOnly} ($922\mathrm{K}$, $\gamma_1=0$) & $31.42$ & $\mathbf{51.75}$ & $1.8874$ & $2.9344$ & $\mathbf{+0.2582}$ & $\mathbf{0.0171}$ & $\mathbf{0.2945}$ & $\mathbf{+1.013}$ \\
+ & \texttt{R2A\_AllView\_Matched} ($922\mathrm{K}$, $\gamma_1=1$) & $37.42$ & $\mathbf{51.75}$ & $2.3233$ & $2.9518$ & $\mathbf{+1.6509}$ & $\mathbf{0.0888}$ & $\mathbf{0.2241}$ & $\mathbf{+6.481}$ \\
+ & \texttt{R2B\_Fix1V\_FA / QG} (iso-$1\mathrm{V}$) & $39.33$ & $55.5 / 55.3$ & $2.3024$ & $2.993 / 2.991$ & $+1.485 / +1.481$ & $0.081 / 0.080$ & $0.231 / 0.230$ & $+5.83 / +5.82$ \\
+ & \texttt{R2B\_Fix1V\_Attn} (iso-$1\mathrm{V}$) & $39.33$ & $50.25$ & $2.3024$ & $2.8366$ & $+1.8316$ & $0.0994$ & $0.2154$ & $+7.190$ \\
+\bottomrule
+\end{tabular}%
+}
+\vspace{2pt}
+{\footnotesize Strictly development evidence (\texttt{OBJECTRON-DEV-CALIB}, $N=100$ official \texttt{train} objects). All $32$ head weights, $5$ external backbone artifacts, $120$ interior temperatures (across $40$ receiver-regime configurations), and $360$ exact $H=16$ bitmaps are SHA-256-locked before accessing \texttt{OBJECTRON-BLIND-EVAL}.}
+\end{table*}
+
+\subsection{Pre-Registered Joint One-Shot Blind Evaluation Protocol (\texttt{R59}, Pending Execution)}
+\label{sec:objectron_blind}
+
+All four primary hypotheses (\texttt{O1}--\texttt{O4}, evaluated strictly in \texttt{Objectron-L2} on the shared $N=100$ unseen official \texttt{test} cohort \texttt{OBJECTRON-BLIND-EVAL}) are locked jointly under one-sided \texttt{Holm-4} FWER control ($\alpha=0.05$, never pooling backbones into $200$ independent units) prior to unsealing:
+\begin{itemize}
+    \item \textbf{\texttt{O1} / \texttt{O2} (R1 Non-Turntable Transfer):} \texttt{LearnedAttn\_OBJ}$-$\texttt{QualityGate\_OBJ} $\Delta(\mathrm{Full}-\mathrm{Six}) > 0$ with pre-registered $\mathrm{MME} = +1.00\,\mathrm{mnat}$ (\texttt{VGGT-L}) and $+0.50\,\mathrm{mnat}$ (\texttt{DINOv2-B}).
+    \item \textbf{\texttt{O3} / \texttt{O4} (R2A Matched-Parameter Sensitivity Contrast):} \texttt{R2A\_AllView\_Matched}$-$\texttt{R2A\_MVOnly} $\Delta(\mathrm{Full}-\mathrm{Six}) > 0$ with $\mathrm{MME} = +2.00\,\mathrm{mnat}$ (\texttt{VGGT-L}) and $+1.50\,\mathrm{mnat}$ (\texttt{DINOv2-B}), strictly capped as \texttt{UNMATCHED\_SENSITIVITY\_ARM} per \texttt{R57-M2}, paired with mutually exclusive blind recognition-balance diagnostics and checking whether \texttt{R2A\_MVOnly} maintains $K<0$ out-of-sample.
+    \item \textbf{Secondary Pre-Registered Families:} Zero-shot domain-shift reversal (\texttt{ZS1}--\texttt{ZS4}, one-sided $<0$, \texttt{Holm-4}), eight-point common operating-weight grids ($w\in\{0.10,\dots,0.40\}$), bit-exact \texttt{2B} Theorem~\ref{thm:bifurcation} verification, $6$-bit $D$ retention, and \texttt{Objectron-Natural} diagnostics.
+\end{itemize}
+
+\noindent\emph{Status at \texttt{R58} Lock:} \texttt{OBJECTRON-BLIND-EVAL} remains $100\%$ undownloaded ($0$ bytes on disk) pending independent read-only \texttt{xhigh} \texttt{GO} certification and \texttt{R58} Plan-A synchronization; verified one-shot blind results and Fig.~3 will replace this placeholder paragraph in \texttt{R59}.
