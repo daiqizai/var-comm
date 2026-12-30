@@ -1,0 +1,50 @@
+\documentclass[journal]{IEEEtran}
+
+\usepackage{amsmath,amssymb,amsfonts,amsthm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{xcolor}
+\usepackage{cite}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{corollary}{Corollary}
+\newtheorem{proposition}{Proposition}
+\newtheorem{remark}{Remark}
+
+\newcommand{\TV}{\mathrm{TV}}
+\newcommand{\LLR}{\mathrm{LLR}}
+\newcommand{\AAA}{\mathsf{AAA}}
+\newcommand{\AAB}{\mathsf{AAB}}
+\newcommand{\sgn}{\operatorname{sgn}}
+\newcommand{\E}{\mathbb{E}}
+
+\begin{document}
+
+\title{When Higher-Order Packet Loss Changes Transmitter Decisions: Switching-Band Geometry, 1D Finite-History Information Retention, and Two-Mechanism Receiver Bifurcation in Multi-View Semantic Communication}
+
+\author{Research Draft --- Instance~C (\texttt{semcom-research-lead})%
+\thanks{Working manuscript compiled directly from audited experimental artifacts in \texttt{explore/semcom-lead-20261227} (Rounds R43--R57). Author names and institutional affiliations are intentionally withheld prior to formal submission approval.}}
+
+\maketitle
+
+\begin{abstract}
+Wireless multi-view semantic communication typically adapts transmission actions using first-order link reliability or second-order delivery dispersion, while treating stronger neural multi-view receivers as interchangeable endpoints. We study a sharper regime in which two correlated three-packet erasure environments share identical single-packet arrival probability ($1/2$) and identical correlated pairwise arrival probability ($3/8$), differing solely in their third-order joint arrival probability ($9/32$ versus $11/32$). Specializing classical binary experiment value to arbitrary asymmetric eight-mask multi-view utilities ($u_0 = 0$, $u_{[1]}/2 > 10^{-12}$) for view pair $110$ (auxiliary mask $001$), we derive exact closed-form switching-band widths ($W_{\mathrm{signed}} = K/(8u_{[1]})$, unsigned physical width $W = |K|/(8u_{[1]})$, with normalized form $W_{\mathrm{signed}} = (u_1/u_{[1]})(\kappa_3/8)$ under the additional domain condition $u_1 > 10^{-12}$), operating midpoints ($w_{\mathrm{mid}}$), centered finite-horizon gain ($G^* = (|K|/64)\,\TV_H$), and off-midpoint Bayes tilting. Whereas exact full-history sufficiency requires the two-dimensional pair $(D, E) = (N_1 - N_2, N_3 - N_0)$, exact integer enumeration across 20 horizons ($\{1,\dots,16,24,32,48,64\}$) shows that tracking all six first- and second-order arrival counts (\texttt{Six}, $194{,}769$ states at $H=16$) maximizes the enumerated $1\dots 16$ grid at $H=9$ ($\TV = 0.5752$) and converges to a lattice local-CLT asymptotic limit ($\TV_\infty = 0.5149$), whereas the lossy one-dimensional counter $D = N_1 - N_2$ ($33$ states / $6$ bits at $H=16$; $7$ bits at $H=32$; $8$ bits at $H=64$) retains $97.49\%$ of full-history total variation at $H=16$ ($99.75\%$ at $H=64$). Across two vision foundation backbones (\texttt{VGGT-DINOv2-L} and \texttt{DINOv2-wReg-B}), neural fusion mechanisms bifurcate adaptation: multi-view-only quality gating (\texttt{QualityGate\_COIL}) compresses $W$ and shifts $w_{\mathrm{mid}}$ rightward, whereas cross-view residual attention (\texttt{LearnedAttn\_COIL}) preserves wide switching bands and large $K$. Freezing all weights, temperatures, and $H=16$ decision bitmaps strictly on development data (\texttt{COIL-100} and \texttt{ALOI-CALIB}), a pre-registered one-shot blind confirmation on $N=100$ unseen physical objects (\texttt{ALOI-BIFURC-CONFIRM}) confirms the \texttt{LearnedAttn\_COIL} minus \texttt{QualityGate\_COIL} log-utility adaptation advantage on both backbones (\texttt{VGGT-L}: $+2.35\,\mathrm{mnat}$, $p_{\mathrm{Holm2}} = 2.0\times 10^{-5}$; \texttt{DINOv2-B}: $+2.01\,\mathrm{mnat}$, $p_{\mathrm{Holm2}} = 3.7\times 10^{-4}$) alongside all $8/8$ secondary mechanism diagnostics, while explicitly documenting common-weight ordering reversals at $w=0.34$, out-of-sample recognition divergence, $25\%$--$39\%$ negative object-contrast tails, and tested \texttt{COIL-100} regimes where three-block interleaving ($+2$ blocks delay) or cooperating three-camera $\mathrm{RS}(3,1)$ outperform uncoded adaptation.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Multi-view semantic communication, higher-order correlated packet erasures, finite-history feedback, switching-band bifurcation, vision foundation models, pre-registered blind confirmation.
+\end{IEEEkeywords}
+
+\input{sections/01_intro}
+\input{sections/02_system_model}
+\input{sections/03_method_protocol}
+\input{sections/04_roadmap_and_evidence}
+
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+
+\end{document}

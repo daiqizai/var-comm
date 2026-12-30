@@ -1,0 +1,78 @@
+\section{System Model and Correlated Three-Packet Erasure Protocol}
+\label{sec:model}
+
+\subsection{Distributed Multi-View Perception and Transmission Actions}
+\label{sec:model_views}
+
+Consider a physical object $o \in \{1,\dots,N\}$ observed from three spatially separated viewpoints $(v_1, v_2, v_3)$ by non-cooperating edge cameras communicating to a fusion receiver over a packet-erasure channel. In each transmission block $t$, the transmitter selects one of two equal-packet-budget actions $a_t \in \{\AAA, \AAB\}$:
+\begin{itemize}
+    \item \textbf{Action $\AAA$ (Three-View Primary Mode):} Packets $1, 2, 3$ carry feature representations of primary views $(v_1, v_2, v_3)$, respectively.
+    \item \textbf{Action $\AAB$ (Two-View Primary + Auxiliary Mode):} Packets $1$ and $2$ carry primary views $(v_1, v_2)$ (designated by view-pair mask $110$), while packet $3$ (complementary auxiliary mask $001$) carries an auxiliary semantic task whose successful reception yields utility $w\,u_{[1]}$, where $w > 0$ is the application operating weight and $u_{[1]} \equiv u(\{v_3\})$ scales the auxiliary task relative to single-view primary utility.
+\end{itemize}
+Let $M = (X_1, X_2, X_3) \in \{0,1\}^3$ denote the binary packet-arrival mask, indexed by integer $m = 4X_1 + 2X_2 + X_3 \in \{0,1,\dots,7\}$ (so $m=0$ is $000$, $m=1$ is $001$, $m=6$ is $110$, and $m=7$ is $111$). Given a receiver's calibrated posterior log-likelihood scores over a closed-set gallery of $C$ classes, let $u_o(m) \in \mathbb{R}$ denote the normalized log-probability utility on object $o$ when mask $m$ arrives (with outage baseline $u_o(0) = 0$ subtracted so $u_o(m) = \log p_o(y_o \mid m) - \log(1/C)$), and let $\mathrm{Acc}_o(m) \in [0,1]$ denote the corresponding raw top-$1$ classification accuracy. Throughout, we strictly distinguish log-likelihood utility (measured in $\mathrm{nat}$ or $\mathrm{mnat} = 10^{-3}\,\mathrm{nat}$) from classification accuracy (measured in percentage points, $\mathrm{pp}$).
+
+Under action $\AAA$, receiving mask $m$ yields utility $U_o(\AAA, m) = u_o(m)$. Under action $\AAB$ with view pair $110$ and auxiliary packet in slot $3$ ($001$), primary reception uses mask $m \wedge 6$ while the auxiliary task succeeds iff $X_3 = 1$, giving
+\begin{equation}
+\label{eq:action_utilities}
+U_o(\AAB, m; w) = u_o(m \wedge 6) + w\,X_3\,u_o(1).
+\end{equation}
+The per-mask utility advantage of $\AAA$ over $\AAB$ is therefore
+\begin{equation}
+\label{eq:f_diff}
+f_o(m; w) \equiv U_o(\AAA, m) - U_o(\AAB, m; w).
+\end{equation}
+Notice that $f_o(m; w) = 0$ whenever $X_3 = 0$ (i.e., $m \in \{0,2,4,6\}$), because both actions deliver identical primary views and no auxiliary packet arrives. On the four masks with $X_3 = 1$,
+\begin{align}
+\label{eq:f_nonzero}
+f_o(1; w) &= (1 - w)\,u_o(1), \nonumber \\
+f_o(3; w) &= u_o(3) - u_o(2) - w\,u_o(1), \nonumber \\
+f_o(5; w) &= u_o(5) - u_o(4) - w\,u_o(1), \\
+f_o(7; w) &= u_o(7) - u_o(6) - w\,u_o(1). \nonumber
+\end{align}
+
+\subsection{Matched-First/Second-Order Correlated Erasure Channel}
+\label{sec:model_channel}
+
+To isolate strictly third-order packet-loss statistics from first- and second-order link quality, we study the binary channel-environment family $\theta \in \{E, O\}$ with equal prior $\Pr(\theta = E) = \Pr(\theta = O) = 1/2$ and eight-mask arrival laws over $(000, 001, 010, 011, 100, 101, 110, 111)$:
+\begin{align}
+\label{eq:pe_po}
+P_E &= \tfrac{1}{32}\,(11, 1, 1, 3, 1, 3, 3, 9), \\
+P_O &= \tfrac{1}{32}\,(9, 3, 3, 1, 3, 1, 1, 11). \nonumber
+\end{align}
+Direct summation confirms that $P_E$ and $P_O$ share identical first-order and second-order arrival moments:
+\begin{equation}
+\label{eq:matched_moments}
+\begin{aligned}
+P_\theta(X_i = 1) &= \frac{1}{2}, && \forall i \in \{1,2,3\}, \\
+P_\theta(X_i = 1, X_j = 1) &= \frac{3}{8}, && \forall i < j,
+\end{aligned}
+\end{equation}
+implying identical positive pairwise covariance $\mathrm{Cov}_\theta(X_i, X_j) = 1/8$ and correlation $\mathrm{Corr}_\theta(X_i, X_j) = 1/2$ (note that pairs are positively correlated, $3/8 \neq 1/4$, rather than pairwise independent). The two environments differ solely in their third-order joint probability: $P_E(111) = 9/32$ versus $P_O(111) = 11/32$, with exact parity-structured mass perturbation $P_O(m) - P_E(m) = (-1)^{3-|m|}/16$ (equivalently $P_O(m) - P_E(m) = +1/16$ for odd Hamming weight $|m| \in \{1,3\}$ and $-1/16$ for even $|m| \in \{0,2\}$).
+
+Consequently, any transmitter or receiver observing only single-packet or pairwise-packet arrival statistics cannot distinguish $P_E$ from $P_O$ in expectation. Across a finite history of $H$ i.i.d.\ blocks $\mathcal{H} = (M_1, \dots, M_H)$, however, the log-likelihood ratio between $P_O$ and $P_E$ reduces exactly to
+\begin{equation}
+\label{eq:exact_llr}
+\LLR(\mathcal{H}) = \log\frac{P_O(\mathcal{H})}{P_E(\mathcal{H})} = D \log 3 + E \log\frac{11}{9},
+\end{equation}
+where $N_k = \sum_{t=1}^H \mathbf{1}[|M_t| = k]$ counts blocks with exactly $k$ arriving packets, $D \equiv N_1 - N_2 \in [-H, H]$, and $E \equiv N_3 - N_0 \in [-H, H]$. Thus, the two-dimensional integer pair $(D, E)$ is a minimal exact sufficient statistic for full-history inference, whereas the one-dimensional counter $D$ alone is a \emph{lossy} summary that drops the weaker $\log(11/9) \approx 0.2007$ term relative to $\log 3 \approx 1.0986$.
+
+\subsection{Visible Information, Feedback Schemes, and Cost Accounting}
+\label{sec:model_feedback}
+
+For every receiver and operating weight $w$, we compare six strictly aligned policies evaluated on identical objects and paired erasure distributions (with all adaptive mappings frozen strictly on development data):
+\begin{enumerate}
+    \item \textbf{\texttt{Static(dev)} ($0$ feedback bits):} Fixed action $\AAA$ or $\AAB$ selected solely from development data.
+    \item \textbf{\texttt{Six} (Low-Order Marginals Only):} Bayes policy conditioned on the six-tuple of first- and second-order counts $(c_1, c_2, c_3, c_{12}, c_{13}, c_{23})$ over $H$ blocks ($194{,}769$ reachable states at $H=16$), omitting explicit third-order counts while retaining partial finite-sample variance information.
+    \item \textbf{\texttt{D} ($6$ raw bits at $H=16$):} Bayes policy conditioned on the one-dimensional higher-order counter $D = N_1 - N_2$ ($33$ states $\Rightarrow \lceil \log_2 33 \rceil = 6$ raw bits at $H=16$; $7$ bits at $H=32$; $8$ bits at $H=64$).
+    \item \textbf{\texttt{Full} ($9$ raw bits for $(D,E)$ at $H=16$, or $1$-bit RX action):} Bayes-optimal policy conditioned on the exact sufficient statistic $(D, E)$ ($289$ reduced-LR states at $H=16$).
+    \item \textbf{\texttt{Oracle} (Diagnostic Upper Bound):} Unrealizable genie knowing the true environment $\theta \in \{E, O\}$.
+    \item \textbf{\texttt{BestFixedEval*} (Post-Hoc Diagnostic):} Retrospective best fixed action on the evaluation split, explicitly separated from causal \texttt{Static(dev)}.
+\end{enumerate}
+
+\noindent\textbf{Feedback Visibility and Overhead Accounting.}
+We explicitly distinguish two deployment architectures for \texttt{Full} and \texttt{D}:
+\begin{itemize}
+    \item \emph{TX-side lookup ($6$-bit $D$ or $9$-bit $(D,E)$ feedback):} The receiver feeds back only arrival-mask statistics; the transmitter holds the application weight $w$ and calibrated decision table.
+    \item \emph{RX-side decision ($1$-bit action feedback):} The receiver computes the binary action bit locally and feeds back $1$ raw bit per adaptation window, which strictly requires the receiver to know the $H$-block history, camera-pair orientation, application weight $w$, calibrated decision threshold, and synchronized action codebook.
+\end{itemize}
+All net-utility accounting reports break-even cost per feedback bit $c_{\mathrm{fb}}^* = (\E[U_{\mathrm{pol}} - U_{\mathrm{Static(dev)}}]) / b_{\mathrm{fb}}$ and net utility at reference $c = 1\,\mathrm{mnat/bit}$, while noting that physical-layer header, CRC, FEC, and synchronization overheads are not included in raw payload bit counts. To evaluate feedback imperfection and channel non-stationarity, we further test $1$-bit binary symmetric channel ($\mathrm{BSC}(\varepsilon)$, $\varepsilon \in [0, 0.20]$) corruption of the $1$-bit action decision and causal two-state Markov environment switching with stay probability $\rho_{\mathrm{stay}} \in \{0.90, 0.95, 0.98, 0.99\}$. Finally, to guard against overstating engineering value, Section~\ref{sec:roadmap} retains audited \texttt{COIL-100} equal-budget comparisons against three-block temporal interleaving ($+2$ blocks latency) and cooperating three-camera Reed--Solomon $\mathrm{RS}(3,1)$ coding.
