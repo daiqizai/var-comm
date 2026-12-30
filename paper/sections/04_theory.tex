@@ -1,7 +1,7 @@
 \section{Analytical Theory: Switching-Band Geometry, Two-Mechanism Bifurcation, and Finite-Horizon 1D Retention}
 \label{sec:theory}
 
-This section develops the exact analytical laws governing higher-order erasure adaptation for arbitrary asymmetric eight-mask multi-view utilities. All finite-precision claims below have been verified symbolically and in exact rational arithmetic (\texttt{Fraction}) across all $231$ valid fold-pair geometries ($9/9$ invalid slope cases detected) and $8{,}547$ exact gain-law checks with zero rational error (\texttt{R53-C1 v2}).
+This section develops the exact analytical laws governing higher-order erasure adaptation for arbitrary asymmetric eight-mask multi-view utilities. The exact rational identities of Theorems~\ref{thm:switching_band} and~\ref{thm:bifurcation} and the exact finite-horizon rational gains of Theorem~\ref{thm:horizon} have been verified in arbitrary-precision \texttt{Fraction} arithmetic across all $231$ valid fold-pair geometries ($9/9$ invalid slope cases detected) and $8{,}547$ exact centered-gain checks (\texttt{R53-C1 v2}); asymptotic Gaussian limits use deterministic numerical inversion~\cite{gilpelaez1951note}.
 
 \subsection{Zero-Symmetry Switching-Band Geometry and Centered Gain Law}
 \label{sec:theory_thm1}
@@ -22,42 +22,46 @@ K &\equiv a - 2b + c \nonumber \\
 \end{align}
 where $u_1 \equiv \frac{1}{3}(u(1)+u(2)+u(4))$, $u_2 \equiv \frac{1}{3}(u(3)+u(5)+u(6))$, and $u_3 \equiv u(7)$ are the cardinality averages.
 
-\begin{theorem}[Zero-Symmetry Switching Band, Centered Gain Law, and Off-Midpoint Tilting]
+\begin{theorem}[Zero-Symmetry Switching Band, Centered Gain Law, and Finite-Horizon Operational Band]
 \label{thm:switching_band}
-Let $u \in \mathbb{R}^8$ satisfy $u(0)=0$ and the valid-slope domain condition $a/2 = u_{[1]}/2 > 10^{-12}$, and let $P_E, P_O$ follow~\eqref{eq:pe_po} with equal prior $\Pr(\theta = E) = \Pr(\theta = O) = 1/2$. Let $\Delta_\theta(w) \equiv \E_{P_\theta}[f(M; w)]$ denote the expected advantage of $\AAA$ over $\AAB$ in environment $\theta \in \{E, O\}$. Then:
+Let $u \in \mathbb{R}^8$ be a fixed receiver utility vector satisfying $u(0)=0$ and the valid-slope domain condition $a/2 = u_{[1]}/2 > 10^{-12}$, and let $P_E, P_O$ follow~\eqref{eq:pe_po} with equal prior $\Pr(\theta = E) = \Pr(\theta = O) = 1/2$, persistent $\theta \in \{E,O\}$ across the $H$-block history and decision block, and conditional independence of $M_{H+1}$ from $\mathcal{H}$ given $\theta$. Let $\Delta_\theta(w) \equiv \E_{P_\theta}[f(M; w)]$ denote the expected advantage of $\AAA$ over $\AAB$ in environment $\theta \in \{E, O\}$, with deterministic tie-breaking $P_E(s)\Delta_E(w) + P_O(s)\Delta_O(w) \ge 0 \Rightarrow \AAA$. Then:
 \begin{enumerate}
-    \item \textbf{Exact linear action differences and roots:}
+    \item \textbf{Exact linear action differences and algebraic switching band:}
     \begin{align}
     \label{eq:delta_eo}
     \Delta_E(w) &= \tfrac{1}{32}(a + 6b + 9c) - \tfrac{1}{2}a w, \\
     \Delta_O(w) &= \tfrac{1}{32}(3a + 2b + 11c) - \tfrac{1}{2}a w,
     \end{align}
-    so $\Delta_O(w) - \Delta_E(w) = K/16$ identically for every $w \in \mathbb{R}$. Their unique roots $w_E, w_O$, signed switching width $W_{\mathrm{signed}}$, unsigned physical width $W$, and operating midpoint $w_{\mathrm{mid}}$ are
+    so $\Delta_O(w) - \Delta_E(w) = K/16$ identically for every $w \in \mathbb{R}$. Their unique roots $w_E, w_O$, signed switching width $W_{\mathrm{signed}}$, unsigned algebraic width $W$, and operating midpoint $w_{\mathrm{mid}}$ are
     \begin{align}
     \label{eq:roots_width_mid}
     w_E &= \frac{a + 6b + 9c}{16a}, \qquad w_O = \frac{3a + 2b + 11c}{16a}, \\
     W_{\mathrm{signed}} &\equiv w_O - w_E = \frac{K}{8a}, \quad W \equiv |W_{\mathrm{signed}}| = \frac{|K|}{8a}, \\
     w_{\mathrm{mid}} &\equiv \frac{w_E + w_O}{2} = \frac{a + 2b + 5c}{8a}.
     \end{align}
-    Under uniform positive utility rescaling $u \mapsto \alpha u$ ($\alpha > 0$), $K$ is degree-$1$ homogeneous whereas $W_{\mathrm{signed}}$, $W$, and $w_{\mathrm{mid}}$ are strictly degree-$0$ homogeneous (scale-invariant). Whenever the additional domain condition $u_1 > 10^{-12}$ holds, the normalized third-order curvature $\kappa_3 \equiv K/u_1$ is well-defined and satisfies $W_{\mathrm{signed}} = (u_1/u_{[1]})(\kappa_3/8)$, reducing to $W = W_{\mathrm{signed}} = \kappa_3/8$ under singleton symmetry ($u_{[1]}=u_{[2]}=u_{[4]}>10^{-12}$) and $K > 0$.
-    \item \textbf{Centered finite-horizon gain (Blackwell--Le Cam specialization):} At $w = w_{\mathrm{mid}}$, $\Delta_O(w_{\mathrm{mid}}) = -\Delta_E(w_{\mathrm{mid}}) = K/32$. For any history summary $\mathcal{S}(\mathcal{H})$ over $H$ i.i.d.\ blocks inducing laws $(P_{E,\mathcal{S}}^{(H)}, P_{O,\mathcal{S}}^{(H)})$, the Bayes-optimal gain over the best static action is
+    Under uniform positive utility rescaling $u \mapsto \alpha u$ ($\alpha > 0$), $K$ is degree-$1$ homogeneous whereas $W_{\mathrm{signed}}$, $W$, and $w_{\mathrm{mid}}$ are strictly degree-$0$ homogeneous. Whenever the additional domain condition $u_1 > 10^{-12}$ holds, $\kappa_3 \equiv K/u_1$ satisfies $W_{\mathrm{signed}} = (u_1/u_{[1]})(\kappa_3/8)$, reducing to $W = W_{\mathrm{signed}} = \kappa_3/8$ under singleton symmetry ($u_{[1]}=u_{[2]}=u_{[4]}>10^{-12}$) and $K > 0$. Under the physical restriction $w > 0$ (Section~\ref{sec:model_views}), the positive-weight feasible switching interval is $(\min(w_E,w_O),\max(w_E,w_O))\cap (0,\infty)$ (which can be empty for arbitrary real-valued utilities with negative roots, although all $231$ valid \texttt{R53} geometries have positive roots).
+    \item \textbf{Centered finite-horizon gain (Blackwell--Le Cam specialization):} At $w = w_{\mathrm{mid}}$, $\Delta_O(w_{\mathrm{mid}}) = -\Delta_E(w_{\mathrm{mid}}) = K/32$. For any history summary $\mathcal{S}(\mathcal{H})$ over $H$ i.i.d.\ blocks inducing laws $(P_{E,\mathcal{S}}^{(H)}, P_{O,\mathcal{S}}^{(H)})$, the Bayes-optimal gain over the population-optimal static action (distinct from mismatched \texttt{Static(dev)} under evaluation drift) is
     \begin{align}
     \label{eq:centered_gain}
-    G_{\mathcal{S}}^*(H) &\equiv U_{\mathcal{S}}^*(H; w_{\mathrm{mid}}) - U_{\mathrm{Static}}(w_{\mathrm{mid}}) \nonumber \\
+    G_{\mathcal{S}}^*(H) &\equiv U_{\mathcal{S}}^*(H; w_{\mathrm{mid}}) - U_{\mathrm{Static}}^*(w_{\mathrm{mid}}) \nonumber \\
     &= \frac{|K|}{64}\,\TV\!\left(P_{E,\mathcal{S}}^{(H)}, P_{O,\mathcal{S}}^{(H)}\right),
     \end{align}
-    with genie upper bound $G_{\mathrm{Oracle}}^* = |K|/64$.
-    \item \textbf{Off-midpoint triangle and Bayes tilting:} For arbitrary $w \in \mathbb{R}$,
+    with evaluation-law genie upper bound $G_{\mathrm{Genie}}^* = |K|/64$. (At $H=16$, exact midpoint ties occur with probability $1.6951\%$ for \texttt{Full}, $7.4757\%$ for $D$, and $3.2982\%$ for \texttt{Six}; ties leave matched Bayes value invariant but can affect realized utility under development-to-evaluation drift.)
+    \item \textbf{Off-midpoint triangle, Bayes tilting, and finite-horizon operational band:} For arbitrary $w \in \mathbb{R}$,
     \begin{equation}
     \label{eq:off_mid_oracle}
-    G_{\mathrm{Oracle}}(w) = \max\!\left(0,\; \frac{|K|}{64} - \frac{a}{4}\,|w - w_{\mathrm{mid}}|\right).
+    G_{\mathrm{Genie}}(w) = \max\!\left(0,\; \frac{|K|}{64} - \frac{a}{4}\,|w - w_{\mathrm{mid}}|\right).
     \end{equation}
-    Outside the open switching band $(\min(w_E,w_O), \max(w_E,w_O))$, $\Delta_E(w)$ and $\Delta_O(w)$ share the same sign (or one vanishes at the boundary), so even an oracle gains zero over a fixed action. On the strictly interior nondegenerate off-midpoint region $w \in (\min(w_E,w_O), \max(w_E,w_O)) \setminus \{w_{\mathrm{mid}}\}$, the Bayes-optimal decision rule tilts its likelihood-ratio threshold away from unity to
+    Outside the open algebraic band $(\min(w_E,w_O), \max(w_E,w_O))$, $\Delta_E(w)$ and $\Delta_O(w)$ share the same sign (or one vanishes at the boundary), so even a genie gains zero over a fixed action. On the interior off-midpoint region $w \in (\min(w_E,w_O), \max(w_E,w_O)) \setminus \{w_{\mathrm{mid}}\}$, the Bayes-optimal rule tilts its likelihood-ratio threshold away from unity to
     \begin{equation}
     \label{eq:tilted_threshold}
     \frac{P_O(\mathcal{S})}{P_E(\mathcal{S})} \;\underset{\AAB}{\overset{\AAA}{\gtrless}}\; \tau(w) \equiv \frac{|\Delta_E(w)|}{|\Delta_O(w)|} \neq 1 \quad (K > 0),
     \end{equation}
-    with inequalities reversed if $K < 0$.
+    with inequalities reversed if $K < 0$. Moreover, because the attainable likelihood-ratio extrema for both \texttt{Full} and $D$ over $H$ blocks are $3^{-H}$ and $3^H$, strictly positive finite-horizon Bayes adaptation gain over the best static action requires the strictly narrower \emph{finite-horizon operational band}
+    \begin{equation}
+    \label{eq:finite_h_band}
+    |w - w_{\mathrm{mid}}| \;<\; \frac{W}{2}\,\frac{3^H - 1}{3^H + 1} \qquad (K \neq 0).
+    \end{equation}
 \end{enumerate}
 \end{theorem}
 
@@ -76,7 +80,11 @@ U_d - U_{\AAB} &= \tfrac{1}{2}\sum_{s} \big(P_E(s)\Delta_E(w) + P_O(s)\Delta_O(w
 \end{align*}
 Maximizing pointwise over $d(s) \in \{0,1\}$ yields $U_{\mathcal{S}}^* - U_{\AAB} = \frac{1}{2}\sum_s [P_E(s)\Delta_E(w) + P_O(s)\Delta_O(w)]_+$. At $w = w_{\mathrm{mid}}$, $\Delta_O = -\Delta_E = \pm |K|/32$, so $[P_E\Delta_E + P_O\Delta_O]_+ = \frac{|K|}{32}[P_O - P_E]_+$ (or $[P_E - P_O]_+$ for $K<0$). Using the standard identity $\sum_s [P_O(s)-P_E(s)]_+ = \frac{1}{2}\sum_s |P_O(s)-P_E(s)| = \TV(P_E, P_O)$~\cite{blackwell1953equivalent,lecam1964sufficiency,vanrooyen2026beyond} gives $G_{\mathcal{S}}^*(H) = \frac{1}{2}\cdot\frac{|K|}{32}\,\TV = \frac{|K|}{64}\,\TV$, proving~\eqref{eq:centered_gain}. Setting $\TV = 1$ gives $G_{\mathrm{Oracle}}^* = |K|/64$.
 
-For general $w$, $\Delta_E(w) = -\frac{K}{32} - \frac{a}{2}(w-w_{\mathrm{mid}})$ and $\Delta_O(w) = +\frac{K}{32} - \frac{a}{2}(w-w_{\mathrm{mid}})$. The oracle gain over the best static action is $\frac{1}{2}\min(|\Delta_E(w)|, |\Delta_O(w)|)$ whenever $\Delta_E(w)\Delta_O(w) < 0$, and $0$ otherwise. Since $\min(|\pm \frac{K}{32} - \frac{a}{2}(w-w_{\mathrm{mid}})|) = \max(0, \frac{|K|}{32} - \frac{a}{2}|w-w_{\mathrm{mid}}|)$, multiplying by $1/2$ yields~\eqref{eq:off_mid_oracle}. Finally, $P_E(s)\Delta_E(w) + P_O(s)\Delta_O(w) \ge 0$ rearranges directly to~\eqref{eq:tilted_threshold} on the interior opposing-sign band.
+For general $w$, $\Delta_E(w) = -\frac{K}{32} - \frac{a}{2}(w-w_{\mathrm{mid}})$ and $\Delta_O(w) = +\frac{K}{32} - \frac{a}{2}(w-w_{\mathrm{mid}})$. Using the globally valid identity
+\[
+G_{\mathrm{Genie}}(w) = \frac{|\Delta_E(w)| + |\Delta_O(w)| - |\Delta_E(w) + \Delta_O(w)|}{4},
+\]
+and observing that $|\Delta_E + \Delta_O| = a|w-w_{\mathrm{mid}}|$ while $|\Delta_E| + |\Delta_O| = \max(|K|/16,\, a|w-w_{\mathrm{mid}}|)$, we obtain~\eqref{eq:off_mid_oracle} directly for all $w \in \mathbb{R}$. Rearranging $P_E(s)\Delta_E(w) + P_O(s)\Delta_O(w) \ge 0$ gives~\eqref{eq:tilted_threshold} on the interior opposing-sign band. Finally, strictly positive finite-horizon gain requires $\tau(w) \in (3^{-H}, 3^H)$; substituting $\tau(w) = \frac{|K|/32 \pm (a/2)(w-w_{\mathrm{mid}})}{|K|/32 \mp (a/2)(w-w_{\mathrm{mid}})}$ and solving yields~\eqref{eq:finite_h_band}.
 \end{proof}
 
 \subsection{Two-Mechanism Bifurcation Derivatives and Constrained Iso-$u_3$ Corollary}
@@ -123,26 +131,26 @@ Uniform proportional scaling $(a,b,c)\mapsto \alpha(a,b,c)$ ($\alpha>1$) is a ma
 \subsection{Finite-Horizon Exact 2D Sufficiency, 1D Retention, and the \texttt{Six} Local-CLT Ceiling}
 \label{sec:theory_thm3}
 
-\begin{theorem}[2D Sufficiency of $(D,E)$ and Non-Monotonic Local-CLT Limit of \texttt{Six}]
+\begin{theorem}[Minimal Sufficiency of $(D,E)$ and Non-Monotonic Local-CLT Limit of \texttt{Six}]
 \label{thm:horizon}
 Over $H$ i.i.d.\ blocks $\mathcal{H} = (M_1, \dots, M_H)$ generated under $P_E$ or $P_O$ in~\eqref{eq:pe_po}:
 \begin{enumerate}
-    \item \textbf{Minimal exact sufficiency:} The log-likelihood ratio depends on $\mathcal{H}$ solely through $(D, E) = (N_1 - N_2, N_3 - N_0)$ via $\LLR(\mathcal{H}) = D\ln 3 + E\ln(11/9)$, with weight ratio $\ln 3 / \ln(11/9) \approx 5.4747$. Hence $(D,E)$ is lossless for Bayes environment inference, whereas 1D $D$ is strictly lossy.
-    \item \textbf{Asymptotic ceiling of low-order marginals \texttt{Six}:} Let $g(M) = (X_1,X_2,X_3, X_1 X_2, X_1 X_3, X_2 X_3)^\top \in \{0,1\}^6$ and $S_H = \sum_{t=1}^H g(M_t)$. Although $\E_E[g(M)] = \E_O[g(M)] = (\frac{1}{2},\frac{1}{2},\frac{1}{2},\frac{3}{8},\frac{3}{8},\frac{3}{8})^\top$, the $6\times 6$ covariance matrices differ in the cross-block $\mathrm{Cov}_\theta(X_i, X_j X_k) = P_\theta(111) - 3/16$ ($\max|\Sigma_E - \Sigma_O| = 1/16$). Because the six nonzero mask vectors $\{g(m): m\in\{1,2,3,4,5,6\}\}$ form an integer unimodular basis ($\det = 1$) generating $\mathbb{Z}^6$ and both $\Sigma_E, \Sigma_O$ are strictly positive definite ($\lambda_{\min}(\Sigma_E) = 0.01433$, $\lambda_{\min}(\Sigma_O) = 0.02179$), the multivariate lattice local central limit theorem implies that as $H \to \infty$,
+    \item \textbf{Minimal exact sufficiency:} The log-likelihood ratio depends on $\mathcal{H}$ solely through $(D, E) = (N_1 - N_2, N_3 - N_0)$ via $\LLR(\mathcal{H}) = D\ln 3 + E\ln(11/9)$, with weight ratio $\ln 3 / \ln(11/9) \approx 5.4747$. Moreover, $(D,E)$ is a \emph{minimal} sufficient statistic spanning $(H+1)^2$ distinct likelihood-ratio states (any injective scalar encoding of $(D,E)$, such as $\LLR(\mathcal{H})$ itself, is likewise sufficient, whereas dropping $E$ into $D$ is strictly lossy).
+    \item \textbf{Asymptotic ceiling of low-order marginals \texttt{Six}:} Let $g(M) = (X_1,X_2,X_3, X_1 X_2, X_1 X_3, X_2 X_3)^\top \in \{0,1\}^6$ and $S_H = \sum_{t=1}^H g(M_t)$. Although $\E_E[g(M)] = \E_O[g(M)] = (\frac{1}{2},\frac{1}{2},\frac{1}{2},\frac{3}{8},\frac{3}{8},\frac{3}{8})^\top$, the $6\times 6$ covariance matrices differ both in the cross-block $\mathrm{Cov}_\theta(X_i, X_j X_k) = P_\theta(111) - 3/16$ and among distinct pair-product coordinates ($\max|\Sigma_E - \Sigma_O| = 1/16$). Because the six selected nonzero mask vectors $\{g(m): m\in\{1,2,3,4,5,6\}\}$ (among the seven nonzero masks) generate $\mathbb{Z}^6$ with unimodular determinant $|\det| = 1$ and both $\Sigma_E, \Sigma_O$ are strictly positive definite ($\lambda_{\min}(\Sigma_E) = 0.01433$, $\lambda_{\min}(\Sigma_O) = 0.02179$), the multivariate lattice local central limit theorem~\cite{bhattacharya1976normal} implies that as $H \to \infty$,
     \begin{align}
     \label{eq:six_limit}
     &\lim_{H\to\infty} \TV\!\left(P_{E,\mathrm{Six}}^{(H)}, P_{O,\mathrm{Six}}^{(H)}\right) \nonumber \\
     &\qquad = \TV\!\bigl(\mathcal{N}(0,\Sigma_E), \mathcal{N}(0,\Sigma_O)\bigr) \approx 0.514901,
     \end{align}
-    capping asymptotic Bayes state-identification accuracy at $\frac{1}{2}(1 + \TV_\infty) = 75.7450\%$ (evaluated via deterministic Gil--Pelaez characteristic-function inversion).
+    capping asymptotic Bayes state-identification accuracy at $\frac{1}{2}(1 + \TV_\infty) = 75.7450\%$ (evaluated via deterministic Gil--Pelaez characteristic-function inversion~\cite{gilpelaez1951note}).
 \end{enumerate}
 \end{theorem}
 
 \begin{proof}
-For each block, $P_O(m)/P_E(m)$ equals $9/11$ for $m=0$, $3$ for $|m|=1$, $1/3$ for $|m|=2$, and $11/9$ for $m=7$; multiplying across $H$ independent blocks gives $\prod_t P_O(M_t)/P_E(M_t) = 3^{N_1-N_2}(11/9)^{N_3-N_0}$, proving minimal sufficiency of $(D,E)$ by the Fisher--Neyman factorization criterion. For part~(2), the standardized sum $Z_H = (S_H - H\mu)/\sqrt{H}$ lives on the full integer lattice $\mathbb{Z}^6$ because the $6\times 6$ matrix whose rows are $g(1), g(2), g(4), g(3), g(5), g(6)$ is block-triangular with unit diagonal ($\det=1$). Positive definiteness of $\Sigma_E$ and $\Sigma_O$ ensures nondegenerate six-dimensional Gaussian local-CLT limits $\mathcal{N}(0,\Sigma_E)$ and $\mathcal{N}(0,\Sigma_O)$ whose pointwise density ratio converges uniformly on compacta, giving~\eqref{eq:six_limit} by Scheff\'e's lemma.
+For each block, $P_O(m)/P_E(m)$ equals $9/11$ for $m=0$, $3$ for $|m|=1$, $1/3$ for $|m|=2$, and $11/9$ for $m=7$, giving $\prod_t P_O(M_t)/P_E(M_t) = 3^D(11/9)^E$ and establishing sufficiency of $(D,E)$ by Fisher--Neyman factorization. Minimality follows from unique prime factorization: two histories share the same likelihood ratio iff $3^{\Delta D}(11/9)^{\Delta E} = 3^{\Delta D - 2\Delta E}11^{\Delta E} = 1$, forcing $\Delta E = 0$ and hence $\Delta D = 0$. Part~(2) is proved in Appendix~\ref{app:thm3_proof} via piecewise-constant $6\text{D}$ lattice-cell densities $q_{\theta,H}$ anchored on $(\mathbb{Z}^6 - H\mu)/\sqrt{H}$ combined with the multivariate lattice local CLT~\cite{bhattacharya1976normal} and Scheff\'e's lemma.
 \end{proof}
 
-Table~\ref{tab:horizons} reports exact arbitrary-precision integer enumerations across 20 horizons (\texttt{R44-C1} and \texttt{R53-C1 v2}). Two sharp phenomena stand out. First, because finite-sample skewness initially adds discriminative power beyond the zero-mean covariance difference, \texttt{Six} is \emph{non-monotonic}: across all integers $H \in \{1,\dots,16\}$, it peaks at $H=9$ ($\TV = 0.575187$, state ID $78.76\%$, dipping at $H=10$ and ticking up at $H=11$), declines to $0.563393$ at $H=16$ ($194{,}769$ reachable states) and $0.537876$ at $H=32$ ($8{,}656{,}417$ states, \texttt{R44} exact audit), and descends toward the local-CLT asymptotic limit $\TV_\infty = 0.514901$ ($75.75\%$)---which is an asymptotic limit, not a finite-horizon upper bound. Second, although 1D $D = N_1 - N_2$ trails \texttt{Six} at very short horizons ($H=1\dots 5$), $D$ has a nonzero mean shift ($\E_O[D/H] - \E_E[D/H] = +3/8$) so its error decays exponentially: at $H=16$, $6$-bit $D$ ($33$ states) retains $97.49\%$ of full-history $\TV$ ($98.89\%$ at $H=32$, $99.75\%$ at $H=64$), whereas $E = N_3 - N_0$ alone retains only $30.39\%$ at $H=16$. (For transparency, two early heuristic design expectations in \texttt{R53} failed exact enumeration: $D/\mathrm{Full} > 96\%$ failed at $H=4$ [$92.78\%$] and $H=8$ [$95.58\%$], and $E/\mathrm{Full} < 30\%$ failed at $H=16$ [$30.39\%$].)
+Table~\ref{tab:horizons} reports exact arbitrary-precision integer enumerations across 20 horizons (\texttt{R44-C1} and \texttt{R53-C1 v2}). Two sharp phenomena stand out. First, exact enumeration establishes that \texttt{Six} is \emph{non-monotonic}: across the enumerated grid $H \in \{1,\dots,16\}$, it peaks at $H=9$ ($\TV = 0.575187$, state ID $78.76\%$, dipping at $H=10$ and ticking up at $H=11$), declines to $0.563393$ at $H=16$ ($194{,}769$ reachable states) and $0.537876$ at $H=32$ ($8{,}656{,}417$ states, \texttt{R44} exact audit), and converges to the local-CLT asymptotic limit $\TV_\infty = 0.514901$ ($75.75\%$)---which is an asymptotic limit, not a finite-horizon upper bound. Second, although 1D $D = N_1 - N_2$ trails \texttt{Six} at very short horizons ($H=1\dots 5$), $D$ has a nonzero mean shift ($\E_O[D/H] - \E_E[D/H] = +3/8$) so its error decays exponentially: at $H=16$, $6$-bit $D$ ($33$ states) retains $97.49\%$ of full-history $\TV$ ($98.89\%$ at $H=32$, $99.75\%$ at $H=64$), whereas $E = N_3 - N_0$ alone retains only $30.39\%$ at $H=16$. (For transparency, two early heuristic design expectations in \texttt{R53} failed exact enumeration: $D/\mathrm{Full} > 96\%$ failed at $H=4$ [$92.78\%$] and $H=8$ [$95.58\%$], and $E/\mathrm{Full} < 30\%$ failed at $H=16$ [$30.39\%$].)
 
 \begin{table}[!t]
 \centering

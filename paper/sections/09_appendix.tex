@@ -9,44 +9,66 @@ Under view pair $110$ with auxiliary packet $B$ carried in slot $3$ (mask bit $0
 \Delta U(011;w) &= (u_{011} - u_{010}) - w\,u_{[1]}, \nonumber\\
 \Delta U(111;w) &= (u_{111} - u_{110}) - w\,u_{[1]}. \label{eq:app_mask_diffs}
 \end{align}
-Let $a = u_{[1]} \equiv u_{001}$, $b = \tfrac{1}{2}[(u_{101}-u_{100}) + (u_{011}-u_{010})]$, and $c = u_{111}-u_{110}$, so that the third-order finite difference is $K = a - 2b + c$. Under the matched-1st/2nd-moment distributions $P_E$ and $P_O$ of Section~\ref{sec:model}:
+Let $a = u_{[1]} \equiv u_{001}$, $b = \tfrac{1}{2}[(u_{101}-u_{100}) + (u_{011}-u_{010})]$, and $c = u_{111}-u_{110}$, so that $K = a - 2b + c$. Under the normalized matched-1st/2nd-moment distributions $P_E$ and $P_O$ of~\eqref{eq:pe_po}:
 \begin{align}
-P_E:&\quad P(000)=\tfrac{9}{32},\; P(001)=P(010)=P(100)=\tfrac{1}{32}, \nonumber\\
+P_E:&\quad P(000)=\tfrac{11}{32},\; P(001)=P(010)=P(100)=\tfrac{1}{32}, \nonumber\\
     &\quad P(011)=P(101)=P(110)=\tfrac{3}{32},\; P(111)=\tfrac{9}{32}; \\
-P_O:&\quad P(000)=\tfrac{7}{32},\; P(001)=P(010)=P(100)=\tfrac{3}{32}, \nonumber\\
+P_O:&\quad P(000)=\tfrac{9}{32},\; P(001)=P(010)=P(100)=\tfrac{3}{32}, \nonumber\\
     &\quad P(011)=P(101)=P(110)=\tfrac{1}{32},\; P(111)=\tfrac{11}{32}.
 \end{align}
-Moment verification is direct: $P_E(m_3=1) = \tfrac{1+3+3+9}{32} = \tfrac{1}{2} = \tfrac{3+1+1+11}{32} = P_O(m_3=1)$; pairwise $P_E(m_1=m_3=1) = \tfrac{3+9}{32} = \tfrac{3}{8} = \tfrac{1+11}{32} = P_O(m_1=m_3=1)$; and triple $P_O(111)-P_E(111) = \tfrac{11-9}{32} = +\tfrac{1}{16}$. Substituting these exact weights into \eqref{eq:app_mask_diffs} yields:
+Direct normalization and moment checks confirm: $\sum_m P_E(m) = \tfrac{11+3(1)+3(3)+9}{32} = \tfrac{32}{32} = 1$, $\sum_m P_O(m) = \tfrac{9+3(3)+3(1)+11}{32} = \tfrac{32}{32} = 1$; single-packet $P_E(m_3=1) = \tfrac{1+3+3+9}{32} = \tfrac{1}{2} = \tfrac{3+1+1+11}{32} = P_O(m_3=1)$; pairwise $P_E(m_1=m_3=1) = \tfrac{3+9}{32} = \tfrac{3}{8} = \tfrac{1+11}{32} = P_O(m_1=m_3=1)$; and triple $P_O(111)-P_E(111) = +\tfrac{1}{16}$. Substituting these weights into \eqref{eq:app_mask_diffs} yields:
 \begin{align}
 \E_E[\Delta U(w)] &= \frac{a + 6b + 9c}{32} - \frac{a}{2}w, \label{eq:app_ee_exact}\\
 \E_O[\Delta U(w)] &= \frac{3a + 2b + 11c}{32} - \frac{a}{2}w, \label{eq:app_eo_exact}
 \end{align}
-whose difference is independent of $w$ and equals $\E_O[\Delta U(w)] - \E_E[\Delta U(w)] = \frac{2a - 4b + 2c}{32} = \frac{K}{16}$. Setting \eqref{eq:app_ee_exact}--\eqref{eq:app_eo_exact} to zero gives:
+whose difference is independent of $w$ and equals $\E_O[\Delta U(w)] - \E_E[\Delta U(w)] = \frac{2a - 4b + 2c}{32} = \frac{K}{16}$. Setting \eqref{eq:app_ee_exact}--\eqref{eq:app_eo_exact} to zero for $a > 0$ gives:
 \begin{align}
 w_E &= \frac{a + 6b + 9c}{16a}, \qquad w_O = \frac{3a + 2b + 11c}{16a}, \\
 W_{\mathrm{signed}} &\equiv w_O - w_E = \frac{2a - 4b + 2c}{16a} = \frac{K}{8a}, \\
 W &\equiv |W_{\mathrm{signed}}| = \frac{|K|}{8a}, \\
 w_{\mathrm{mid}} &\equiv \frac{w_E + w_O}{2} = \frac{4a + 8b + 20c}{32a} = \frac{a + 2b + 5c}{8a}.
 \end{align}
-Evaluating \eqref{eq:app_ee_exact}--\eqref{eq:app_eo_exact} at $w = w_{\mathrm{mid}}$ gives symmetric opposite regrets $\E_O[\Delta U(w_{\mathrm{mid}})] = -\E_E[\Delta U(w_{\mathrm{mid}})] = K/32$. Therefore, under equal prior $\pi(E)=\pi(O)=1/2$, any policy with summary statistic $\mathcal{S}$ achieves exact expected gain over static selection equal to
+Evaluating \eqref{eq:app_ee_exact}--\eqref{eq:app_eo_exact} at $w = w_{\mathrm{mid}}$ gives symmetric opposite regrets $\E_O[\Delta U(w_{\mathrm{mid}})] = -\E_E[\Delta U(w_{\mathrm{mid}})] = K/32$. Under equal prior $\pi(E)=\pi(O)=1/2$ and conditional independence of $M_{H+1}$ from $\mathcal{H}$ given persistent $\theta$, any \emph{Bayes-optimal} policy conditioned on summary statistic $\mathcal{S}$ achieves exact expected gain over the population-optimal static action equal to
 \begin{equation}
 G_{\mathcal{S}}^*(H) = \frac{1}{2}\left|\frac{K}{32}\right|\TV\!\bigl(P_O^{\mathcal{S}}, P_E^{\mathcal{S}}\bigr) = \frac{|K|}{64}\,\TV_H(\mathcal{S}).
 \end{equation}
-For general $w = w_{\mathrm{mid}} + \delta$ inside the switching band ($|\delta| < W/2$), the asymmetric regrets are $r_O = \frac{|K|}{32} - \frac{a}{2}\sgn(K)\delta$ and $r_E = \frac{|K|}{32} + \frac{a}{2}\sgn(K)\delta$, yielding the tilted Bayes threshold $\Lambda^*(w) = r_E / r_O$ and optimal gain $\frac{1}{2}\sum_s \max(r_O P_O(s), r_E P_E(s)) - \frac{1}{2}\max(r_O, r_E)$.
+For general $w = w_{\mathrm{mid}} + \delta$ inside the algebraic switching band ($|\delta| < W/2$), the asymmetric regrets are $r_O = \frac{|K|}{32} - \frac{a}{2}\sgn(K)\delta$ and $r_E = \frac{|K|}{32} + \frac{a}{2}\sgn(K)\delta$, yielding the tilted Bayes threshold $\tau(w) = r_E / r_O$ and optimal gain $\frac{1}{2}\sum_s \max(r_O P_O(s), r_E P_E(s)) - \frac{1}{2}\max(r_O, r_E)$. Because the attainable likelihood-ratio extrema for \texttt{Full} and $D$ over $H$ blocks are $3^{\pm H}$, strictly positive finite-horizon adaptation gain requires $\tau(w) \in (3^{-H}, 3^H)$, which simplifies identically to $|w - w_{\mathrm{mid}}| < \frac{W}{2}\frac{3^H - 1}{3^H + 1}$.
 
 \subsection{Exact Perturbation Identities for Intervention \texttt{2B} (\texttt{Exact-Iso-1V})}
-When two receivers share bit-exact single-view utilities and calibration ($\delta a = 0$) while differing only on $|S|\ge 2$ arrivals ($\delta b = b_2 - b_1$, $\delta c = c_2 - c_1$), the formulas above are linear in $(b,c)$ at fixed $a$, giving exact finite-difference (not merely infinitesimal) identities:
+When two receivers share identical single-view utilities and calibration ($\delta a = 0$) while differing only on $|S|\ge 2$ arrivals ($\delta b = b_2 - b_1$, $\delta c = c_2 - c_1$), the formulas above are linear in $(b,c)$ at fixed $a$, giving exact finite-difference (not merely infinitesimal) identities:
 \begin{align}
 \delta K &= -2\,\delta b + \delta c, \label{eq:app_2b_k}\\
 \delta W_{\mathrm{signed}} &= \frac{\delta K}{8a} = \frac{-2\,\delta b + \delta c}{8a}, \label{eq:app_2b_w}\\
 \delta w_{\mathrm{mid}} &= \frac{2\,\delta b + 5\,\delta c}{8a}. \label{eq:app_2b_m}
 \end{align}
-Table~\ref{tab:app_r2b} verifies \eqref{eq:app_2b_k}--\eqref{eq:app_2b_m} on all eight neural \texttt{2B} pairs on \texttt{OBJECTRON-DEV-CALIB} to IEEE-754 double precision ($\le 2.34\times 10^{-17}$).
+Table~\ref{tab:app_r2b} verifies \eqref{eq:app_2b_k}--\eqref{eq:app_2b_m} on all eight neural \texttt{2B} pairs on \texttt{OBJECTRON-DEV-CALIB} to IEEE-754 double-precision consistency ($\le 2.35\times 10^{-17}$).
+
+\subsection{Minimal Sufficiency of $(D,E)$ and Lattice-Cell-Density Proof of Theorem~\ref{thm:horizon}}
+\label{app:thm3_proof}
+\noindent\textbf{Minimal Sufficiency.} From~\eqref{eq:pe_po}, the blockwise likelihood ratio $P_O(m)/P_E(m)$ takes values $9/11$ ($m=0$), $3$ ($|m|=1$), $1/3$ ($|m|=2$), and $11/9$ ($m=7$). Multiplying over $H$ i.i.d.\ blocks yields $P_O(\mathcal{H})/P_E(\mathcal{H}) = 3^D(11/9)^E$. Two histories with counts $(D_1,E_1)$ and $(D_2,E_2)$ produce identical likelihood ratios iff $3^{\Delta D}(11/9)^{\Delta E} = 3^{\Delta D - 2\Delta E}11^{\Delta E} = 1$, where $\Delta D = D_1 - D_2$ and $\Delta E = E_1 - E_2$. By unique prime factorization in $\mathbb{Z}$, $\Delta E = 0$ and consequently $\Delta D = 0$. Hence the level sets of the likelihood ratio coincide exactly with the $(H+1)^2$ reachable integer pairs $(D,E)$, establishing minimal sufficiency.
+
+\noindent\textbf{Lattice-to-Continuous Total-Variation Convergence for \texttt{Six}.}
+Let $S_H = \sum_{t=1}^H g(M_t) \in \mathbb{Z}^6$ where $g(M) = (X_1,X_2,X_3,X_1X_2,X_1X_3,X_2X_3)^\top$, $\mu = \E_E[g(M)] = \E_O[g(M)] = (\frac{1}{2},\frac{1}{2},\frac{1}{2},\frac{3}{8},\frac{3}{8},\frac{3}{8})^\top$, and $\Sigma_\theta = \mathrm{Cov}_\theta(g(M)) \succ 0$ ($\lambda_{\min}(\Sigma_E)=0.01433$, $\lambda_{\min}(\Sigma_O)=0.02179$). Seven of the eight masks have nonzero $g(m)$; selecting the six vectors $\{g(m): m\in\{1,2,3,4,5,6\}\}$ yields a $6\times 6$ integer matrix with $|\det| = 1$ (block-triangular up to column permutation), so $S_H$ spans the minimal lattice $\mathbb{Z}^6$ (unit cell volume $1$), and the standardized vector $Z_H = (S_H - H\mu)/\sqrt{H}$ lives on the shifted lattice $\mathcal{L}_H = (\mathbb{Z}^6 - H\mu)/\sqrt{H}$ of cell volume $H^{-3}$.
+
+To bridge discrete and continuous total variation cleanly without invoking mutual singularity, partition $\mathbb{R}^6$ into disjoint cubes $C_{H,s} = (s - H\mu)/\sqrt{H} + [-\frac{1}{2\sqrt{H}}, \frac{1}{2\sqrt{H}})^6$ ($s \in \mathbb{Z}^6$) of Lebesgue volume $H^{-3}$, and define piecewise-constant Lebesgue densities
+\begin{equation}
+q_{\theta,H}(x) \equiv H^3\,P_\theta(S_H = s) \quad \text{for } x \in C_{H,s}, \quad \theta \in \{E,O\}.
+\end{equation}
+Because both laws share the identical partition $\{C_{H,s}\}$, $\int_{\mathbb{R}^6} q_{\theta,H}(x)\,dx = \sum_{s\in\mathbb{Z}^6} P_\theta(S_H=s) = 1$, and exact discrete total variation equals the continuous $L^1$ integral:
+\begin{equation}
+\TV\!\left(P_{E,\mathrm{Six}}^{(H)}, P_{O,\mathrm{Six}}^{(H)}\right) = \frac{1}{2}\int_{\mathbb{R}^6} \bigl|q_{E,H}(x) - q_{O,H}(x)\bigr|\,dx.
+\end{equation}
+By the multivariate lattice local central limit theorem~\cite[Ch.~5]{bhattacharya1976normal}, for every $x \in \mathbb{R}^6$, $q_{\theta,H}(x) \to \phi_{\Sigma_\theta}(x)$ pointwise (and uniformly on compacta), where $\phi_{\Sigma_\theta}$ is the $\mathcal{N}(0,\Sigma_\theta)$ density. Since $q_{\theta,H} \ge 0$ and $\int q_{\theta,H} = \int \phi_{\Sigma_\theta} = 1$, Scheff\'e's lemma implies $q_{\theta,H} \to \phi_{\Sigma_\theta}$ in $L^1(\mathbb{R}^6)$ for both $\theta \in \{E,O\}$, whence
+\begin{align}
+\lim_{H\to\infty}\TV\!\left(P_{E,\mathrm{Six}}^{(H)}, P_{O,\mathrm{Six}}^{(H)}\right) &= \frac{1}{2}\int_{\mathbb{R}^6}\bigl|\phi_{\Sigma_E}(x) - \phi_{\Sigma_O}(x)\bigr|\,dx \nonumber \\
+&\approx 0.514901,
+\end{align}
+evaluated deterministically via Gil--Pelaez inversion~\cite{gilpelaez1951note} of the quadratic-form log-likelihood ratio between $\mathcal{N}(0,\Sigma_E)$ and $\mathcal{N}(0,\Sigma_O)$.
 
 \section{Complete Secondary Tables: Clean-Scene Saturation, Common-Weight Grids, and Exact-Iso-1V Residuals}
 \label{app:secondary_tables}
 
-Table~\ref{tab:app_natural} documents complete \texttt{Objectron-Natural} clean-scene saturation diagnostics across all $20$ receiver-backbone arms on \texttt{OBJECTRON-DEV-CALIB} ($N=100$). Table~\ref{tab:app_obj_common_w} reports the full eight-point common operating-weight grids on \texttt{Objectron-L2} DEV, highlighting the exact local reversals at $w=0.30$ (\texttt{R2A}) and $w=0.25$ (\texttt{DINOv2-B} \texttt{R1}). Table~\ref{tab:app_r2b} reports exact \texttt{2B} \texttt{Exact-Iso-1V} residuals.
+Table~\ref{tab:app_natural} documents complete \texttt{Objectron-Natural} clean-scene saturation diagnostics across all $20$ receiver-backbone arms on \texttt{OBJECTRON-DEV-CALIB} ($N=100$). Table~\ref{tab:app_obj_common_w} reports the full eight-point common operating-weight grids on \texttt{Objectron-L2} DEV (including all zero-shot CIs, conditional on development selection), highlighting point-estimate reversals at $w=0.30$ (\texttt{R2A}) and $w=0.25$ (\texttt{DINOv2-B} \texttt{R1}). Table~\ref{tab:app_r2b} reports exact singleton-sharing \texttt{2B} perturbation residuals.
 
 \begin{table*}[!t]
 \centering
@@ -89,10 +111,10 @@ Table~\ref{tab:app_natural} documents complete \texttt{Objectron-Natural} clean-
 
 \begin{table*}[!t]
 \centering
-\caption{Appendix Table: Eight-Point Common Operating-Weight Grid on \texttt{OBJECTRON-DEV-CALIB} (\texttt{Objectron-L2}, $N=100$, $\Delta(\mathrm{Full}-\mathrm{Six})$ in $\mathrm{mnat}$ with Paired Bootstrap $95\%$ CIs; Strictly Development Evidence)}
+\caption{Appendix Table: Eight-Point Common Operating-Weight Grid on \texttt{OBJECTRON-DEV-CALIB} (\texttt{Objectron-L2}, $N=100$, $\Delta(\mathrm{Full}-\mathrm{Six})$ in $\mathrm{mnat}$ with Paired Bootstrap $95\%$ CIs Conditional on DEV Selection; Strictly Development Evidence)}
 \label{tab:app_obj_common_w}
 \scriptsize
-\setlength{\tabcolsep}{3.0pt}
+\setlength{\tabcolsep}{2.4pt}
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{@{}crrrrrr@{}}
 \toprule
@@ -101,10 +123,10 @@ Table~\ref{tab:app_natural} documents complete \texttt{Objectron-Natural} clean-
  & \textbf{R1 (\texttt{LA\_OBJ}$-$\texttt{QG\_OBJ})} & \textbf{R2A (\texttt{AllView}$-$\texttt{MVOnly})} & \textbf{ZS (\texttt{LA\_COIL}$-$\texttt{QG\_COIL})} & \textbf{R1 (\texttt{LA\_OBJ}$-$\texttt{QG\_OBJ})} & \textbf{R2A (\texttt{AllView}$-$\texttt{MVOnly})} & \textbf{ZS (\texttt{LA\_COIL}$-$\texttt{QG\_COIL})} \\
 \midrule
 $0.10$ & $0.000$ & $0.000$ & $0.000$ & $0.000$ & $0.000$ & $0.000$ \\
-$0.15$ & $+2.426\,[-3.77,+8.57]$ & $+4.620\,[+0.48,+8.58]$ & $-4.564$ & $0.000$ & $0.000$ & $0.000$ \\
-$0.18$ & $+3.294\,[+1.93,+4.75]$ & $\mathbf{+9.099\,[+7.75,+10.42]}$ & $-2.490$ & $+0.243\,[-4.82,+5.41]$ & $+0.021\,[-2.27,+2.29]$ & $-2.844$ \\
-$0.20$ & $+2.570\,[-1.54,+7.05]$ & $+7.764\,[+6.14,+9.50]$ & $-0.071$ & $+4.390\,[-0.37,+9.19]$ & $+4.049\,[-0.20,+8.29]$ & $-5.381$ \\
-$0.25$ & $0.000$ & $0.000$ & $0.000$ & $\mathbf{-1.092\,[-5.43,+3.13]}$ & $+3.693\,[+0.36,+7.00]$ & $+2.205$ \\
+$0.15$ & $+2.426\,[-3.77,+8.57]$ & $+4.620\,[+0.48,+8.58]$ & $-4.564\,[-8.06,-1.01]$ & $0.000$ & $0.000$ & $0.000$ \\
+$0.18$ & $+3.294\,[+1.93,+4.75]$ & $\mathbf{+9.099\,[+7.75,+10.42]}$ & $-2.490\,[-4.58,-0.40]$ & $+0.243\,[-4.82,+5.41]$ & $+0.021\,[-2.27,+2.29]$ & $-2.844\,[-8.39,+2.56]$ \\
+$0.20$ & $+2.570\,[-1.54,+7.05]$ & $+7.764\,[+6.14,+9.50]$ & $-0.071\,[-3.52,+3.23]$ & $+4.390\,[-0.37,+9.19]$ & $+4.049\,[-0.20,+8.29]$ & $-5.381\,[-8.46,-2.34]$ \\
+$0.25$ & $0.000$ & $0.000$ & $0.000$ & $\mathbf{-1.092\,[-5.43,+3.13]}$ & $+3.693\,[+0.36,+7.00]$ & $+2.205\,[-2.40,+6.88]$ \\
 $0.30$ & $0.000$ & $\mathbf{-0.741\,[-6.06,+4.77]}$ & $0.000$ & $0.000$ & $\mathbf{-0.492\,[-6.80,+5.86]}$ & $0.000$ \\
 $0.34$ & $0.000$ & $0.000$ & $0.000$ & $0.000$ & $0.000$ & $0.000$ \\
 $0.40$ & $0.000$ & $0.000$ & $0.000$ & $0.000$ & $0.000$ & $0.000$ \\
@@ -115,7 +137,7 @@ $0.40$ & $0.000$ & $0.000$ & $0.000$ & $0.000$ & $0.000$ & $0.000$ \\
 
 \begin{table*}[!t]
 \centering
-\caption{Appendix Table: Exact-Iso-1V (\texttt{2B}) Algebraic Perturbation Verification Against \texttt{R2B\_Fix1V\_FA} (\texttt{OBJECTRON-DEV-CALIB}, $N=100$; $\max|\Delta\mathrm{Acc}_1|=0.0$, $\max|\Delta u_1|=0.0$ Across All 8 Pairs)}
+\caption{Appendix Table: Exact Singleton-Sharing (\texttt{2B}) Algebraic Consistency Against \texttt{R2B\_Fix1V\_FA} (\texttt{OBJECTRON-DEV-CALIB}, $N=100$; Bit-Exact $\max|\Delta\mathrm{Acc}_1|=0.0$, $\max|\Delta u_1|=0.0$ Across All 4,800 Singleton Comparisons)}
 \label{tab:app_r2b}
 \scriptsize
 \setlength{\tabcolsep}{3.0pt}
@@ -140,36 +162,38 @@ $0.40$ & $0.000$ & $0.000$ & $0.000$ & $0.000$ & $0.000$ & $0.000$ \\
 \section{Reproducibility Manifest, Cryptographic SHA-256 Registry, and GPU Custody Ledger}
 \label{app:custody}
 
-Every numerical claim in this manuscript is auditable on CPU ($0.0\,\mathrm{GPU\text{-}min}$) directly from committed repository artifacts in branch \texttt{explore/semcom-lead-20261227}. Table~\ref{tab:app_registry} records the binding cryptographic SHA-256 digests and exact reconciled GPU ledger under authorization \texttt{C-R53-VERIFY-01} ($60.0000\,\mathrm{A800\ GPU\text{-}min}$ cap; prior rolling window \texttt{R1}--\texttt{R53} separately locked at $359.9268/360.0000\,\mathrm{GPU\text{-}min}$).
+We distinguish two levels of reproducibility in \texttt{paper/README\_REPRODUCE.md}: (i)~\emph{public CPU numerical replay} (\texttt{paper/reproduce\_public\_tables.py}, $0.0\,\mathrm{GPU\text{-}min}$), which reproduces all $300$ gross \texttt{ALOI} contrasts, primary/secondary endpoints, \texttt{Objectron} DEV tables, and \texttt{R44} baselines strictly from committed public artifacts in \texttt{explore/semcom-lead-20261227} without private bundles or weights; and (ii)~\emph{private-artifact custody verification}, which additionally checks locally retained model weights, raw frozen decision bundles, and historical attempt locks. Table~\ref{tab:app_registry} records the binding SHA-256 digests and exact reconciled \texttt{C-R53-VERIFY-01} GPU ledger ($60.0000\,\mathrm{A800\ GPU\text{-}min}$ cap; prior rolling window \texttt{R1}--\texttt{R53} separately locked at $359.9268/360.0000\,\mathrm{GPU\text{-}min}$).
 
-\begin{table}[!t]
+\begin{table}[!htbp]
 \centering
 \caption{Cryptographic SHA-256 Custody Registry and Reconciled \texttt{C-R53-VERIFY-01} GPU Budget Ledger}
 \label{tab:app_registry}
 \scriptsize
-\setlength{\tabcolsep}{2.6pt}
+\setlength{\tabcolsep}{2.4pt}
 \resizebox{\columnwidth}{!}{%
 \begin{tabular}{@{}ll@{}}
 \toprule
 \textbf{Artifact / Budget Line Item} & \textbf{Verified SHA-256 Prefix / Value} \\
 \midrule
-\texttt{R54/R55 ALOI} frozen bundle & \texttt{94ad78f4dccbe270...47cdb} ($1/1$ confirmed) \\
-\texttt{R55} blind decoded manifest & \texttt{93527f2dc4a5ba07...48a71} ($7{,}200$ views) \\
-\texttt{R58 Objectron} frozen bundle & \texttt{121e828062eb3bde...a0402} (32 heads, 5 bb) \\
-\texttt{R58} preregistration (\texttt{v1.5}) & \texttt{44c83f42367b3542...289d4} \\
-\texttt{R58} public manifest (\texttt{v1.5}) & \texttt{0139f35182f389d5...be418} \\
-\texttt{R59} Attempt-1 abort receipt & \texttt{d3e9a8c76889ff3a...c988} ($0$ vid / $0$ inf) \\
-\texttt{R59} Attempt-2 abort receipt & \texttt{f76f8c42b96d25c1...bdf8} ($10$ dirs / $0$ inf) \\
-\texttt{R59} 90-JPEG Stage-2 manifest & \texttt{e8cfc0e2141bc63a...60f52} ($0$ GPU inf) \\
+\texttt{R54/R55 ALOI} frozen bundle & \texttt{94ad78f4dccbe270...47cdb} (private; $1/1$ conf.) \\
+\texttt{R55} blind decoded manifest & \texttt{93527f2dc4a5ba07...48a71} ($4{,}800$ PNGs / $7{,}200$ chk) \\
+\texttt{R58 Objectron} frozen bundle & \texttt{121e828062eb3bde...a0402} (private; 32 hd, 5 bb) \\
+\texttt{R58} preregistration (\texttt{v1.5}) & \texttt{44c83f42367b3542...289d4} (public) \\
+\texttt{R58} public manifest (\texttt{v1.5}) & \texttt{0139f35182f389d5...be418} (public) \\
+\texttt{R59} Attempt-1 abort receipt & \texttt{d3e9a8c76889ff3a...c988} (public; $0$ vid / $0$ inf) \\
+\texttt{R59} Attempt-2 abort receipt & \texttt{f76f8c42b96d25c1...bdf8} (public; $10$ dir / $0$ inf) \\
+\texttt{R59} 90-JPEG Stage-2 manifest & \texttt{e8cfc0e2141bc63a...60f52} (private; $0$ GPU inf) \\
 \midrule
-\texttt{R54}--\texttt{R57} active GPU compute & $17.5874\,\mathrm{GPU\text{-}min}$ (\texttt{R55}: $1.7257$) \\
-\texttt{R58} DEV/freeze/rehearsal GPU & $10.2047\,\mathrm{GPU\text{-}min}$ (rehearsal $0.6958$) \\
-\texttt{R59} active GPU compute & $0.0000\,\mathrm{GPU\text{-}min}$ ($0$ kernels / $0$ inf) \\
-\textbf{Subtotal active GPU compute} & $\mathbf{27.7921 / 60.0000\,\mathrm{GPU\text{-}min}}$ \\
-Pre-\texttt{v1.4} idle-CUDA network aborts & $34.8334\,\mathrm{min}$ ($210+262+1618\,\mathrm{s}$) \\
-\textbf{Conservative full-wall total} & $\mathbf{62.6255 / 60.0000\,\mathrm{GPU\text{-}min}}$ (\texttt{NO-GO}) \\
+\texttt{R54}--\texttt{R57} billed GPU (incl.\ reh.) & $17.5874\,\mathrm{GPU\text{-}min}$ (\texttt{R55} blind: $1.7257$) \\
+\texttt{R58} billed GPU (incl.\ fail/full-wall) & $10.2047\,\mathrm{GPU\text{-}min}$ (reh.\ eval: $0.6958$) \\
+\texttt{R59}--\texttt{R60} active GPU compute & $0.0000\,\mathrm{GPU\text{-}min}$ ($0$ blind inf) \\
+\textbf{Billed \texttt{R54}--\texttt{R60} subtotal} & $\mathbf{27.7921 / 60.0000\,\mathrm{GPU\text{-}min}}$ \\
+Pre-\texttt{v1.4} idle-CUDA network aborts & $34.8334\,\mathrm{min}^\ast$ ($2{,}090\,\mathrm{s} = 34.8333$ exact) \\
+\textbf{Conservative full-wall total} & $\mathbf{62.6255 / 60.0000\,\mathrm{GPU\text{-}min}^\ast}$ (\texttt{NO-GO}) \\
 \texttt{OBJECTRON-BLIND-EVAL} status & \textbf{\texttt{NOT\_RUN}} ($0/1$ blind inf; \texttt{ATT3} absent) \\
 \bottomrule
 \end{tabular}%
 }
+\vspace{2pt}
+{\footnotesize $^\ast$Sum of individually rounded ledger charges ($3.5000+4.3667+26.9667=34.8334$; direct $2{,}090/60=34.8333$, total $62.6254$). \texttt{R55} verified $7{,}200$ tar members, decoded $4{,}800$ PNGs, and skipped $2{,}400$ calibration views.}
 \end{table}

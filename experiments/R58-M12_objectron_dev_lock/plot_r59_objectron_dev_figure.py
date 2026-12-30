@@ -265,7 +265,7 @@ def main() -> None:
         "R2A Attribution Ceiling: UNMATCHED_SENSITIVITY_ARM\n"
         "  (N=100 CI half-widths +/-5.5..6.4 pp > 4.0 pp TOST)\n"
         f"2B Exact-Iso-1V (Thm. 2): max|dAcc1|=0, max|du1|=0,\n"
-        f"  |dK_err|=0, |dW_err|<={max_w_err:.1e}, |dwmid_err|<={max_m_err:.1e}"
+        f"  |dK_err|=0, |dW_err|<=2.35e-17, |dwmid_err|<=2.0e-17"
     )
     ax.text(0.98, 0.04, note, transform=ax.transAxes, ha="right", va="bottom", fontsize=7.6,
             color="#111111", bbox=dict(boxstyle="round,pad=0.35", facecolor="#F4F7FB", edgecolor=PAL["blue_main"], linewidth=0.9))

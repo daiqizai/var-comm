@@ -16,6 +16,7 @@ Under action $\AAA$, receiving mask $m$ yields utility $U_o(\AAA, m) = u_o(m)$. 
 \label{eq:action_utilities}
 U_o(\AAB, m; w) = u_o(m \wedge 6) + w\,X_3\,u_o(1).
 \end{equation}
+Note an important modeling consequence of~\eqref{eq:action_utilities}: because the auxiliary reward scales with $u_o(1)$, two receivers with different singleton utilities experience different absolute auxiliary rewards even at a common numerical weight $w$; Section~\ref{sec:aloi_common_w} therefore supplements common-$w$ comparisons with an exploratory fixed-absolute-reward ($c_{\mathrm{aux}}$ in $\mathrm{nat}$) sensitivity analysis on archived utilities.
 The per-mask utility advantage of $\AAA$ over $\AAB$ is therefore
 \begin{equation}
 \label{eq:f_diff}
@@ -54,7 +55,7 @@ Consequently, any transmitter or receiver observing only single-packet or pairwi
 \label{eq:exact_llr}
 \LLR(\mathcal{H}) = \log\frac{P_O(\mathcal{H})}{P_E(\mathcal{H})} = D \log 3 + E \log\frac{11}{9},
 \end{equation}
-where $N_k = \sum_{t=1}^H \mathbf{1}[|M_t| = k]$ counts blocks with exactly $k$ arriving packets, $D \equiv N_1 - N_2 \in [-H, H]$, and $E \equiv N_3 - N_0 \in [-H, H]$. Thus, the two-dimensional integer pair $(D, E)$ is a minimal exact sufficient statistic for full-history inference, whereas the one-dimensional counter $D$ alone is a \emph{lossy} summary that drops the weaker $\log(11/9) \approx 0.2007$ term relative to $\log 3 \approx 1.0986$.
+where $N_k = \sum_{t=1}^H \mathbf{1}[|M_t| = k]$ counts blocks with exactly $k$ arriving packets, $D \equiv N_1 - N_2 \in [-H, H]$, and $E \equiv N_3 - N_0 \in [-H, H]$. Thus, the integer pair $(D, E)$ is a minimal exact sufficient statistic spanning $(H+1)^2$ distinct likelihood-ratio states for full-history inference (Theorem~\ref{thm:horizon}), whereas the one-dimensional counter $D$ alone is a \emph{lossy} summary that drops the weaker $\log(11/9) \approx 0.2007$ term relative to $\log 3 \approx 1.0986$. Throughout Sections~\ref{sec:model}--\ref{sec:theory}, we assume a persistent environment $\theta \in \{E,O\}$ across the $H$-block observation window and the subsequent decision block (conditional independence of the next block mask $M_{H+1}$ from $\mathcal{H}$ given $\theta$) and a fixed receiver utility vector $u$ for each decision problem, with explicit tie-breaking rule $P_E(s)\Delta_E(w) + P_O(s)\Delta_O(w) \ge 0 \Rightarrow \AAA$ (matching \texttt{bifurc\_core.py}).
 
 \subsection{Visible Information, Feedback Schemes, and Cost Accounting}
 \label{sec:model_feedback}
@@ -62,17 +63,35 @@ where $N_k = \sum_{t=1}^H \mathbf{1}[|M_t| = k]$ counts blocks with exactly $k$ 
 For every receiver and operating weight $w$, we compare six strictly aligned policies evaluated on identical objects and paired erasure distributions (with all adaptive mappings frozen strictly on development data):
 \begin{enumerate}
     \item \textbf{\texttt{Static(dev)} ($0$ feedback bits):} Fixed action $\AAA$ or $\AAB$ selected solely from development data.
-    \item \textbf{\texttt{Six} (Low-Order Marginals Only):} Bayes policy conditioned on the six-tuple of first- and second-order counts $(c_1, c_2, c_3, c_{12}, c_{13}, c_{23})$ over $H$ blocks ($194{,}769$ reachable states at $H=16$), omitting explicit third-order counts while retaining partial finite-sample variance information.
+    \item \textbf{\texttt{Six} (Low-Order Marginals Only):} Bayes policy conditioned on the six-tuple of first- and second-order counts $(c_1, c_2, c_3, c_{12}, c_{13}, c_{23})$ over $H$ blocks ($194{,}769$ reachable states at $H=16$: $18$ enumerative bits, or $25$ bits in unconstrained count-space encoding as charged in \texttt{R44} stationary tables), omitting explicit third-order counts while retaining partial finite-sample variance information.
     \item \textbf{\texttt{D} ($6$ raw bits at $H=16$):} Bayes policy conditioned on the one-dimensional higher-order counter $D = N_1 - N_2$ ($33$ states $\Rightarrow \lceil \log_2 33 \rceil = 6$ raw bits at $H=16$; $7$ bits at $H=32$; $8$ bits at $H=64$).
-    \item \textbf{\texttt{Full} ($9$ raw bits for $(D,E)$ at $H=16$, or $1$-bit RX action):} Bayes-optimal policy conditioned on the exact sufficient statistic $(D, E)$ ($289$ reduced-LR states at $H=16$).
-    \item \textbf{\texttt{Oracle} (Diagnostic Upper Bound):} Unrealizable genie knowing the true environment $\theta \in \{E, O\}$.
-    \item \textbf{\texttt{BestFixedEval*} (Post-Hoc Diagnostic):} Retrospective best fixed action on the evaluation split, explicitly separated from causal \texttt{Static(dev)}.
+    \item \textbf{\texttt{Full} ($9$ raw bits for $(D,E)$ at $H=16$, or $1$-bit RX action):} Bayes-optimal policy conditioned on the minimal sufficient statistic $(D, E)$ ($289$ distinct likelihood-ratio states at $H=16$).
+    \item \textbf{\texttt{StateAware(dev)} (Frozen Environment-Aware Comparator):} Environment-aware diagnostic rule knowing $\theta \in \{E,O\}$ while consuming its two-bit action map frozen on development data. Unlike an evaluation-law-optimal \emph{genie upper bound} (which maximizes on the evaluation split itself), \texttt{StateAware(dev)} can trail \texttt{Static(dev)} under severe development-to-evaluation utility drift (e.g., $-4.01\,\mathrm{mnat}$ on blind \texttt{DINOv2-B QG}).
+    \item \textbf{\texttt{BestFixedEval*} (Post-Hoc Diagnostic):} Retrospective best fixed action chosen on the evaluation split, explicitly separated from causal \texttt{Static(dev)} (its bootstrap CIs condition on the selected static action and are therefore selection-unadjusted).
 \end{enumerate}
 
-\noindent\textbf{Feedback Visibility and Overhead Accounting.}
-We explicitly distinguish two deployment architectures for \texttt{Full} and \texttt{D}:
-\begin{itemize}
-    \item \emph{TX-side lookup ($6$-bit $D$ or $9$-bit $(D,E)$ feedback):} The receiver feeds back only arrival-mask statistics; the transmitter holds the application weight $w$ and calibrated decision table.
-    \item \emph{RX-side decision ($1$-bit action feedback):} The receiver computes the binary action bit locally and feeds back $1$ raw bit per adaptation window, which strictly requires the receiver to know the $H$-block history, camera-pair orientation, application weight $w$, calibrated decision threshold, and synchronized action codebook.
-\end{itemize}
-All net-utility accounting reports break-even cost per feedback bit $c_{\mathrm{fb}}^* = (\E[U_{\mathrm{pol}} - U_{\mathrm{Static(dev)}}]) / b_{\mathrm{fb}}$ and net utility at reference $c = 1\,\mathrm{mnat/bit}$, while noting that physical-layer header, CRC, FEC, and synchronization overheads are not included in raw payload bit counts. To evaluate feedback imperfection and channel non-stationarity, we further test $1$-bit binary symmetric channel ($\mathrm{BSC}(\varepsilon)$, $\varepsilon \in [0, 0.20]$) corruption of the $1$-bit action decision and causal two-state Markov environment switching with stay probability $\rho_{\mathrm{stay}} \in \{0.90, 0.95, 0.98, 0.99\}$. Finally, to guard against overstating engineering value, Section~\ref{sec:niche_baselines} retains audited \texttt{COIL-100} equal-budget comparisons against three-block temporal interleaving ($+2$ blocks latency) and cooperating three-camera Reed--Solomon $\mathrm{RS}(3,1)$ coding.
+\noindent\textbf{Feedback Visibility and Signaling Overhead Accounting.}
+Table~\ref{tab:signaling} summarizes raw payload bit counts, decision locations, required shared knowledge, update cadence ($1$ reverse message per adaptation window), and omitted physical-layer overheads across all feedback representations (including $5$-bit \texttt{Rep-5}, which repeats the $1$-bit action rather than a $6$-bit $D$ or $9$-bit $(D,E)$ statistic, and raw $48$-bit full binary history). Note that $1$-bit RX-side action feedback applies equally to \texttt{Six} whenever the receiver holds the same $w$ and calibrated decision table. All net-utility accounting reports break-even cost per feedback bit $c_{\mathrm{fb}}^* = (\E[U_{\mathrm{pol}} - U_{\mathrm{Static(dev)}}]) / b_{\mathrm{fb}}$ and net utility at reference $c = 1\,\mathrm{mnat/bit}$, explicitly excluding physical-layer framing, CRC, FEC, synchronization, sliding-window state synchronization, and forward action-header costs. To evaluate feedback imperfection and channel non-stationarity, we further test $1$-bit $\mathrm{BSC}(\varepsilon)$ corruption ($\varepsilon \in [0, 0.20]$; noting that \texttt{R44}'s BSC-aware TX redecision assumes TX knowledge of utilities and channel model whereas \texttt{R55} evaluates direct action-bit corruption) and two-state Markov environment switching with stay probability $\rho_{\mathrm{stay}} \in \{0.90, 0.95, 0.98, 0.99\}$. Section~\ref{sec:niche_baselines} retains audited \texttt{COIL-100} equal-budget comparisons against three-block temporal interleaving ($+2$ blocks latency) and cooperating-camera Reed--Solomon coding.
+
+\begin{table}[!t]
+\centering
+\caption{Feedback Signaling Schemes, Decision Locations, and Visibility Requirements ($H=16$, One Message per Adaptation Window)}
+\label{tab:signaling}
+\scriptsize
+\setlength{\tabcolsep}{2.4pt}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lclll@{}}
+\toprule
+\textbf{Scheme} & \textbf{Raw Bits} & \textbf{Decision} & \textbf{Shared State Needed} & \textbf{Omitted Overheads} \\
+\midrule
+\texttt{Static(dev)} & $0$ & TX & None (fixed) & None \\
+RX action (\texttt{Full}/\texttt{D}/\texttt{Six}) & $1$ & RX & RX knows $w$, table, sync & Framing, CRC, FEC, fwd hdr \\
+\texttt{Rep-5} (action) & $5$ & RX & Same as 1b + 5$\times$ rep & Framing, CRC, sync, fwd hdr \\
+\texttt{D} ($N_1-N_2$) & $6$ & TX & TX knows $w$, table & Framing, CRC, FEC, sync \\
+\texttt{Full} $(D,E)$ & $9$ & TX & TX knows $w$, table & Framing, CRC, FEC, sync \\
+\texttt{Six} (enum.\ / unconst.) & $18 / 25$ & TX & TX knows $w$, table & Framing, CRC, FEC, sync \\
+Raw $H=16$ masks & $48$ & TX & TX knows $w$, table & Framing, CRC, FEC, sync \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
