@@ -974,14 +974,15 @@ def solve_large_alphabet_lp_bound_suite(
     p7 = eta_s_fc[np.arange(n_fc), order_fc[:, 6]]  # 7th largest posterior entry
 
     # Variables: y[0..K-1] (K vars) + z[i, 0..6] (7*N vars; slot 6 = fallback bound p7)
+    # Use unscaled sum objective (-eta) and divide by n_fc after solving so 1/n_fc (~2.5e-4) never falls below HiGHS 1e-7 dual tolerance!
     n_y = k_cls
     n_z = 7 * n_fc
     c_obj = np.zeros(n_y + n_z, dtype=np.float64)
     for i in range(n_fc):
         base = n_y + 7 * i
         for j in range(6):
-            c_obj[base + j] = -eta_s_fc[i, top6[i, j]] / float(n_fc)
-        c_obj[base + 6] = -p7[i] / float(n_fc)
+            c_obj[base + j] = -eta_s_fc[i, top6[i, j]]
+        c_obj[base + 6] = -p7[i]
 
     # Equalities: sum_c y_c == m_prefix (1 row) + sum_{j=0..6} z_{i,j} == 1 (N rows)
     from scipy.sparse import lil_matrix
@@ -1003,9 +1004,12 @@ def solve_large_alphabet_lp_bound_suite(
             A_ub[r_ptr, int(top6[i, j])] = -1.0
 
     bounds = [(0.0, 1.0)] * (n_y + n_z)
-    res_lp = linprog(c_obj, A_ub=A_ub.tocsc(), b_ub=b_ub, A_eq=A_eq.tocsc(), b_eq=b_eq, bounds=bounds, method="highs-ds")
+    highs_opts = {"dual_feasibility_tolerance": 1e-10, "primal_feasibility_tolerance": 1e-10}
+    res_lp = linprog(
+        c_obj, A_ub=A_ub.tocsc(), b_ub=b_ub, A_eq=A_eq.tocsc(), b_eq=b_eq, bounds=bounds, method="highs-ds", options=highs_opts
+    )
     assert res_lp.success, f"Large-alphabet LP bound failed: {res_lp.message}"
-    s1_lp_upper_fc = float(-res_lp.fun)
+    s1_lp_upper_fc = float(-res_lp.fun) / float(n_fc)
 
     # Greedy + exhaustive 1-swap integer `m_prefix`-subset on `fit+cal`
     selected: list[int] = []
