@@ -219,7 +219,7 @@ def _run_track_a_theory(
                     "delta_acc_sacrifice": float(delta),
                     "mu_mean_margin": mu_a,
                     "lambda0_critical_ratio": (
-                        float("inf")
+                        "UNBOUNDED_ALPHA_LT_1"
                         if alpha < 1.0 - 1e-9
                         else (0.0 if alpha > 1.0 + 1e-9 else float(2.0 * (1.0 / 0.6) * mu_a / (1.0 - mu_a ** 2)))
                     ),

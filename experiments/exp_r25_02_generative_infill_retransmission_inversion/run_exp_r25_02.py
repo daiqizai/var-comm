@@ -191,7 +191,7 @@ class OfflineMaskedLMExecutorR25:
                     list(fit_texts[start : start + batch_size]),
                     padding=True,
                     truncation=True,
-                    max_length=48,
+                    max_length=192,
                     return_tensors="pt",
                 )
                 ids = enc["input_ids"].to(self.device)
@@ -239,7 +239,7 @@ class OfflineMaskedLMExecutorR25:
                     list(texts[start : start + batch_size]),
                     padding=True,
                     truncation=True,
-                    max_length=48,
+                    max_length=192,
                     return_tensors="pt",
                 )
                 ids = enc["input_ids"].to(self.device)
@@ -293,9 +293,9 @@ class OfflineMaskedLMExecutorR25:
         ]
         enc_all = self.tokenizer(
             gap_texts,
-            padding="max_length",
+            padding=True,
             truncation=True,
-            max_length=48,
+            max_length=192,
             return_tensors="pt",
         )
         all_ids = enc_all["input_ids"]        # [N, T] on CPU
@@ -507,7 +507,13 @@ def _evaluate_suite_on_backbone_r25(
     X_fit = executor.extract_pooled_texts([r["text"] for r in fit_recs])
     y_fit = np.array([int(r["class_id"]) for r in fit_recs], dtype=np.int64)
     clf_head = fit_regularized_multiclass_logistic_r25(
-        X_fit, y_fit, num_classes=num_classes, l2_reg=3.0, maxiter=350, run_id=f"{suite_key}_head"
+        X_fit,
+        y_fit,
+        num_classes=num_classes,
+        l2_reg=3.0,
+        maxiter=350,
+        run_id=f"{suite_key}_head",
+        torch_device=executor.device,
     )
 
     # 2. Fit strictly positive temperature `T_star > 0` on intact `cal_a` (`0` overlap with `fit`, `cal_b`, `val`!)

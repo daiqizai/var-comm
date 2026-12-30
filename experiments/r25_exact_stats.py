@@ -360,6 +360,7 @@ def fit_regularized_multiclass_logistic_r25(
     maxiter: int = 400,
     gtol: float = 1e-6,
     run_id: str = "logreg_mc",
+    torch_device: Any = None,
 ) -> dict[str, Any]:
     """L2-regularized convex multiclass softmax classifier solved via `L-BFGS-B` with gradient norm verification."""
     reg = _require_finite_number(l2_reg, "l2_reg")
@@ -388,7 +389,40 @@ def fit_regularized_multiclass_logistic_r25(
     b_reg = 1e-6
     row_idx = np.arange(n, dtype=np.int64)
 
+    use_torch_fp64 = False
+    Xs_t = None
+    y_t = None
+    if torch_device is not None:
+        import torch
+
+        dev_t = torch.device(torch_device)
+        if dev_t.type == "cuda":
+            use_torch_fp64 = True
+            Xs_t = torch.as_tensor(Xs, dtype=torch.float64, device=dev_t)
+            y_t = torch.as_tensor(y, dtype=torch.long, device=dev_t)
+
     def _loss_and_grad(theta: np.ndarray) -> tuple[float, np.ndarray]:
+        if use_torch_fp64 and Xs_t is not None and y_t is not None:
+            import torch
+
+            with torch.no_grad():
+                th_t = torch.as_tensor(theta, dtype=torch.float64, device=Xs_t.device)
+                W_t = th_t[: d * k].view(d, k)
+                b_t = th_t[d * k :]
+                logits_t = Xs_t @ W_t + b_t.unsqueeze(0)
+                log_probs_t = torch.log_softmax(logits_t, dim=1)
+                nll = -float(log_probs_t[torch.arange(n, device=Xs_t.device), y_t].mean().item())
+                pen = float(
+                    (0.5 * reg * torch.sum(W_t * W_t) + 0.5 * b_reg * torch.sum(b_t * b_t)).item() / n_f
+                )
+                probs_t = torch.exp(log_probs_t)
+                probs_t[torch.arange(n, device=Xs_t.device), y_t] -= 1.0
+                probs_t /= n_f
+                gW_t = Xs_t.T @ probs_t + (reg / n_f) * W_t
+                gb_t = probs_t.sum(dim=0) + (b_reg / n_f) * b_t
+                grad_out = torch.cat([gW_t.reshape(-1), gb_t]).cpu().numpy().astype(np.float64)
+            return float(nll + pen), grad_out
+
         W = theta[: d * k].reshape(d, k)
         b = theta[d * k :]
         logits = Xs @ W + b[None, :]
