@@ -1,0 +1,14 @@
+{
+  "audit_id": "R54-AUDIT-GO-v6",
+  "binding_verdict": "NO-GO",
+  "bundle_file_sha256": "94ad78f4dccbe27021b44a6f766a06485a13413cc9b464a0aa4a5f1341b47cdb",
+  "public_manifest_v2_sha256": "3a435bc07360bb73aa5e093746f6a0b6293cbbdd0c0c43d87ab16ad4cc15e73d",
+  "preregistration_sha256": "c0a04d3fd2e996380dcfbaab902ff150dc2a3fc0bf619c6c5b7cb80d32e61e76",
+  "preregistration_amendment_sha256": "e490306c62cf63564e92a85fc9af173d32d64626601d9adb50e397256b249480",
+  "p0_blockers": [
+    "P0-D remains partially open at eval_confirm_blind.py:741-762,955-990. Setting elapsed time to 1499.999999 seconds at agg_before_summary_write and allowing real time to advance produced a COMPLETED summary.json at 1500.001473 seconds despite a FAILED receipt. Independently, crossing the deadline after final_pre_status_completed produced wall_fin=1500.00002841, a FAILED receipt, a COMPLETED summary and exit 0. The finally block demotes the receipt without cancelling the pending successful return. Defer successful summary publication and return until the final deadline decision, preserving failure-receipt cleanup and raising DeadlineExceededError on overrun."
+  ],
+  "gpu_minutes_used": 0.0,
+  "rehearsal_max_abs_err": 0.0,
+  "notes": "All four pins and v6 authorization bindings verified. Both original v5 aggregation regressions now raise DeadlineExceededError, exit 1 and write FAILED receipts with lock_acquired=true. The final receipt guard correctly rejects wall_fin above the cap. T1-T9 recorded PASS, with all permitted checks reproduced using in-memory fixtures and prohibited T6 directory inspection omitted. DEV replay matched 101 arrays, 595 summary leaves and five CSVs exactly. Custody records establish 100/100 reserved targets, zero extraction or decoding, and absent one-shot lock. Remaining C-R53-VERIFY-01 balance verified at 44.1383 GPU-min. No prohibited access, filesystem modifications or GPU use. R55 remains sealed and NOT_RUN."
+}
