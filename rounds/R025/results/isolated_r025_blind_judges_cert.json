@@ -1,0 +1,90 @@
+{
+  "round": "R025",
+  "certificate_id": "R025-EXP1-DUAL-ARCHITECTURE-ISOLATED-BLIND-JUDGES-CERT",
+  "dev_eval_touched_during_train_or_cert": false,
+  "triple_holdout_firewalls_before": {
+    "ds057_holdout_mode": "0o400",
+    "ds058_holdout_mode": "0o400",
+    "ds059_holdout_mode": "0o400"
+  },
+  "triple_holdout_firewalls_after": {
+    "ds057_holdout_mode": "0o400",
+    "ds058_holdout_mode": "0o400",
+    "ds059_holdout_mode": "0o400"
+  },
+  "allowed_recon_archives_for_subprocess_scoring": {
+    "score_ds057": "reconstructed_rgb_ds057_dev_eval.npz",
+    "score_ds058_native": "reconstructed_rgb_ds058_native_dev_eval.npz"
+  },
+  "ds057_wholeplate_l2to4": {
+    "primary_judge": {
+      "architecture": "IsolatedSepPyramidWholePlateReader (R022 frozen 5x5 DepthwiseSep + SpatialPyramid)",
+      "checkpoint_filename": "isolated_eval_blind_reader.pt",
+      "checkpoint_sha256": "6160d6c6d8c664e500622278949f94a656c26292d631ba1e1f0beb9963fb4e9c",
+      "n_parameters": 1540367,
+      "clean_dev_cal_metrics": {
+        "n_items": 600,
+        "n_active_slots": 1631,
+        "exact_match_pct": 58.666666666666664,
+        "length_acc_pct": 89.83333333333333,
+        "slot_acc_pct": 77.55977927651747,
+        "string_ece10_pct": 9.045952884007745,
+        "mean_top1_confidence_pct": 51.96153951321342
+      }
+    },
+    "secondary_judge": {
+      "architecture": "SecondaryResNetBiGRUJudge (3x3 ResConv + GroupNorm + 2-Layer BiGRU + SlotAttention)",
+      "checkpoint_filename": "secondary_bigru_judge_ds057.pt",
+      "checkpoint_sha256": "5463babe795c3de4373eb5976d7dc9c595a6c39f876471acd15becf0b2f80b80",
+      "seed": 2026123155,
+      "fixed_epochs_no_early_stopping": 38,
+      "n_parameters": 1337884,
+      "clean_dev_cal_metrics": {
+        "n_items": 600,
+        "n_active_slots": 1631,
+        "exact_match_pct": 81.16666666666667,
+        "length_acc_pct": 91.83333333333333,
+        "slot_acc_pct": 91.29368485591661,
+        "string_ece10_pct": 2.383338001548125,
+        "mean_top1_confidence_pct": 82.47831511558647
+      }
+    },
+    "clean_dev_cal_inter_judge_exact_agreement_pct": 58.833333333333336
+  },
+  "ds058_sroie_native_l3to4": {
+    "primary_judge": {
+      "architecture": "IsolatedSepPyramidReceiptJudge (R024 frozen Native 5x5 DepthwiseSep + SpatialPyramid)",
+      "checkpoint_filename": "isolated_sroie_judge_native.pt",
+      "checkpoint_sha256": "e8f1d91dbe64105db1e8405bebc395bdb9a0ea27787f149ebbf6662d5edabc5d",
+      "n_parameters": 1540110,
+      "clean_dev_cal_metrics": {
+        "n_items": 621,
+        "n_active_slots": 2185,
+        "exact_match_pct": 93.07568438003221,
+        "length_acc_pct": 100.0,
+        "slot_acc_pct": 97.7116704805492,
+        "string_ece10_pct": 3.3447162506476036,
+        "mean_top1_confidence_pct": 90.35650471212453
+      }
+    },
+    "secondary_judge": {
+      "architecture": "SecondaryResNetBiGRUJudge (3x3 ResConv + GroupNorm + 2-Layer BiGRU + SlotAttention)",
+      "checkpoint_filename": "secondary_bigru_judge_ds058_native.pt",
+      "checkpoint_sha256": "6f3fd7f3078421e706cbbcb4aea1510752247522dcc27c3d5bd519774c5dfd8e",
+      "seed": 2026123172,
+      "fixed_epochs_no_early_stopping": 38,
+      "n_parameters": 1337371,
+      "clean_dev_cal_metrics": {
+        "n_items": 621,
+        "n_active_slots": 2185,
+        "exact_match_pct": 97.10144927536231,
+        "length_acc_pct": 99.6779388083736,
+        "slot_acc_pct": 99.08466819221968,
+        "string_ece10_pct": 6.846915644178127,
+        "mean_top1_confidence_pct": 91.63648583764994
+      }
+    },
+    "clean_dev_cal_inter_judge_exact_agreement_pct": 93.07568438003221
+  },
+  "elapsed_seconds": 553.047
+}

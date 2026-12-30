@@ -1,0 +1,147 @@
+{
+  "round": "R025",
+  "dataset_id": "DS-059",
+  "dataset_name": "ICDAR2019-SROIE-MerchantClustered-ReceiptDecimalAmounts-L3to5",
+  "parent_split_alignment": "100% receipt-and-merchant-cluster split-aligned with DS-058 (0 cross-split migration; DS-057 & DS-058 holdouts untouched 0o400)",
+  "existing_holdout_firewalls_stat_only": {
+    "DS057_holdout_mode_octal": "0o400",
+    "DS058_holdout_mode_octal": "0o400"
+  },
+  "upstream_parquets": {
+    "train_parquet_sha256": "b18c16b4d8481e5e4537a1700e4616907fe4acd92d6362a7e430b0e866213887",
+    "train_parquet_bytes": 318620215,
+    "test_parquet_sha256": "04f8f31b45944cc6e6459a7a95c851a721fc93ffec0a5c29ece9ded734a684c2",
+    "test_parquet_bytes": 191045976
+  },
+  "normalization_and_deduplication": {
+    "token_regex": "^([1-9]\\d{0,2})\\.(\\d{2})$",
+    "supported_digit_lengths": [
+      3,
+      4,
+      5
+    ],
+    "vocabulary_size": 99900,
+    "monetary_range": "1.00 to 999.99",
+    "exact_duplicate_scans_dropped": 16,
+    "unique_receipts_with_L345_amounts": 941,
+    "raw_L345_boxes": 7425,
+    "within_receipt_duplicate_strings_dropped": 2565,
+    "total_receipt_deduped_L345_amounts": 4860,
+    "extra_L5_only_clusters_beyond_DS058_260": 4
+  },
+  "splits": {
+    "dev_train": {
+      "n_merchant_clusters": 115,
+      "n_unique_normalized_merchants": 124,
+      "n_unique_physical_receipts": 382,
+      "n_receipt_deduped_amounts": 2376,
+      "n_single_per_receipt_amounts": 382,
+      "n_L3_amounts": 1104,
+      "n_L4_amounts": 1119,
+      "n_L5_amounts": 153,
+      "n_round_R2_00_50": 577,
+      "staged_npz_sha256": "9430dd553216b3a41eed10432049bc789cf2f55ae46571e71883bc89092fd06f",
+      "staged_npz_bytes": 12564626,
+      "file_mode_octal": "0o600"
+    },
+    "dev_cal": {
+      "n_merchant_clusters": 43,
+      "n_unique_normalized_merchants": 44,
+      "n_unique_physical_receipts": 138,
+      "n_receipt_deduped_amounts": 671,
+      "n_single_per_receipt_amounts": 138,
+      "n_L3_amounts": 299,
+      "n_L4_amounts": 322,
+      "n_L5_amounts": 50,
+      "n_round_R2_00_50": 227,
+      "staged_npz_sha256": "58e7cabdea02f23f1245fc8875fa3615430b3402ee21ff76900996cafb9b02aa",
+      "staged_npz_bytes": 3755630,
+      "file_mode_octal": "0o600"
+    },
+    "dev_eval": {
+      "n_merchant_clusters": 53,
+      "n_unique_normalized_merchants": 55,
+      "n_unique_physical_receipts": 200,
+      "n_receipt_deduped_amounts": 908,
+      "n_single_per_receipt_amounts": 200,
+      "n_L3_amounts": 424,
+      "n_L4_amounts": 406,
+      "n_L5_amounts": 78,
+      "n_round_R2_00_50": 273,
+      "staged_npz_sha256": "4c66026d8aa1a215c9b5bde5a4855809a1dc025455615440debbdd91c89810c3",
+      "staged_npz_bytes": 4483209,
+      "file_mode_octal": "0o600"
+    },
+    "holdout_locked": {
+      "n_merchant_clusters": 53,
+      "n_unique_normalized_merchants": 63,
+      "n_unique_physical_receipts": 221,
+      "n_receipt_deduped_amounts": 905,
+      "n_single_per_receipt_amounts": 221,
+      "n_L3_amounts": 354,
+      "n_L4_amounts": 418,
+      "n_L5_amounts": 133,
+      "n_round_R2_00_50": 308,
+      "staged_npz_sha256": "f910f7510b8829294b9e9201462c57217702a64170cc17468bf32e7f7d81f9b6",
+      "staged_npz_bytes": 4230189,
+      "file_mode_octal": "0o400"
+    }
+  },
+  "cross_split_zero_overlap_verification": {
+    "dev_train__vs__dev_cal": {
+      "cluster_id_overlap": 0,
+      "merchant_norm_overlap": 0,
+      "receipt_sha256_overlap": 0,
+      "receipt_uid_overlap": 0,
+      "native_sha256_overlap": 0,
+      "scrubbed_sha256_overlap": 0,
+      "min_cross_split_fg_dhash256_hamming": 16
+    },
+    "dev_train__vs__dev_eval": {
+      "cluster_id_overlap": 0,
+      "merchant_norm_overlap": 0,
+      "receipt_sha256_overlap": 0,
+      "receipt_uid_overlap": 0,
+      "native_sha256_overlap": 0,
+      "scrubbed_sha256_overlap": 0,
+      "min_cross_split_fg_dhash256_hamming": 18
+    },
+    "dev_train__vs__holdout_locked": {
+      "cluster_id_overlap": 0,
+      "merchant_norm_overlap": 0,
+      "receipt_sha256_overlap": 0,
+      "receipt_uid_overlap": 0,
+      "native_sha256_overlap": 0,
+      "scrubbed_sha256_overlap": 0,
+      "min_cross_split_fg_dhash256_hamming": 11
+    },
+    "dev_cal__vs__dev_eval": {
+      "cluster_id_overlap": 0,
+      "merchant_norm_overlap": 0,
+      "receipt_sha256_overlap": 0,
+      "receipt_uid_overlap": 0,
+      "native_sha256_overlap": 0,
+      "scrubbed_sha256_overlap": 0,
+      "min_cross_split_fg_dhash256_hamming": 15
+    },
+    "dev_cal__vs__holdout_locked": {
+      "cluster_id_overlap": 0,
+      "merchant_norm_overlap": 0,
+      "receipt_sha256_overlap": 0,
+      "receipt_uid_overlap": 0,
+      "native_sha256_overlap": 0,
+      "scrubbed_sha256_overlap": 0,
+      "min_cross_split_fg_dhash256_hamming": 14
+    },
+    "dev_eval__vs__holdout_locked": {
+      "cluster_id_overlap": 0,
+      "merchant_norm_overlap": 0,
+      "receipt_sha256_overlap": 0,
+      "receipt_uid_overlap": 0,
+      "native_sha256_overlap": 0,
+      "scrubbed_sha256_overlap": 0,
+      "min_cross_split_fg_dhash256_hamming": 12
+    }
+  },
+  "elapsed_seconds": 179.426
+}
