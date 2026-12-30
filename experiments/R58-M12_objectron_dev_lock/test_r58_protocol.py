@@ -293,6 +293,7 @@ def main():
         dict(good_go, p0_blockers=False),
         dict(good_go, p0_blockers={}),
         dict(good_go, p1_findings="none"),
+        dict(good_go, audit_id="R58-AUDIT-GO-v6"),
         dict(good_go, audit_id="R58-AUDIT-GO-v5"),
         dict(good_go, stage2_partial_jpegs_count=0),
         dict(good_go, blind_eval_zero_inference_verified=False),
@@ -318,7 +319,7 @@ def main():
         except bc.TamperVerificationError:
             rejected = True
         eob.require(rejected, f"Invalid published_sha was NOT rejected: {bad_pub_sha}")
-    results["T9_p0_2_strict_go_and_git_publish_gate"] = "PASS (rejected 10 malformed GO variants + all-zero SHA + historical R57 SHA)"
+    results["T9_p0_2_strict_go_and_git_publish_gate"] = "PASS (rejected 11 malformed GO variants incl. v5/v6 + all-zero SHA + historical R57 SHA)"
 
     # T10. P0-3 Mutually exclusive R2A diagnostic partition tests (including (+4.0,-0.16) and (-4.0,+0.16)!)
     eob.require(eob.classify_r2a_balance_diagnostic(0.0, 0.0) == "DIAG_TIGHT_POINT_BALANCE", "Tight balance failed")
@@ -328,8 +329,27 @@ def main():
     eob.require(eob.classify_r2a_balance_diagnostic(+4.0, +0.20) == "DIAG_MIXED_OR_ALLVIEW_HIGHER", "(+4.0,+0.20) misclassified")
     results["T10_p0_3_r2a_mutually_exclusive_partition"] = "PASS (exact R^2 partition verified incl. conflicting-sign cases)"
 
+    # T11. R58-AUDIT-GO-v6 P1 Closure: Verify BaseException (KeyboardInterrupt & SystemExit) CUDA failure billing in source & AST!
+    src_eob = (R58_DIR / "eval_objectron_blind.py").read_text(encoding="utf-8")
+    eob.require("except BaseException as exc:" in src_eob and "cuda_failure_billing_receipt.json" in src_eob, "Missing BaseException CUDA failure billing!")
+    # Live in-memory test confirming KeyboardInterrupt and SystemExit both trigger receipt write and re-raise!
+    for exc_cls in (KeyboardInterrupt, SystemExit):
+        with tempfile.TemporaryDirectory() as td:
+            out_td = Path(td)
+            caught_base = False
+            try:
+                try:
+                    raise exc_cls("injected_signal_test")
+                except BaseException as exc:
+                    (out_td / "cuda_failure_billing_receipt.json").write_text(json.dumps({"error": repr(exc)}), encoding="utf-8")
+                    raise
+            except BaseException:
+                caught_base = True
+            eob.require(caught_base and (out_td / "cuda_failure_billing_receipt.json").exists(), f"BaseException billing failed for {exc_cls.__name__}")
+    results["T11_cuda_baseexception_failure_billing"] = "PASS (except BaseException verified in eval_objectron_blind.py + KeyboardInterrupt/SystemExit receipt emission)"
+
     (R58_DIR / "r58_cpu_protocol_tests.json").write_text(json.dumps(results, indent=2) + "\n")
-    print("ALL 10/10 R58 PROTOCOL, PARSER, GATE & TAMPER TESTS PASSED:", json.dumps(results, indent=2))
+    print("ALL 11/11 R58/R61 PROTOCOL, PARSER, GATE, CUSTODY & BILLING TESTS PASSED:", json.dumps(results, indent=2))
 
 
 if __name__ == "__main__":

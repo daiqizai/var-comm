@@ -22,7 +22,7 @@ MODES:
      - Unconditionally enforces BEFORE lock acquisition or downloading a single `test` byte:
          * `--confirm-one-shot-blind`, `--prereg-path`, `--go-audit-json`, `--publish-receipt-json`
          * Full cryptographic verification of bundle, manifest, 32 head weights, 5 backbone artifacts,
-           preregistration SHA-256, DEV split-list SHA-256s, strict `R58-AUDIT-GO-v6` JSON schema,
+           preregistration SHA-256, DEV split-list SHA-256s, strict `R61-AUDIT-GO-v7` JSON schema,
            and verified Plan-A remote publication receipt (`EXACT_MATCH`) binding preregistration,
            manifest, evaluator, and both preserved abort receipts.
          * Cryptographic verification of preserved Attempt-1 (`Stage-1` schema) & Attempt-2 (`Stage-2`
@@ -139,7 +139,7 @@ EXPECTED_BACKBONE_FILES_R58 = frozenset({
     "vggt_repo/vggt/models/aggregator.py",
 })
 
-EXPECTED_GO_AUDIT_ID = "R58-AUDIT-GO-v6"
+EXPECTED_GO_AUDIT_ID = "R61-AUDIT-GO-v7"
 EXPECTED_PUBLISH_REF = "refs/heads/explore/semcom-lead-20261227"
 
 # Immutable cryptographic custody bindings for preserved Attempt-1 & Attempt-2 abort records (closing R58-AUDIT-GO-v5 P0)
