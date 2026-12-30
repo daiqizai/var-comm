@@ -1,0 +1,210 @@
+{
+  "round": "R024",
+  "dataset_id": "DS-058",
+  "dataset_name": "ICDAR2019-SROIE-MerchantClustered-ReceiptDecimalAmounts-L3to4",
+  "upstream_source": {
+    "official_benchmark": "ICDAR 2019 Robust Reading Challenge on Scanned Receipts OCR and Information Extraction (SROIE)",
+    "mirror_url": "https://huggingface.co/datasets/jsdnrs/ICDAR2019-SROIE",
+    "license": "CC-BY-4.0 (verified official LICENSE & NOTICE)",
+    "prior_usage_in_DS001_to_DS057": 0,
+    "train_parquet_bytes": 318620215,
+    "train_parquet_sha256": "b18c16b4d8481e5e4537a1700e4616907fe4acd92d6362a7e430b0e866213887",
+    "test_parquet_bytes": 191045976,
+    "test_parquet_sha256": "04f8f31b45944cc6e6459a7a95c851a721fc93ffec0a5c29ece9ded734a684c2"
+  },
+  "external_candidates_forensic_audit": [
+    {
+      "candidate": "nliaudat/digit-meter-dataset",
+      "url": "https://huggingface.co/datasets/nliaudat/digit-meter-dataset",
+      "decision": "REJECTED_PRE_DOWNLOAD",
+      "reason": "Upstream dataset card explicitly declares 'Licence: Not established. No reuse rights are granted.'"
+    },
+    {
+      "candidate": "nrc-cnrc/NRC-GAMMA",
+      "url": "https://github.com/nrc-cnrc/NRC-GAMMA",
+      "license": "CC-BY-4.0",
+      "decision": "REJECTED_AFTER_README_AUDIT",
+      "reason": "Single physical residential gas meter (n=1 device) captured on one day with analog pointer dials rather than multi-digit numeral strings."
+    },
+    {
+      "candidate": "Zenodo 24287729 (University of Novi Sad Meter Digit Image Dataset)",
+      "url": "https://zenodo.org/records/24287729",
+      "doi": "10.5281/zenodo.24287729",
+      "license": "CC-BY-4.0",
+      "archive_bytes": 93604223,
+      "archive_md5": "4e59580b5df1ffcc70ed0fc5d9ac25c1",
+      "archive_sha256": "c1890f56715706648d4f9e3e20a07d3f6de347691859f3df75c5e20f85efddcc",
+      "decision": "DOWNLOADED_VERIFIED_EXCLUDED_AS_N1_DEVICE",
+      "reason": "22,286 crops across 5,500 frames verified via companion paper (Nikic et al., Future Internet 2024) to originate from a single stepped laboratory mechanical counter (n=1 physical device)."
+    },
+    {
+      "candidate": "jsdnrs/ICDAR2019-SROIE (ICDAR 2019 Scanned Receipts)",
+      "url": "https://huggingface.co/datasets/jsdnrs/ICDAR2019-SROIE",
+      "license": "CC-BY-4.0",
+      "decision": "SELECTED_AS_DS058",
+      "reason": "987 physical scanned retail receipts (971 unique SHA-256 scans across >280 merchant clusters) with word-level bounding boxes, transcriptions, and merchant/address metadata; 0 prior usage in DS-001..DS-057."
+    }
+  ],
+  "normalization_and_deduplication_policy": {
+    "token_regex": "^([1-9]\\d{0,1})\\.(\\d{2})$",
+    "supported_digit_lengths": [
+      3,
+      4
+    ],
+    "monetary_range": "1.00 to 99.99 (leading-zero <1.00 amounts and currency-letter-prefixed boxes excluded deterministically pre-split)",
+    "min_bbox_wh_px": [
+      12,
+      8
+    ],
+    "upstream_total_rows": 987,
+    "exact_duplicate_receipt_scans_dropped_pre_split": 16,
+    "unique_receipts_with_valid_L34_amounts": 933,
+    "raw_pure_L34_word_boxes": 6674,
+    "within_receipt_duplicate_strings_dropped": 2228,
+    "total_receipt_deduped_L34_amounts": 4446,
+    "total_transitive_merchant_clusters": 260,
+    "fg_dhash256_near_dup_merges": 9,
+    "round_suffix_set_R2": [
+      "00",
+      "50"
+    ],
+    "placebo_suffix_set_P2": [
+      "37",
+      "87"
+    ]
+  },
+  "splits": {
+    "dev_train": {
+      "n_merchant_clusters": 113,
+      "n_unique_normalized_merchants": 122,
+      "n_unique_physical_receipts": 378,
+      "n_receipt_deduped_amounts": 2223,
+      "n_single_per_receipt_amounts": 378,
+      "n_L3_amounts": 1104,
+      "n_L4_amounts": 1119,
+      "n_round_R2_00_50": 506,
+      "round_R2_share_pct": 22.762033288349077,
+      "n_placebo_P2_37_87": 10,
+      "placebo_P2_share_pct": 0.449842555105713,
+      "n_eligible_nonround_nonplacebo": 1707,
+      "staged_npz_sha256": "bdc8cb358e71bd5bd79a204822c94375238604225262b0e6169e897c91e0af57",
+      "staged_npz_bytes": 11841618,
+      "file_mode_octal": "0o600"
+    },
+    "dev_cal": {
+      "n_merchant_clusters": 41,
+      "n_unique_normalized_merchants": 42,
+      "n_unique_physical_receipts": 135,
+      "n_receipt_deduped_amounts": 621,
+      "n_single_per_receipt_amounts": 135,
+      "n_L3_amounts": 299,
+      "n_L4_amounts": 322,
+      "n_round_R2_00_50": 194,
+      "round_R2_share_pct": 31.239935587761675,
+      "n_placebo_P2_37_87": 4,
+      "placebo_P2_share_pct": 0.644122383252818,
+      "n_eligible_nonround_nonplacebo": 423,
+      "staged_npz_sha256": "22de3a0655c5a879f4f7e1526f7614efe95f8d7167b3b40c80dd37a7de4d9436",
+      "staged_npz_bytes": 3533113,
+      "file_mode_octal": "0o600"
+    },
+    "dev_eval": {
+      "n_merchant_clusters": 53,
+      "n_unique_normalized_merchants": 55,
+      "n_unique_physical_receipts": 199,
+      "n_receipt_deduped_amounts": 830,
+      "n_single_per_receipt_amounts": 199,
+      "n_L3_amounts": 424,
+      "n_L4_amounts": 406,
+      "n_round_R2_00_50": 241,
+      "round_R2_share_pct": 29.03614457831325,
+      "n_placebo_P2_37_87": 4,
+      "placebo_P2_share_pct": 0.4819277108433735,
+      "n_eligible_nonround_nonplacebo": 585,
+      "staged_npz_sha256": "4b0ffbd58d1baf1e2c9369d80fc4956bf79da21d021514e292c8b81885046090",
+      "staged_npz_bytes": 4080412,
+      "file_mode_octal": "0o600"
+    },
+    "holdout_locked": {
+      "n_merchant_clusters": 53,
+      "n_unique_normalized_merchants": 63,
+      "n_unique_physical_receipts": 221,
+      "n_receipt_deduped_amounts": 772,
+      "n_single_per_receipt_amounts": 221,
+      "n_L3_amounts": 354,
+      "n_L4_amounts": 418,
+      "n_round_R2_00_50": 242,
+      "round_R2_share_pct": 31.34715025906736,
+      "n_placebo_P2_37_87": 6,
+      "placebo_P2_share_pct": 0.7772020725388601,
+      "n_eligible_nonround_nonplacebo": 524,
+      "staged_npz_sha256": "de82ff70c99ed35e4201f44c4937f6be1732dc1d4948c030875c704ca6be827f",
+      "staged_npz_bytes": 3683621,
+      "file_mode_octal": "0o400"
+    }
+  },
+  "pairwise_zero_overlap_verification": {
+    "dev_train__vs__dev_cal": {
+      "cluster_id_overlap": 0,
+      "merchant_norm_overlap": 0,
+      "receipt_sha256_overlap": 0,
+      "receipt_uid_overlap": 0,
+      "native_sha256_overlap": 0,
+      "scrubbed_sha256_overlap": 0,
+      "fg_dhash256_le10_pairs": 0,
+      "min_cross_split_fg_dhash256_hamming": 16
+    },
+    "dev_train__vs__dev_eval": {
+      "cluster_id_overlap": 0,
+      "merchant_norm_overlap": 0,
+      "receipt_sha256_overlap": 0,
+      "receipt_uid_overlap": 0,
+      "native_sha256_overlap": 0,
+      "scrubbed_sha256_overlap": 0,
+      "fg_dhash256_le10_pairs": 0,
+      "min_cross_split_fg_dhash256_hamming": 18
+    },
+    "dev_train__vs__holdout_locked": {
+      "cluster_id_overlap": 0,
+      "merchant_norm_overlap": 0,
+      "receipt_sha256_overlap": 0,
+      "receipt_uid_overlap": 0,
+      "native_sha256_overlap": 0,
+      "scrubbed_sha256_overlap": 0,
+      "fg_dhash256_le10_pairs": 0,
+      "min_cross_split_fg_dhash256_hamming": 11
+    },
+    "dev_cal__vs__dev_eval": {
+      "cluster_id_overlap": 0,
+      "merchant_norm_overlap": 0,
+      "receipt_sha256_overlap": 0,
+      "receipt_uid_overlap": 0,
+      "native_sha256_overlap": 0,
+      "scrubbed_sha256_overlap": 0,
+      "fg_dhash256_le10_pairs": 0,
+      "min_cross_split_fg_dhash256_hamming": 15
+    },
+    "dev_cal__vs__holdout_locked": {
+      "cluster_id_overlap": 0,
+      "merchant_norm_overlap": 0,
+      "receipt_sha256_overlap": 0,
+      "receipt_uid_overlap": 0,
+      "native_sha256_overlap": 0,
+      "scrubbed_sha256_overlap": 0,
+      "fg_dhash256_le10_pairs": 0,
+      "min_cross_split_fg_dhash256_hamming": 14
+    },
+    "dev_eval__vs__holdout_locked": {
+      "cluster_id_overlap": 0,
+      "merchant_norm_overlap": 0,
+      "receipt_sha256_overlap": 0,
+      "receipt_uid_overlap": 0,
+      "native_sha256_overlap": 0,
+      "scrubbed_sha256_overlap": 0,
+      "fg_dhash256_le10_pairs": 0,
+      "min_cross_split_fg_dhash256_hamming": 12
+    }
+  },
+  "holdout_locked_sealed_0400": true,
+  "elapsed_seconds": 87.73505425453186
+}
