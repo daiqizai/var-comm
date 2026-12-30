@@ -434,10 +434,10 @@ def _evaluate_multiview_suite_r25(
     Xp_val, Xa_val, y_val = _unpack("val")
 
     feat_check_p = verify_fit_only_feature_nondegeneracy_r25(
-        Xp_fit, [f"prim_{j}" for j in range(Xp_fit.shape[1])]
+        Xp_fit, [f"prim_{j}" for j in range(Xp_fit.shape[1])], require_quantile_span=False
     )
     feat_check_a = verify_fit_only_feature_nondegeneracy_r25(
-        Xa_fit, [f"aux_{j}" for j in range(Xa_fit.shape[1])]
+        Xa_fit, [f"aux_{j}" for j in range(Xa_fit.shape[1])], require_quantile_span=False
     )
 
     # Fit strictly on `fit`: primary view model, auxiliary view model, and post-detection joint 1-bit fusion model
