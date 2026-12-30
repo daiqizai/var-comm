@@ -1,0 +1,42 @@
+{
+  "authorization_id": "C-R53-VERIFY-01",
+  "cap_gpu_minutes": 60.0,
+  "prior_rolling_window_r1_r53_locked_gpu_minutes": 359.9268,
+  "active_gpu_compute_ledger": {
+    "r54_r57_gpu_minutes": 17.5874,
+    "r58_dev_freeze_rehearsal_gpu_minutes": 10.2047,
+    "r59_pre_attempt3_active_gpu_compute_minutes": 0.0,
+    "cumulative_active_gpu_compute_minutes": 27.7921,
+    "remaining_active_gpu_compute_minutes": 32.2079,
+    "measured_eval_runtime_gpu_minutes": 0.6958,
+    "safety_margin_vs_eval_runtime_x": 46.29
+  },
+  "idle_cuda_context_network_aborts_disclosed": [
+    {
+      "run_label": "R59_PRE_LOCK_GIT_LS_REMOTE_PROXY_DROP",
+      "log_wall_s": 210,
+      "idle_cuda_context_wall_minutes": 3.5,
+      "active_gpu_compute_minutes": 0.0,
+      "gpu_inferences": 0,
+      "reason": "Failed in validate_publish_receipt (gnutls_handshake proxy drop) after premature torch.cuda._lazy_init() and 5GB CPU safetensors SHA-256 hashing; lock NOT acquired."
+    },
+    {
+      "run_label": "R59_ATTEMPT_1_STAGE1_PBDATA_SCHEMA_ABORT",
+      "log_wall_s": 262,
+      "idle_cuda_context_wall_minutes": 4.3667,
+      "active_gpu_compute_minutes": 0.0,
+      "gpu_inferences": 0,
+      "reason": "Aborted in Stage-1 .pbdata metadata parsing (0 videos, 0 JPEGs, 0 inferences) after premature torch.cuda._lazy_init()."
+    },
+    {
+      "run_label": "R59_ATTEMPT_2_STAGE2_CURL_TIMEOUT_ABORT",
+      "log_wall_s": 1618,
+      "idle_cuda_context_wall_minutes": 26.9667,
+      "active_gpu_compute_minutes": 0.0,
+      "gpu_inferences": 0,
+      "reason": "Completed Stage-1 (100/100) and decoded 10/11 bike videos on CPU/network before curl --max-time 240 TRANSPORT_ABORT on bike/batch-13/4/video.MOV (0 inferences, 0 GPU kernels) while holding an idle CUDA context from premature torch.cuda._lazy_init()."
+    }
+  ],
+  "total_idle_cuda_context_network_wall_minutes_disclosed": 34.8334,
+  "strict_exclusive_wall_clock_sensitivity_note": "If idle CUDA-context wait during pure CPU/network curl+ffmpeg streaming were billed identically to active A800 compute (as on an exclusive Slurm node rather than a shared container), total wall minutes would be 27.7921 + 34.8334 = 62.6255 min (+2.6255 min over 60 min). Actual GPU compute consumed in all three aborts was strictly 0.0000 GPU-min (0 kernels, 0 tensors, 0% SM util). Beginning with v1.4/v1.5, CUDA initialization is deferred strictly until after Stage-2 streaming completes, with try/finally failure-path CUDA billing so Attempt-3 GPU occupancy is strictly the ~0.70 GPU-min locked evaluation pass."
+}

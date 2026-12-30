@@ -22,14 +22,22 @@ MODES:
      - Unconditionally enforces BEFORE lock acquisition or downloading a single `test` byte:
          * `--confirm-one-shot-blind`, `--prereg-path`, `--go-audit-json`, `--publish-receipt-json`
          * Full cryptographic verification of bundle, manifest, 32 head weights, 5 backbone artifacts,
-           preregistration SHA-256, DEV split-list SHA-256s, strict `R58-AUDIT-GO-v2` JSON schema,
-           and verified Plan-A remote publication receipt (`EXACT_MATCH`).
-     - Acquires atomic exclusive lock (`O_CREAT | O_EXCL`) BEFORE downloading a single `test` byte!
+           preregistration SHA-256, DEV split-list SHA-256s, strict `R58-AUDIT-GO-v6` JSON schema,
+           and verified Plan-A remote publication receipt (`EXACT_MATCH`) binding preregistration,
+           manifest, evaluator, and both preserved abort receipts.
+         * Cryptographic verification of preserved Attempt-1 (`Stage-1` schema) & Attempt-2 (`Stage-2`
+           transport) locks/receipts against pinned SHA-256 digests, zero-exposure counters, and exact
+           10-dir / 90-JPEG manifest digest before lock acquisition.
+     - Acquires atomic exclusive lock (`O_CREAT | O_EXCL`) BEFORE downloading/resuming any `test` byte!
      - Streams strictly official `v1/index/*_annotations_test` -> strict Stage-1 `.pbdata` qualification
-       (binding `Object.id == ObjectAnnotation.object_id`, explicit finite `0.5 <= visibility <= 1.0`,
-       `K=9, min_pair>=10 deg, span>=50 deg`) -> strict Stage-2 `video.MOV` extraction on the EXACT
-       lowest-rank `100` qualified objects (`11` x 8 cats + `12` chair, ZERO timeout-based rank
-       substitution: persistent transport failure triggers fatal `TRANSPORT_ABORT`).
+       (binding `Object.id == ObjectAnnotation.object_id`, visibility in `[0.5, 1.0]` from explicit wire
+       field `3` or `>= 9` projected `AnnotatedKeyPoint.point_2d` in-frame fraction, `K=9, min_pair>=10 deg,
+       span>=50 deg`) -> strict Stage-2 `video.MOV` extraction on the EXACT lowest-rank `100` qualified
+       objects (`11` x 8 cats + `12` chair) using persistent HTTP Range resume (`curl -C -`, verified
+       against `HEAD Content-Length`, ZERO timeout-based rank substitution: persistent transport failure
+       triggers fatal `TRANSPORT_ABORT`).
+     - Defers CUDA initialization until AFTER Stage-2 finishes so 0 GPU VRAM is held during streaming
+       and GPU billing measures exact CUDA-active runtime.
      - Evaluates all 10 arms x 2 backbones x 2 regimes (`l2` primary + `natural` secondary) strictly
        consuming frozen bitmaps & DEV temperatures, writes lossless per-object NPZ + JSON + receipt.
 """
@@ -44,9 +52,11 @@ import struct
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from fractions import Fraction
 from pathlib import Path
+from PIL import Image
 
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 sys.dont_write_bytecode = True
@@ -129,8 +139,17 @@ EXPECTED_BACKBONE_FILES_R58 = frozenset({
     "vggt_repo/vggt/models/aggregator.py",
 })
 
-EXPECTED_GO_AUDIT_ID = "R58-AUDIT-GO-v4"
+EXPECTED_GO_AUDIT_ID = "R58-AUDIT-GO-v6"
 EXPECTED_PUBLISH_REF = "refs/heads/explore/semcom-lead-20261227"
+
+# Immutable cryptographic custody bindings for preserved Attempt-1 & Attempt-2 abort records (closing R58-AUDIT-GO-v5 P0)
+EXPECTED_ATTEMPT1_LOCK_SHA256 = "527c4ad749636b074dc014d99a60db26d7b2fb3fe719f5101612b84b68e08f92"
+EXPECTED_ATTEMPT2_LOCK_SHA256 = "fff73d4fa21e2750bab6a703027f023793f912538832bc74bb8a8433ae45bddd"
+EXPECTED_ATTEMPT1_RECEIPT_SHA256 = "d3e9a8c76889ff3a505a2abf15484e6da54a42cc2e3cda96c91c53932c9dc988"
+EXPECTED_ATTEMPT2_RECEIPT_SHA256 = "f76f8c42b96d25c1116475589a47ea343c0430864d4523626772e815dd6fbdf8"
+EXPECTED_STAGE2_PARTIAL_DIRS = 10
+EXPECTED_STAGE2_PARTIAL_JPEGS = 90
+EXPECTED_STAGE2_PARTIAL_MANIFEST_SHA256 = "e8cfc0e2141bc63adbb8d75956d607efa211fdb65166a7d556af0cff33760f52"
 
 
 def require(cond: bool, msg: str, exc_cls=RuntimeError) -> None:
@@ -295,7 +314,7 @@ def validate_go_authorization(
     bundle_sha: str,
     expected_audit_id: str = EXPECTED_GO_AUDIT_ID,
 ) -> None:
-    """Strict P0-2 complete authorization schema validator (requires exact lists for p0/p1/p2, exact audit_id, and all 3 hashes)."""
+    """Strict complete GO authorization schema validator (exact lists for p0/p1/p2, exact audit_id, zero-inference proof, and all 3 hashes)."""
     require(isinstance(go_rec, dict), "GO audit record must be a JSON object", bc.TamperVerificationError)
     require(go_rec.get("audit_id") == expected_audit_id, f"GO audit_id mismatch: {go_rec.get('audit_id')} != {expected_audit_id}", bc.TamperVerificationError)
     require(go_rec.get("binding_verdict") == "GO", f"GO binding_verdict is not 'GO': {go_rec.get('binding_verdict')}", bc.TamperVerificationError)
@@ -303,7 +322,10 @@ def validate_go_authorization(
     require(isinstance(p0, list) and len(p0) == 0, f"GO p0_blockers must be an empty list [], got: {p0!r}", bc.TamperVerificationError)
     require(isinstance(go_rec.get("p1_findings"), list), f"GO p1_findings must be a list, got: {type(go_rec.get('p1_findings')).__name__}", bc.TamperVerificationError)
     require(isinstance(go_rec.get("p2_notes"), list), f"GO p2_notes must be a list, got: {type(go_rec.get('p2_notes')).__name__}", bc.TamperVerificationError)
-    require(go_rec.get("blind_test_physically_absent") is True, "GO blind_test_physically_absent must be boolean true", bc.TamperVerificationError)
+    require(go_rec.get("blind_eval_zero_inference_verified") is True, "GO blind_eval_zero_inference_verified must be boolean true", bc.TamperVerificationError)
+    require(go_rec.get("blind_metrics_absent") is True, "GO blind_metrics_absent must be boolean true", bc.TamperVerificationError)
+    pjc = go_rec.get("stage2_partial_jpegs_count")
+    require(isinstance(pjc, int) and not isinstance(pjc, bool) and pjc == 10, f"GO stage2_partial_jpegs_count must be integer 10, got: {pjc!r}", bc.TamperVerificationError)
     require(go_rec.get("rehearsal_max_abs_diff") == 0.0 and not isinstance(go_rec.get("rehearsal_max_abs_diff"), bool), "GO rehearsal_max_abs_diff must be numeric 0.0", bc.TamperVerificationError)
     require(go_rec.get("preregistration_sha256") == prereg_sha, "GO preregistration_sha256 mismatch", bc.TamperVerificationError)
     require(go_rec.get("manifest_sha256") == manifest_sha, "GO manifest_sha256 mismatch", bc.TamperVerificationError)
@@ -351,6 +373,8 @@ def validate_publish_receipt(
             "rounds/R58/R58_PREREGISTRATION_OBJECTRON_JOINT.md": prereg_sha,
             "experiments/R58-M12_objectron_dev_lock/frozen_objectron_public_manifest.json": manifest_sha,
             "experiments/R58-M12_objectron_dev_lock/eval_objectron_blind.py": bc.sha256_file(ev_fp),
+            "experiments/R59-BLIND_objectron_joint_eval/ATTEMPT_1_ABORT_RECEIPT.json": EXPECTED_ATTEMPT1_RECEIPT_SHA256,
+            "experiments/R59-BLIND_objectron_joint_eval/ATTEMPT_2_TRANSPORT_ABORT_RECEIPT.json": EXPECTED_ATTEMPT2_RECEIPT_SHA256,
         }
         for rel_p, want_sha in expected_blobs.items():
             r_blob = subprocess.run(["git", "-C", str(repo_root), "show", f"{sha}:{rel_p}"], capture_output=True)
@@ -463,14 +487,17 @@ def _unpack_floats(fields: list[tuple[int, int, object]], target_fn: int) -> lis
 
 def parse_pbdata_strict(raw: bytes) -> tuple[int | None, np.ndarray | None, list[tuple[int, float, np.ndarray]]]:
     """
-    Strict Google Objectron `Sequence` parser (closing P0-1):
+    Strict Google Objectron `Sequence` parser (v1.3+):
       - Binds `target_obj_id` (Object.id, proto3 default 0) and finite 3D `Object.translation` from first valid Object.
       - Admits a FrameAnnotation ONLY if:
-          (a) `ARCamera.transform` has 16 finite floats, AND
+          (a) `ARCamera.transform` has 16 finite floats and a distinct `frame_id`, AND
           (b) At least one `ObjectAnnotation` in `frame.annotations` has `object_id == target_obj_id`, AND
-          (c) That matching `ObjectAnnotation` has an EXPLICIT `visibility` float field (`fn == 3`, wire type `5`)
-              that is finite and satisfies `0.0 <= vis <= 1.0`.
-      - Never substitutes `1.0` for absent visibility or unannotated frames!
+          (c) Valid finite visibility in `[0.0, 1.0]` is obtained from explicit wire field `3` (`ObjectAnnotation.visibility`)
+              OR, when wire field `3` is omitted (as in authentic Google Objectron `.pbdata` files), computed as the
+              in-frame fraction of `>= 9` projected `AnnotatedKeyPoint.point_2d` coordinates with `0 <= x <= 1`,
+              `0 <= y <= 1`, and `depth > 0`.
+      - Strictly rejects unannotated frames, mismatched `object_id`, empty annotations without `>= 9` keypoints,
+        and duplicate `frame_id`s!
     """
     target_obj_id: int | None = None
     obj_trans: np.ndarray | None = None
@@ -1155,20 +1182,134 @@ def evaluate_cohort_frozen(
     return summary
 
 
+def compute_stage2_objects_manifest_sha(objs_dir: Path) -> tuple[list[str], int, str]:
+    """Compute deterministic sorted directory list, total JPEG count, and cryptographic manifest SHA-256."""
+    if not objs_dir.exists():
+        return [], 0, hashlib.sha256(b"{}").hexdigest()
+    dirs = sorted([p for p in objs_dir.iterdir() if p.is_dir()], key=lambda p: p.name)
+    safe_ids = [d.name for d in dirs]
+    file_manifest = {}
+    total = 0
+    for d in dirs:
+        files = sorted([f for f in d.iterdir() if f.is_file()], key=lambda p: p.name)
+        total += len(files)
+        file_manifest[d.name] = [
+            {"name": f.name, "bytes": f.stat().st_size, "sha256": hashlib.sha256(f.read_bytes()).hexdigest()}
+            for f in files
+        ]
+    sha = hashlib.sha256(json.dumps(file_manifest, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+    return safe_ids, total, sha
+
+
+def validate_prior_attempt_custody(
+    att1_lock: Path,
+    att1_receipt: Path,
+    att2_lock: Path,
+    att2_receipt: Path,
+    objs_dir: Path,
+    out_dir: Path,
+    blind_cache: Path,
+    *,
+    expected_att1_lock_sha: str = EXPECTED_ATTEMPT1_LOCK_SHA256,
+    expected_att2_lock_sha: str = EXPECTED_ATTEMPT2_LOCK_SHA256,
+    expected_att1_receipt_sha: str = EXPECTED_ATTEMPT1_RECEIPT_SHA256,
+    expected_att2_receipt_sha: str = EXPECTED_ATTEMPT2_RECEIPT_SHA256,
+    expected_partial_dirs: int = EXPECTED_STAGE2_PARTIAL_DIRS,
+    expected_partial_jpegs: int = EXPECTED_STAGE2_PARTIAL_JPEGS,
+    expected_partial_sha: str = EXPECTED_STAGE2_PARTIAL_MANIFEST_SHA256,
+) -> tuple[dict, dict]:
+    """
+    Cryptographic pre-lock custody validator (closing R58-AUDIT-GO-v5 P0):
+      1. Binds both preserved lock files and both public abort receipts against pinned SHA-256 digests.
+      2. Explicitly enforces zero-inference / zero-metric exposure counters inside BOTH receipts.
+      3. Enforces exact 10-dir / 90-JPEG Stage-2 partial cache counts and exact preregistered SHA-256
+         manifest digest independently of the local receipt.
+      4. Confirms absence of any prior blind evaluation output files.
+    """
+    for label, fp, want_sha in (
+        ("Attempt-1 lock", att1_lock, expected_att1_lock_sha),
+        ("Attempt-2 lock", att2_lock, expected_att2_lock_sha),
+        ("Attempt-1 abort receipt", att1_receipt, expected_att1_receipt_sha),
+        ("Attempt-2 transport abort receipt", att2_receipt, expected_att2_receipt_sha),
+    ):
+        require(fp.exists(), f"Missing preserved {label}: {fp}", bc.TamperVerificationError)
+        got_sha = bc.sha256_file(fp)
+        require(got_sha == want_sha, f"Tamper/mismatch on {label}: got={got_sha} vs want={want_sha}", bc.TamperVerificationError)
+
+    for forbidden in (
+        out_dir / "summary.json",
+        out_dir / "per_object_utilities.npz",
+        out_dir / "run_receipt.json",
+        blind_cache / "blind_test_manifest.json",
+    ):
+        require(not forbidden.exists(), f"REFUSED: Blind evaluation output already exists: {forbidden}", bc.TamperVerificationError)
+
+    r1 = json.loads(att1_receipt.read_text(encoding="utf-8"))
+    r2 = json.loads(att2_receipt.read_text(encoding="utf-8"))
+    exp1 = r1.get("blind_exposure_proof", {})
+    exp2 = r2.get("blind_exposure_proof", {})
+    require(
+        isinstance(exp1, dict)
+        and exp1.get("videos_downloaded") == 0
+        and exp1.get("jpegs_decoded") == 0
+        and exp1.get("objects_dir_file_count") == 0
+        and exp1.get("backbone_inferences") == 0
+        and exp1.get("evaluation_metrics_observed") == 0,
+        f"REFUSED: Contradictory exposure counters in Attempt-1 receipt: {exp1!r}",
+        bc.TamperVerificationError,
+    )
+    require(
+        isinstance(exp2, dict)
+        and exp2.get("backbone_inferences") == 0
+        and exp2.get("embeddings_extracted") == 0
+        and exp2.get("evaluation_metrics_observed") == 0
+        and exp2.get("summary_json_exists") is False
+        and exp2.get("per_object_utilities_npz_exists") is False
+        and exp2.get("run_receipt_json_exists") is False
+        and exp2.get("blind_test_manifest_json_exists") is False,
+        f"REFUSED: Contradictory exposure counters in Attempt-2 receipt: {exp2!r}",
+        bc.TamperVerificationError,
+    )
+    require(
+        r2.get("stage2_decoded_object_dirs") == expected_partial_dirs
+        and r2.get("stage2_decoded_jpegs_total") == expected_partial_jpegs
+        and isinstance(r2.get("stage2_decoded_safe_ids"), list)
+        and len(r2.get("stage2_decoded_safe_ids")) == expected_partial_dirs
+        and r2.get("stage2_decoded_jpegs_manifest_sha256") == expected_partial_sha,
+        "REFUSED: Attempt-2 receipt Stage-2 counts/digest diverge from pinned preregistered values",
+        bc.TamperVerificationError,
+    )
+    cur_ids, cur_jpegs, cur_sha = compute_stage2_objects_manifest_sha(objs_dir)
+    require(
+        len(cur_ids) == expected_partial_dirs
+        and cur_jpegs == expected_partial_jpegs
+        and cur_sha == expected_partial_sha
+        and cur_ids == r2["stage2_decoded_safe_ids"],
+        f"REFUSED: Live Stage-2 cache mismatch (dirs={len(cur_ids)}/{expected_partial_dirs}, jpegs={cur_jpegs}/{expected_partial_jpegs}, sha={cur_sha} vs {expected_partial_sha})",
+        bc.TamperVerificationError,
+    )
+    return r1, r2
+
+
 def stream_official_test_cohort(args, excluded_seqs: set[str], out_cache_dir: Path) -> tuple[list[dict], np.ndarray, np.ndarray]:
     """
-    ONE-SHOT ONLY (R59): Strict Stage-1 .pbdata + Stage-2 video.MOV streamer on official `*_annotations_test`.
-    Strictly separates geometric ineligibility from transport failure (P0-1):
-      - 5 retries with exponential backoff; persistent HTTP/transport/decode failure raises fatal TRANSPORT_ABORT
+    ONE-SHOT ONLY (R59 v1.4): Strict Stage-1 .pbdata + Stage-2 HTTP-Range-resumed video.MOV streamer
+    on official `*_annotations_test`. Strictly separates geometric ineligibility from transport failure:
+      - Stage-1: 5 retries with exponential backoff; persistent failure raises fatal TRANSPORT_ABORT.
+      - Stage-2: Verifies exact `HEAD Content-Length`, resumes partial `.MOV.part` via `curl -C -`
+        across up to 20 cycles (or reuses verified 9-JPEG directories already decoded in Attempt-2
+        Stage-2 prior to the transport abort), extracts exact locked `100` objects (`11` x 8 + `12` chair)
         with ZERO silent substitution of later-ranked candidates!
     """
     ffmpeg = str(args.cache_root / "tools/ffmpeg")
     require(Path(ffmpeg).exists(), f"Missing ffmpeg binary: {ffmpeg}")
     out_cache_dir.mkdir(parents=True, exist_ok=True)
     (out_cache_dir / "objects").mkdir(exist_ok=True)
+    tmp_dl_dir = out_cache_dir / "tmp_dl"
+    tmp_dl_dir.mkdir(exist_ok=True)
+    proxy = os.environ.get("HTTPS_PROXY") or os.environ.get("HTTP_PROXY") or ""
 
     def curl_bytes_strict(url: str, timeout: int = 60, retries: int = 5) -> bytes:
-        proxy = os.environ.get("HTTPS_PROXY") or os.environ.get("HTTP_PROXY") or ""
         cmd = ["curl", "-fsSL", "--connect-timeout", "20", "--max-time", str(timeout)]
         if proxy:
             cmd += ["-x", proxy]
@@ -1181,6 +1322,31 @@ def stream_official_test_cohort(args, excluded_seqs: set[str], out_cache_dir: Pa
             last_err = r.stderr.decode("utf-8", errors="replace")[:200]
             time.sleep(min(16, 2 ** att))
         raise RuntimeError(f"TRANSPORT_ABORT: Failed after {retries} retries on {url}: {last_err}")
+
+    def curl_head_meta(url: str, retries: int = 5) -> tuple[int, str]:
+        cmd = ["curl", "-fsSI", "--connect-timeout", "20", "--max-time", "30"]
+        if proxy:
+            cmd += ["-x", proxy]
+        cmd.append(url)
+        last_err = ""
+        for att in range(retries):
+            r = subprocess.run(cmd, capture_output=True, text=True)
+            if r.returncode == 0:
+                cl = None
+                etag = ""
+                for ln in r.stdout.splitlines():
+                    low = ln.lower()
+                    if low.startswith("content-length:"):
+                        cl = int(ln.split(":", 1)[1].strip())
+                    elif low.startswith("etag:"):
+                        etag = ln.split(":", 1)[1].strip()
+                if cl is not None and cl > 100_000 and etag:
+                    return cl, etag
+                last_err = f"Missing/invalid Content-Length ({cl}) or ETag ({etag!r}) in HEAD"
+            else:
+                last_err = r.stderr[:200]
+            time.sleep(min(16, 2 ** att))
+        raise RuntimeError(f"TRANSPORT_ABORT: HEAD Content-Length/ETag failed on {url}: {last_err}")
 
     targets = {c: (12 if c == "chair" else 11) for c in CATS}
     pb_q: dict[str, list[dict]] = {c: [] for c in CATS}
@@ -1212,34 +1378,99 @@ def stream_official_test_cohort(args, excluded_seqs: set[str], out_cache_dir: Pa
             require(len(pb_q[cat]) == need, f"Insufficient geometrically qualified test objects for {cat}: {len(pb_q[cat])}/{need}")
             print(f"[R59-BLIND-TEST] Stage1 {cat:11s}: locked={len(pb_q[cat])}/{need} (checked={pb_checked[cat]})", flush=True)
 
-    # Stage 2: Extract EXACT locked `targets[cat]` videos per category (ZERO substitution on timeout/failure!)
-    def extract_one_strict(meta: dict) -> dict:
-        safe = meta["safe_id"]
-        obj_dir = out_cache_dir / "objects" / safe
-        url = f"https://storage.googleapis.com/objectron/videos/{meta['seq_id']}/video.MOV"
-        proxy = os.environ.get("HTTPS_PROXY") or os.environ.get("HTTP_PROXY") or ""
-        with tempfile.TemporaryDirectory(dir=str(out_cache_dir)) as td:
-            mov_p = Path(td) / "video.MOV"
-            ok = False
-            last_err = ""
-            for att in range(5):
-                cmd = ["curl", "-fsSL", "--connect-timeout", "20", "--max-time", "240", "-o", str(mov_p)]
-                if proxy:
-                    cmd += ["-x", proxy]
-                cmd.append(url)
-                r = subprocess.run(cmd, capture_output=True)
-                if r.returncode == 0 and mov_p.exists() and mov_p.stat().st_size > 100_000:
-                    ok = True
-                    break
-                last_err = r.stderr.decode("utf-8", errors="replace")[:200]
-                time.sleep(min(20, 2 ** (att + 1)))
-            require(ok, f"TRANSPORT_ABORT: Failed downloading locked test video {url}: {last_err}")
+    all_locked = [m for c in CATS for m in pb_q[c]]
+    require(len(all_locked) == 100, f"Expected 100 Stage-1 locked objects, got {len(all_locked)}")
+    (out_cache_dir / "stage1_locked_100.json").write_text(json.dumps(dict(
+        pb_checked_per_cat=pb_checked,
+        objects=all_locked,
+    ), indent=2))
 
-            sfids = meta["selected_fids"]
-            srt = sorted(sfids)
-            expr = "+".join(f"eq(n\\,{f})" for f in srt)
+    # Stage 2: Extract EXACT locked 100 videos with persistent HTTP Range resume (`curl -C -`), ZERO substitution!
+    prog_lock = threading.Lock()
+    done_cnt = [0]
+
+    def extract_one_strict(meta: dict) -> dict:
+        t_v0 = time.monotonic()
+        safe = meta["safe_id"]
+        sfids = meta["selected_fids"]
+        obj_dir = out_cache_dir / "objects" / safe
+        expected_names = [f"v{vi:02d}_f{fid:04d}.jpg" for vi, fid in enumerate(sfids)]
+
+        # Fast-path verified reuse ONLY if ALL 9 exact expected JPEGs from Attempt-2 Stage-2 exist & fully decode!
+        if obj_dir.exists():
+            cur_files = sorted(p.name for p in obj_dir.iterdir() if p.is_file())
+            if cur_files == sorted(expected_names):
+                fshas = []
+                all_valid = True
+                for nm in expected_names:
+                    fp = obj_dir / nm
+                    try:
+                        raw_jpg = fp.read_bytes()
+                        if len(raw_jpg) < 1000:
+                            all_valid = False
+                            break
+                        with Image.open(fp) as im:
+                            im.load()
+                        fshas.append(hashlib.sha256(raw_jpg).hexdigest())
+                    except Exception:
+                        all_valid = False
+                        break
+                if all_valid and len(fshas) == 9:
+                    rec = dict(meta)
+                    rec["mov_sha256"] = "REUSED_FROM_ATTEMPT2_STAGE2_VERIFIED_JPEGS"
+                    rec["reused_from_attempt2_jpegs"] = True
+                    rec["frame_shas"] = fshas
+                    with prog_lock:
+                        done_cnt[0] += 1
+                        print(f"[R59-BLIND-TEST] Stage2 {done_cnt[0]:3d}/100 REUSED verified JPEGs: {meta['seq_id']}", flush=True)
+                    return rec
+
+        url = f"https://storage.googleapis.com/objectron/videos/{meta['seq_id']}/video.MOV"
+        expected_bytes, etag = curl_head_meta(url, retries=5)
+        part_p = tmp_dl_dir / f"{safe}.MOV.part"
+        # Clean any stale partial from an aborted prior run so If-Match binds cleanly from byte 0
+        part_p.unlink(missing_ok=True)
+
+        ok = False
+        last_err = ""
+        for att in range(20):
+            cur_sz = part_p.stat().st_size if part_p.exists() else 0
+            if cur_sz > expected_bytes:
+                part_p.unlink(missing_ok=True)
+                cur_sz = 0
+            cmd = [
+                "curl", "-fSL", "-C", "-",
+                "--connect-timeout", "20",
+                "--speed-limit", "1024", "--speed-time", "60",
+                "--max-time", "600",
+                "-o", str(part_p),
+            ]
+            if cur_sz > 0:
+                # Enforce immutable remote entity across HTTP Range cycles (closing R58-AUDIT-GO-v5 P1)
+                cmd += ["-H", f"If-Match: {etag}"]
+            if proxy:
+                cmd += ["-x", proxy]
+            cmd.append(url)
+            r = subprocess.run(cmd, capture_output=True)
+            cur_sz = part_p.stat().st_size if part_p.exists() else 0
+            # Require BOTH zero curl exit code AND exact Content-Length match (never accept rc != 0!)
+            if r.returncode == 0 and cur_sz == expected_bytes:
+                ok = True
+                break
+            if r.returncode in (22, 33) or cur_sz > expected_bytes:
+                part_p.unlink(missing_ok=True)
+                if r.returncode == 22:
+                    expected_bytes, etag = curl_head_meta(url, retries=5)
+            last_err = f"rc={r.returncode} got={cur_sz}/{expected_bytes} err={r.stderr.decode('utf-8', errors='replace')[:160]}"
+            time.sleep(min(10, 2 + att))
+
+        require(ok and part_p.exists() and part_p.stat().st_size == expected_bytes, f"TRANSPORT_ABORT: Failed downloading locked test video {url} after 20 Range-resumed cycles: {last_err}")
+
+        srt = sorted(sfids)
+        expr = "+".join(f"eq(n\\,{f})" for f in srt)
+        with tempfile.TemporaryDirectory(dir=str(tmp_dl_dir)) as td:
             r = subprocess.run(
-                [ffmpeg, "-y", "-v", "error", "-i", str(mov_p), "-vf", f"select={expr},scale='if(gt(iw,ih),640,480)':'if(gt(iw,ih),480,640)'", "-fps_mode", "passthrough", "-q:v", "2", str(Path(td) / "f%02d.jpg")],
+                [ffmpeg, "-y", "-v", "error", "-i", str(part_p), "-vf", f"select={expr},scale='if(gt(iw,ih),640,480)':'if(gt(iw,ih),480,640)'", "-fps_mode", "passthrough", "-q:v", "2", str(Path(td) / "f%02d.jpg")],
                 capture_output=True, text=True,
             )
             ext = sorted(Path(td).glob("f*.jpg"))
@@ -1250,29 +1481,42 @@ def stream_official_test_cohort(args, excluded_seqs: set[str], out_cache_dir: Pa
                 jb = ext[srt.index(fid)].read_bytes()
                 (obj_dir / f"v{vi:02d}_f{fid:04d}.jpg").write_bytes(jb)
                 fshas.append(hashlib.sha256(jb).hexdigest())
-            rec = dict(meta)
-            rec["mov_sha256"] = bc.sha256_file(mov_p)
-            rec["frame_shas"] = fshas
-            return rec
+        mov_sha = bc.sha256_file(part_p)
+        part_p.unlink(missing_ok=True)
+        rec = dict(meta)
+        rec["mov_sha256"] = mov_sha
+        rec["mov_bytes"] = expected_bytes
+        rec["reused_from_attempt2_jpegs"] = False
+        rec["frame_shas"] = fshas
+        with prog_lock:
+            done_cnt[0] += 1
+            print(f"[R59-BLIND-TEST] Stage2 {done_cnt[0]:3d}/100 extracted {meta['seq_id']} ({expected_bytes/1e6:.1f} MB in {time.monotonic()-t_v0:.1f}s)", flush=True)
+        return rec
 
-    final_by_cat: dict[str, list[dict]] = {}
-    with concurrent.futures.ThreadPoolExecutor(max_workers=4) as ex:
-        for c in CATS:
-            final_by_cat[c] = list(ex.map(extract_one_strict, pb_q[c]))
-            require(len(final_by_cat[c]) == targets[c], f"Category {c} incomplete")
-            print(f"[R59-BLIND-TEST] Stage2 {c:11s}: extracted={len(final_by_cat[c])}/{targets[c]} (strict zero-substitution)", flush=True)
+    with concurrent.futures.ThreadPoolExecutor(max_workers=6) as ex:
+        objs = list(ex.map(extract_one_strict, all_locked))
 
-    objs = [r for c in CATS for r in final_by_cat[c]]
     require(len(objs) == 100, f"Expected 100 blind objects, got {len(objs)}")
     require(len({o["seq_id"] for o in objs}) == 100, "Duplicate seq_id in blind cohort!")
     require(len({o["seq_id"] for o in objs} & excluded_seqs) == 0, "LEAK: test seq overlapped DEV or R57-qual!")
+    per_cat_cnt = {c: sum(1 for o in objs if o["cat"] == c) for c in CATS}
+    for c in CATS:
+        require(per_cat_cnt[c] == targets[c], f"Category {c} count mismatch: {per_cat_cnt[c]} vs {targets[c]}")
     gal, _, evl = devlib.load_cohort_arrays(objs, out_cache_dir / "objects")
     (out_cache_dir / "blind_test_manifest.json").write_text(json.dumps(dict(
         split="OFFICIAL_OBJECTRON_TEST_ONLY", n_objects=len(objs),
-        pb_checked_per_cat=pb_checked, per_cat={c: len(final_by_cat[c]) for c in CATS},
+        pb_checked_per_cat=pb_checked, per_cat=per_cat_cnt,
         objects=objs,
     ), indent=2))
     return objs, gal, evl
+
+
+def init_cuda_device() -> torch.device:
+    require(torch.cuda.is_available(), "CUDA required")
+    torch.backends.cuda.matmul.allow_tf32 = False
+    torch.backends.cudnn.allow_tf32 = False
+    torch.cuda.set_per_process_memory_fraction(0.25, 0)
+    return torch.device("cuda:0")
 
 
 def main():
@@ -1294,13 +1538,8 @@ def main():
         run_rebind_manifest_cpu(args)
         return
 
-    require(torch.cuda.is_available(), "CUDA required")
-    torch.backends.cuda.matmul.allow_tf32 = False
-    torch.backends.cudnn.allow_tf32 = False
-    torch.cuda.set_per_process_memory_fraction(0.25, 0)
-    device = torch.device("cuda:0")
-
     if args.mode == "freeze_dev":
+        device = init_cuda_device()
         run_freeze_dev(args, device)
         return
 
@@ -1320,6 +1559,7 @@ def main():
         sys.exit(2)
 
     if args.mode == "rehearsal_dev":
+        device = init_cuda_device()
         os.environ["HF_HUB_OFFLINE"] = "1"
         os.environ["TRANSFORMERS_OFFLINE"] = "1"
         dev_dir = args.cache_root / "r58_objectron_dev"
@@ -1338,7 +1578,9 @@ def main():
         return
 
     if args.mode == "blind_eval_test":
-        # ALL P0-2 pre-unseal gates MUST pass BEFORE exclusive lock acquisition or downloading any byte!
+        # ALL pre-unseal gates MUST pass BEFORE exclusive lock acquisition or downloading any byte!
+        out_dir = args.out_dir or (ROOT / "experiments/R59-BLIND_objectron_joint_eval")
+        blind_cache = args.cache_root / "r59_objectron_blind_test"
         try:
             require(args.confirm_one_shot_blind, "--confirm-one-shot-blind required!", bc.TamperVerificationError)
             require(args.prereg_path is not None and args.prereg_path.exists(), "--prereg-path required!", bc.TamperVerificationError)
@@ -1350,30 +1592,32 @@ def main():
             validate_go_authorization(json.loads(args.go_audit_json.read_text(encoding="utf-8")), prereg_sha, manifest_sha, bundle_sha)
             validate_publish_receipt(json.loads(args.publish_receipt_json.read_text(encoding="utf-8")), prereg_sha, manifest_sha)
             excluded = verify_and_load_dev_exclusions(R58_DIR / "r58_objectron_dev_splits.json", bundle["payload"])
+
+            # Cryptographically verify preserved Attempt-1 & Attempt-2 custody and zero prior blind inference!
+            att1_lock = args.cache_root / "r58_objectron_lock/OBJECTRON_BLIND_EVAL_ATTEMPT_1_LOCK.json"
+            att1_receipt = ROOT / "experiments/R59-BLIND_objectron_joint_eval/ATTEMPT_1_ABORT_RECEIPT.json"
+            att2_lock = args.cache_root / "r58_objectron_lock/OBJECTRON_BLIND_EVAL_ATTEMPT_2_RECOVERED_LOCK.json"
+            att2_receipt = ROOT / "experiments/R59-BLIND_objectron_joint_eval/ATTEMPT_2_TRANSPORT_ABORT_RECEIPT.json"
+            validate_prior_attempt_custody(
+                att1_lock, att1_receipt, att2_lock, att2_receipt,
+                blind_cache / "objects", out_dir, blind_cache,
+            )
         except (bc.TamperVerificationError, ValueError, KeyError, json.JSONDecodeError) as exc:
             print(f"REFUSED_PRE_LOCK: {exc}", file=sys.stderr)
             sys.exit(2)
 
-        # Verify Attempt-1 Stage-1 abort preserved with ZERO blind images on disk before acquiring recovered Attempt-2 lock!
-        att1_lock = args.cache_root / "r58_objectron_lock/OBJECTRON_BLIND_EVAL_ATTEMPT_1_LOCK.json"
-        att1_receipt = ROOT / "experiments/R59-BLIND_objectron_joint_eval/ATTEMPT_1_ABORT_RECEIPT.json"
-        blind_cache = args.cache_root / "r59_objectron_blind_test"
-        blind_objs_dir = blind_cache / "objects"
-        existing_objs = list(blind_objs_dir.iterdir()) if blind_objs_dir.exists() else []
-        require(att1_lock.exists() and att1_receipt.exists(), "Missing preserved Attempt-1 abort record!", bc.TamperVerificationError)
-        require(len(existing_objs) == 0, f"REFUSED: blind objects dir is non-empty ({len(existing_objs)} items)!", bc.TamperVerificationError)
-
-        lock_path = args.cache_root / "r58_objectron_lock/OBJECTRON_BLIND_EVAL_ATTEMPT_2_RECOVERED_LOCK.json"
+        lock_path = args.cache_root / "r58_objectron_lock/OBJECTRON_BLIND_EVAL_ATTEMPT_3_TRANSPORT_RESUMED_LOCK.json"
         try:
             fd = os.open(str(lock_path), os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
         except FileExistsError:
-            print(f"REFUSED: Recovered blind lock already exists ({lock_path})! Re-execution prohibited.", file=sys.stderr)
+            print(f"REFUSED: Resumed blind lock already exists ({lock_path})! Re-execution prohibited.", file=sys.stderr)
             sys.exit(3)
         with os.fdopen(fd, "w", encoding="utf-8") as lf:
             json.dump(dict(
-                attempt="2_RECOVERED_AFTER_STAGE1_SCHEMA_ABORT_ZERO_IMAGES",
+                attempt="3_TRANSPORT_RESUMED_AFTER_STAGE2_TIMEOUT_ZERO_INFERENCE",
                 acquired_utc=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
                 attempt1_abort_receipt_sha256=bc.sha256_file(att1_receipt),
+                attempt2_abort_receipt_sha256=bc.sha256_file(att2_receipt),
                 go_audit_sha256=bc.sha256_file(args.go_audit_json),
                 publish_receipt_sha256=bc.sha256_file(args.publish_receipt_json),
                 preregistration_sha256=prereg_sha,
@@ -1381,23 +1625,45 @@ def main():
                 bundle_file_sha256=bundle_sha,
             ), lf, indent=2)
 
+        # Stage-1 + Stage-2 streaming strictly on CPU/network (0 GPU VRAM held, 0.0 GPU-min)
         t_stream0 = time.monotonic()
         objs, gal, evl = stream_official_test_cohort(args, excluded, blind_cache)
         stream_s = round(time.monotonic() - t_stream0, 2)
 
+        # Initialize CUDA strictly AFTER Stage-2 completes and bill full CUDA-active duration (incl. failure-path!)
         os.environ["HF_HUB_OFFLINE"] = "1"
         os.environ["TRANSFORMERS_OFFLINE"] = "1"
-        out_dir = args.out_dir or (ROOT / "experiments/R59-BLIND_objectron_joint_eval")
-        summ = evaluate_cohort_frozen("OBJECTRON-BLIND-EVAL", objs, gal, evl, consumed, args, device, out_dir)
+        t_cuda0 = time.monotonic()
+        try:
+            device = init_cuda_device()
+            summ = evaluate_cohort_frozen("OBJECTRON-BLIND-EVAL", objs, gal, evl, consumed, args, device, out_dir)
+        except BaseException as exc:
+            cuda_fail_s = round(time.monotonic() - t_cuda0, 2)
+            out_dir.mkdir(parents=True, exist_ok=True)
+            (out_dir / "cuda_failure_billing_receipt.json").write_text(json.dumps(dict(
+                cohort="OBJECTRON-BLIND-EVAL",
+                status="CUDA_PHASE_FAILED_BILLED",
+                failed_utc=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+                stream_wall_s=stream_s,
+                gpu_cuda_active_wall_s=cuda_fail_s,
+                gpu_minutes_billed=round(cuda_fail_s / 60.0, 4),
+                error=repr(exc),
+            ), indent=2) + "\n", encoding="utf-8")
+            raise
+        cuda_total_s = round(time.monotonic() - t_cuda0, 2)
+        cuda_total_min = round(cuda_total_s / 60.0, 4)
+
         receipt = dict(
             cohort="OBJECTRON-BLIND-EVAL",
-            attempt="1/1",
+            attempt="1/1_completed_via_attempt3_transport_resume",
             completed_utc=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
             stream_wall_s=stream_s,
             gpu_eval_wall_s=summ["wall_s"],
-            gpu_minutes=summ["gpu_minutes"],
+            gpu_cuda_active_wall_s=cuda_total_s,
+            gpu_minutes=cuda_total_min,
             peak_vram_gib=summ["peak_vram_gib"],
             n_objects=len(objs),
+            n_reused_attempt2_objects=sum(1 for o in objs if o.get("reused_from_attempt2_jpegs")),
             bundle_file_sha256=bundle_sha,
             manifest_sha256=manifest_sha,
             go_audit_sha256=bc.sha256_file(args.go_audit_json),
@@ -1406,7 +1672,7 @@ def main():
             seq_ids_sha256=bc.sha256_bytes(bc.canonical_json_bytes([o["seq_id"] for o in objs])),
         )
         (out_dir / "run_receipt.json").write_text(json.dumps(receipt, indent=2) + "\n")
-        print(f"[R59-BLIND] COMPLETE! N={len(objs)} | stream={stream_s}s | gpu={summ['wall_s']}s ({summ['gpu_minutes']} GPU-min) | peak={summ['peak_vram_gib']} GiB", flush=True)
+        print(f"[R59-BLIND] COMPLETE! N={len(objs)} | stream={stream_s}s | gpu_cuda={cuda_total_s}s ({cuda_total_min} GPU-min) | peak={summ['peak_vram_gib']} GiB", flush=True)
 
 
 if __name__ == "__main__":

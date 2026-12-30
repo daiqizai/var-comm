@@ -164,11 +164,88 @@ def main():
                 eob.require(float(np.max(np.abs(dev_npz[f"{bkey}__{reg}__{arm}__acc_ev"][:, [1, 2, 4]] - fa_a))) == 0.0, "2B da1 != 0")
     results["T5_split_hash_and_2B_exact_iso1v"] = "PASS (204 verified exclusions, max |du1|=0.0, max |da1|=0.0)"
 
-    # T6. Blind test objects strictly empty (0 images/videos on disk; Attempt-1 Stage-1 abort preserved untouched!)
-    blind_objs_dir = args.cache_root / "r59_objectron_blind_test/objects"
-    eob.require((not blind_objs_dir.exists()) or len(list(blind_objs_dir.iterdir())) == 0, "Blind objects dir must have 0 decoded objects before GO!")
-    eob.require(not (args.cache_root / "r58_objectron_lock/OBJECTRON_BLIND_EVAL_ATTEMPT_2_RECOVERED_LOCK.json").exists(), "Attempt-2 lock exists prematurely!")
-    results["T6_blind_test_zero_images_and_lock2_absent"] = "PASS (0 blind videos/JPEGs on disk; Attempt-1 Stage-1 abort preserved)"
+    # T6. Cryptographic prior-attempt custody validator + rejection of ALL 3 R58-AUDIT-GO-v5 P0 counterexamples!
+    att1_lock = args.cache_root / "r58_objectron_lock/OBJECTRON_BLIND_EVAL_ATTEMPT_1_LOCK.json"
+    att2_lock = args.cache_root / "r58_objectron_lock/OBJECTRON_BLIND_EVAL_ATTEMPT_2_RECOVERED_LOCK.json"
+    att3_lock = args.cache_root / "r58_objectron_lock/OBJECTRON_BLIND_EVAL_ATTEMPT_3_TRANSPORT_RESUMED_LOCK.json"
+    r59_dir = ROOT / "experiments/R59-BLIND_objectron_joint_eval"
+    att1_rec_p = r59_dir / "ATTEMPT_1_ABORT_RECEIPT.json"
+    att2_rec_p = r59_dir / "ATTEMPT_2_TRANSPORT_ABORT_RECEIPT.json"
+    blind_cache = args.cache_root / "r59_objectron_blind_test"
+    eob.require(not att3_lock.exists(), "Attempt-3 lock exists prematurely!")
+    eob.validate_prior_attempt_custody(
+        att1_lock, att1_rec_p, att2_lock, att2_rec_p,
+        blind_cache / "objects", r59_dir, blind_cache,
+    )
+    # Counterexample A: Contradictory receipt declaring prior inference & metrics MUST be rejected!
+    with tempfile.TemporaryDirectory() as td:
+        tdp = Path(td)
+        bad_r2 = json.loads(att2_rec_p.read_text(encoding="utf-8"))
+        bad_r2["blind_exposure_proof"]["backbone_inferences"] = 1
+        bad_r2["blind_exposure_proof"]["evaluation_metrics_observed"] = 1
+        bad_r2_p = tdp / "bad_r2_exp.json"
+        bad_r2_p.write_text(json.dumps(bad_r2), encoding="utf-8")
+        # Test BOTH pinned-SHA rejection AND direct exposure-counter rejection (even if receipt SHA were overridden!)
+        for override_sha in (eob.EXPECTED_ATTEMPT2_RECEIPT_SHA256, bc.sha256_file(bad_r2_p)):
+            rej = False
+            try:
+                eob.validate_prior_attempt_custody(
+                    att1_lock, att1_rec_p, att2_lock, bad_r2_p,
+                    blind_cache / "objects", r59_dir, blind_cache,
+                    expected_att2_receipt_sha=override_sha,
+                )
+            except bc.TamperVerificationError:
+                rej = True
+            eob.require(rej, "Counterexample A (contradictory exposure counters) was NOT rejected!")
+
+        # Counterexample B: Empty cache accompanied by matching 0-dir receipt MUST be rejected!
+        empty_objs = tdp / "empty_objs"
+        empty_objs.mkdir()
+        _, _, empty_sha = eob.compute_stage2_objects_manifest_sha(empty_objs)
+        bad_empty = json.loads(att2_rec_p.read_text(encoding="utf-8"))
+        bad_empty["stage2_decoded_object_dirs"] = 0
+        bad_empty["stage2_decoded_jpegs_total"] = 0
+        bad_empty["stage2_decoded_safe_ids"] = []
+        bad_empty["stage2_decoded_jpegs_manifest_sha256"] = empty_sha
+        bad_empty_p = tdp / "bad_empty.json"
+        bad_empty_p.write_text(json.dumps(bad_empty), encoding="utf-8")
+        rej_b = False
+        try:
+            eob.validate_prior_attempt_custody(
+                att1_lock, att1_rec_p, att2_lock, bad_empty_p,
+                empty_objs, r59_dir, blind_cache,
+                expected_att2_receipt_sha=bc.sha256_file(bad_empty_p),
+            )
+        except bc.TamperVerificationError:
+            rej_b = True
+        eob.require(rej_b, "Counterexample B (empty cache + matching 0-dir receipt) was NOT rejected!")
+
+        # Counterexample C: Swapped JPEG bytes accompanied by updated receipt digest MUST be rejected!
+        swap_objs = tdp / "swap_objs"
+        shutil.copytree(blind_cache / "objects", swap_objs)
+        first_jpg = sorted(swap_objs.rglob("*.jpg"))[0]
+        raw_j = bytearray(first_jpg.read_bytes())
+        raw_j[-1] ^= 0xFF
+        first_jpg.write_bytes(bytes(raw_j))
+        _, _, swap_sha = eob.compute_stage2_objects_manifest_sha(swap_objs)
+        bad_swap = json.loads(att2_rec_p.read_text(encoding="utf-8"))
+        bad_swap["stage2_decoded_jpegs_manifest_sha256"] = swap_sha
+        bad_swap_p = tdp / "bad_swap.json"
+        bad_swap_p.write_text(json.dumps(bad_swap), encoding="utf-8")
+        rej_c = False
+        try:
+            eob.validate_prior_attempt_custody(
+                att1_lock, att1_rec_p, att2_lock, bad_swap_p,
+                swap_objs, r59_dir, blind_cache,
+                expected_att2_receipt_sha=bc.sha256_file(bad_swap_p),
+            )
+        except bc.TamperVerificationError:
+            rej_c = True
+        eob.require(rej_c, "Counterexample C (swapped JPEG bytes + updated receipt) was NOT rejected!")
+
+    results["T6_blind_zero_inference_and_attempt2_custody"] = (
+        "PASS (pinned SHA-256s for Attempt-1/2 locks & receipts + exact 10 dirs / 90 JPEGs verified; rejected all 3 P0 counterexamples: contradictory exposure, empty cache+receipt, swapped JPEG+updated receipt)"
+    )
 
     # T7. R49 Gate-C Immunity: sign-inverted eval utilities MUST invert gain identically
     pol_ent = consumed["VGGT-DINOv2-L"]["l2"]["R2A_AllView_Matched"]["policies"]["w_mid_dev"]
@@ -200,11 +277,12 @@ def main():
     eob.require(q_real is not None and len(set(q_real["selected_fids"])) == 9 and q_real["min_pair_deg"] >= 10.0 and q_real["max_span_deg"] >= 50.0, "Real DEV pbdata failed strict qualification!")
     results["T8_p0_1_strict_pbdata_qualification"] = f"PASS (rejected 4 invalid synth cases; accepted valid synth + real DEV bike/batch-9/37 min_pair={q_real['min_pair_deg']} deg, span={q_real['max_span_deg']} deg)"
 
-    # T9. P0-2 Strict complete GO schema & Git-bound publish receipt rejection tests
+    # T9. P0-2 Strict complete GO schema (v5) & Git-bound publish receipt rejection tests
     psha, msha, bsha = bc.sha256_file(prereg_p), bc.sha256_file(manifest_p), bc.sha256_file(bundle_p)
     good_go = dict(
         audit_id=eob.EXPECTED_GO_AUDIT_ID, binding_verdict="GO", p0_blockers=[], p1_findings=[], p2_notes=[],
-        blind_test_physically_absent=True, rehearsal_max_abs_diff=0.0,
+        blind_eval_zero_inference_verified=True, blind_metrics_absent=True, stage2_partial_jpegs_count=10,
+        rehearsal_max_abs_diff=0.0,
         preregistration_sha256=psha, manifest_sha256=msha, bundle_file_sha256=bsha,
     )
     eob.validate_go_authorization(good_go, psha, msha, bsha)
@@ -215,7 +293,9 @@ def main():
         dict(good_go, p0_blockers=False),
         dict(good_go, p0_blockers={}),
         dict(good_go, p1_findings="none"),
-        dict(good_go, audit_id="R58-AUDIT-GO-v3"),
+        dict(good_go, audit_id="R58-AUDIT-GO-v5"),
+        dict(good_go, stage2_partial_jpegs_count=0),
+        dict(good_go, blind_eval_zero_inference_verified=False),
         dict(good_go, rehearsal_max_abs_diff=False),
     ]
     for bv in bad_variants:
@@ -238,7 +318,7 @@ def main():
         except bc.TamperVerificationError:
             rejected = True
         eob.require(rejected, f"Invalid published_sha was NOT rejected: {bad_pub_sha}")
-    results["T9_p0_2_strict_go_and_git_publish_gate"] = "PASS (rejected 8 malformed GO variants + all-zero SHA + historical R57 SHA)"
+    results["T9_p0_2_strict_go_and_git_publish_gate"] = "PASS (rejected 10 malformed GO variants + all-zero SHA + historical R57 SHA)"
 
     # T10. P0-3 Mutually exclusive R2A diagnostic partition tests (including (+4.0,-0.16) and (-4.0,+0.16)!)
     eob.require(eob.classify_r2a_balance_diagnostic(0.0, 0.0) == "DIAG_TIGHT_POINT_BALANCE", "Tight balance failed")

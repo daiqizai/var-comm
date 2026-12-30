@@ -1,0 +1,45 @@
+{
+  "cohort": "OBJECTRON-BLIND-EVAL",
+  "attempt": "2_ABORTED_STAGE2_TRANSPORT_TIMEOUT",
+  "lock_file_preserved_untouched": "OBJECTRON_BLIND_EVAL_ATTEMPT_2_RECOVERED_LOCK.json",
+  "lock_acquired_utc": "2026-12-30T10:48:22Z",
+  "aborted_utc": "2026-12-30T11:14:58Z",
+  "exit_code": 1,
+  "error": "RuntimeError: TRANSPORT_ABORT: Failed downloading locked test video https://storage.googleapis.com/objectron/videos/bike/batch-13/4/video.MOV: curl: (28) Operation timed out after 240001 milliseconds with 19398343 out of 40152733 bytes received",
+  "root_cause": "Stage-1 succeeded 100% across all 9 categories (100/100 locked test objects). In Stage-2, extract_one_strict used fresh TemporaryDirectory downloads with curl --max-time 240 and no HTTP Range resume (-C -); under ~80 KB/s per-stream proxy throttling across 4 concurrent streams, the 40.2 MB locked video bike/batch-13/4/video.MOV reached 19.4 MB at 240s on each fresh attempt and triggered the pre-registered zero-substitution TRANSPORT_ABORT.",
+  "stage1_locked_objects": 100,
+  "stage2_decoded_object_dirs": 10,
+  "stage2_decoded_jpegs_total": 90,
+  "stage2_decoded_safe_ids": [
+    "bike__batch-10__9",
+    "bike__batch-11__19",
+    "bike__batch-1__6",
+    "bike__batch-2__18",
+    "bike__batch-2__46",
+    "bike__batch-4__17",
+    "bike__batch-4__25",
+    "bike__batch-6__11",
+    "bike__batch-8__37",
+    "bike__batch-9__24"
+  ],
+  "stage2_decoded_jpegs_manifest_sha256": "e8cfc0e2141bc63adbb8d75956d607efa211fdb65166a7d556af0cff33760f52",
+  "blind_exposure_proof": {
+    "backbone_inferences": 0,
+    "embeddings_extracted": 0,
+    "gpu_minutes_consumed": 0.0,
+    "evaluation_metrics_observed": 0,
+    "summary_json_exists": false,
+    "per_object_utilities_npz_exists": false,
+    "run_receipt_json_exists": false,
+    "blind_test_manifest_json_exists": false
+  },
+  "remediation": "Preserve ATTEMPT_1_LOCK and ATTEMPT_2_RECOVERED_LOCK untouched alongside public abort receipts; amend ONLY Stage-2 video transport in v1.4 to support persistent HTTP Range resume (curl -C - verified against HEAD Content-Length, max 20 cycles) and verified reuse of these exact 10 already-decoded Stage-2 bike JPEG directories (ZERO change to deterministic 100-object selection order, zero substitution, ZERO change to any frozen weights, betas, bitmaps, hypotheses, or MMEs); defer CUDA init until after Stage-2 completes; obtain independent R58-AUDIT-GO-v5 and Plan-A sync before single resumed execution (ATTEMPT_3_TRANSPORT_RESUMED_LOCK).",
+  "cuda_context_reconciliation": {
+    "active_gpu_compute_minutes": 0.0,
+    "gpu_kernels_executed": 0,
+    "process_wall_s_with_idle_cuda_context": 1618,
+    "idle_cuda_context_wall_minutes_disclosed": 26.9667,
+    "cause": "Pre-v1.4 main() invoked torch.cuda.set_per_process_memory_fraction() prior to pure-CPU SHA-256 verification and Stage-1/Stage-2 curl+ffmpeg streaming, creating an idle CUDA driver context with 0% SM utilization and 0 tensor allocations. Permanently fixed in v1.4/v1.5 by deferring init_cuda_device() until after Stage-2 completes and adding failure-path CUDA billing.",
+    "ledger_reconciliation_file": "experiments/R59-BLIND_objectron_joint_eval/r59_gpu_ledger_reconciliation.json"
+  }
+}

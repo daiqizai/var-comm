@@ -1,0 +1,175 @@
+\section{Extended Algebraic Derivations of Theorems~1--3 and Exact-Iso-1V Perturbations}
+\label{app:derivations}
+
+\subsection{Explicit Mask-Sum Derivation of Theorem~\ref{thm:switching_band}}
+Under view pair $110$ with auxiliary packet $B$ carried in slot $3$ (mask bit $001$), the realized block utility difference $\Delta U(m;w) \equiv U(\AAA,m;w) - U(\AAB,m;w)$ equals $0$ on all four masks with $m_3 = 0$ ($m \in \{000, 100, 010, 110\}$), since slot $3$ is erased under both actions. On the four masks with $m_3 = 1$:
+\begin{align}
+\Delta U(001;w) &= u_{001} - w\,u_{[1]}, \nonumber\\
+\Delta U(101;w) &= (u_{101} - u_{100}) - w\,u_{[1]}, \nonumber\\
+\Delta U(011;w) &= (u_{011} - u_{010}) - w\,u_{[1]}, \nonumber\\
+\Delta U(111;w) &= (u_{111} - u_{110}) - w\,u_{[1]}. \label{eq:app_mask_diffs}
+\end{align}
+Let $a = u_{[1]} \equiv u_{001}$, $b = \tfrac{1}{2}[(u_{101}-u_{100}) + (u_{011}-u_{010})]$, and $c = u_{111}-u_{110}$, so that the third-order finite difference is $K = a - 2b + c$. Under the matched-1st/2nd-moment distributions $P_E$ and $P_O$ of Section~\ref{sec:model}:
+\begin{align}
+P_E:&\quad P(000)=\tfrac{9}{32},\; P(001)=P(010)=P(100)=\tfrac{1}{32}, \nonumber\\
+    &\quad P(011)=P(101)=P(110)=\tfrac{3}{32},\; P(111)=\tfrac{9}{32}; \\
+P_O:&\quad P(000)=\tfrac{7}{32},\; P(001)=P(010)=P(100)=\tfrac{3}{32}, \nonumber\\
+    &\quad P(011)=P(101)=P(110)=\tfrac{1}{32},\; P(111)=\tfrac{11}{32}.
+\end{align}
+Moment verification is direct: $P_E(m_3=1) = \tfrac{1+3+3+9}{32} = \tfrac{1}{2} = \tfrac{3+1+1+11}{32} = P_O(m_3=1)$; pairwise $P_E(m_1=m_3=1) = \tfrac{3+9}{32} = \tfrac{3}{8} = \tfrac{1+11}{32} = P_O(m_1=m_3=1)$; and triple $P_O(111)-P_E(111) = \tfrac{11-9}{32} = +\tfrac{1}{16}$. Substituting these exact weights into \eqref{eq:app_mask_diffs} yields:
+\begin{align}
+\E_E[\Delta U(w)] &= \frac{a + 6b + 9c}{32} - \frac{a}{2}w, \label{eq:app_ee_exact}\\
+\E_O[\Delta U(w)] &= \frac{3a + 2b + 11c}{32} - \frac{a}{2}w, \label{eq:app_eo_exact}
+\end{align}
+whose difference is independent of $w$ and equals $\E_O[\Delta U(w)] - \E_E[\Delta U(w)] = \frac{2a - 4b + 2c}{32} = \frac{K}{16}$. Setting \eqref{eq:app_ee_exact}--\eqref{eq:app_eo_exact} to zero gives:
+\begin{align}
+w_E &= \frac{a + 6b + 9c}{16a}, \qquad w_O = \frac{3a + 2b + 11c}{16a}, \\
+W_{\mathrm{signed}} &\equiv w_O - w_E = \frac{2a - 4b + 2c}{16a} = \frac{K}{8a}, \\
+W &\equiv |W_{\mathrm{signed}}| = \frac{|K|}{8a}, \\
+w_{\mathrm{mid}} &\equiv \frac{w_E + w_O}{2} = \frac{4a + 8b + 20c}{32a} = \frac{a + 2b + 5c}{8a}.
+\end{align}
+Evaluating \eqref{eq:app_ee_exact}--\eqref{eq:app_eo_exact} at $w = w_{\mathrm{mid}}$ gives symmetric opposite regrets $\E_O[\Delta U(w_{\mathrm{mid}})] = -\E_E[\Delta U(w_{\mathrm{mid}})] = K/32$. Therefore, under equal prior $\pi(E)=\pi(O)=1/2$, any policy with summary statistic $\mathcal{S}$ achieves exact expected gain over static selection equal to
+\begin{equation}
+G_{\mathcal{S}}^*(H) = \frac{1}{2}\left|\frac{K}{32}\right|\TV\!\bigl(P_O^{\mathcal{S}}, P_E^{\mathcal{S}}\bigr) = \frac{|K|}{64}\,\TV_H(\mathcal{S}).
+\end{equation}
+For general $w = w_{\mathrm{mid}} + \delta$ inside the switching band ($|\delta| < W/2$), the asymmetric regrets are $r_O = \frac{|K|}{32} - \frac{a}{2}\sgn(K)\delta$ and $r_E = \frac{|K|}{32} + \frac{a}{2}\sgn(K)\delta$, yielding the tilted Bayes threshold $\Lambda^*(w) = r_E / r_O$ and optimal gain $\frac{1}{2}\sum_s \max(r_O P_O(s), r_E P_E(s)) - \frac{1}{2}\max(r_O, r_E)$.
+
+\subsection{Exact Perturbation Identities for Intervention \texttt{2B} (\texttt{Exact-Iso-1V})}
+When two receivers share bit-exact single-view utilities and calibration ($\delta a = 0$) while differing only on $|S|\ge 2$ arrivals ($\delta b = b_2 - b_1$, $\delta c = c_2 - c_1$), the formulas above are linear in $(b,c)$ at fixed $a$, giving exact finite-difference (not merely infinitesimal) identities:
+\begin{align}
+\delta K &= -2\,\delta b + \delta c, \label{eq:app_2b_k}\\
+\delta W_{\mathrm{signed}} &= \frac{\delta K}{8a} = \frac{-2\,\delta b + \delta c}{8a}, \label{eq:app_2b_w}\\
+\delta w_{\mathrm{mid}} &= \frac{2\,\delta b + 5\,\delta c}{8a}. \label{eq:app_2b_m}
+\end{align}
+Table~\ref{tab:app_r2b} verifies \eqref{eq:app_2b_k}--\eqref{eq:app_2b_m} on all eight neural \texttt{2B} pairs on \texttt{OBJECTRON-DEV-CALIB} to IEEE-754 double precision ($\le 2.34\times 10^{-17}$).
+
+\section{Complete Secondary Tables: Clean-Scene Saturation, Common-Weight Grids, and Exact-Iso-1V Residuals}
+\label{app:secondary_tables}
+
+Table~\ref{tab:app_natural} documents complete \texttt{Objectron-Natural} clean-scene saturation diagnostics across all $20$ receiver-backbone arms on \texttt{OBJECTRON-DEV-CALIB} ($N=100$). Table~\ref{tab:app_obj_common_w} reports the full eight-point common operating-weight grids on \texttt{Objectron-L2} DEV, highlighting the exact local reversals at $w=0.30$ (\texttt{R2A}) and $w=0.25$ (\texttt{DINOv2-B} \texttt{R1}). Table~\ref{tab:app_r2b} reports exact \texttt{2B} \texttt{Exact-Iso-1V} residuals.
+
+\begin{table*}[!t]
+\centering
+\caption{Appendix Table: Complete Clean-Scene Saturation Diagnostics on \texttt{Objectron-Natural} (\texttt{OBJECTRON-DEV-CALIB}, $N=100$, Zero Synthetic Noise, Strictly Development Evidence)}
+\label{tab:app_natural}
+\scriptsize
+\setlength{\tabcolsep}{3.0pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}llrrrrrrrr@{}}
+\toprule
+\textbf{Backbone} & \textbf{Receiver Arm} & \textbf{Acc1 (\%)} & \textbf{Acc3 (\%)} & \textbf{$u_1$ (nat)} & \textbf{$u_3$ (nat)} & \textbf{$K$ (nat)} & \textbf{$W$} & \textbf{$w_{\mathrm{mid}}$} & \textbf{F$-$6 (mnat)} \\
+\midrule
+\multirow{10}{*}{\texttt{VGGT-L}}
+ & \texttt{Frozen\_FA} & $98.33$ & $100.00$ & $4.5274$ & $4.6023$ & $+4.4179$ & $0.1220$ & $0.1302$ & $+17.344$ \\
+ & \texttt{QualityGate\_COIL} (zero-shot) & $98.33$ & $98.00$ & $4.5274$ & $4.5392$ & $+4.4535$ & $0.1230$ & $0.1243$ & $+17.484$ \\
+ & \texttt{LearnedAttn\_COIL} (zero-shot) & $12.00$ & $14.00$ & $0.8864$ & $0.9292$ & $+0.8348$ & $0.1177$ & $0.1419$ & $+3.277$ \\
+ & \texttt{QualityGate\_OBJ} & $98.33$ & $100.00$ & $4.5274$ & $4.5836$ & $+4.4733$ & $0.1235$ & $0.1297$ & $+17.561$ \\
+ & \texttt{LearnedAttn\_OBJ} & $79.00$ & $85.00$ & $4.0708$ & $4.2273$ & $+3.8766$ & $0.1190$ & $0.1383$ & $+15.218$ \\
+ & \texttt{R2A\_MVOnly} & $98.33$ & $86.00$ & $4.5274$ & $4.2347$ & $+5.2484$ & $0.1449$ & $0.1126$ & $+20.604$ \\
+ & \texttt{R2A\_AllView\_Matched} & $81.67$ & $86.00$ & $4.1344$ & $4.2732$ & $+3.9497$ & $0.1194$ & $0.1362$ & $+15.506$ \\
+ & \texttt{R2B\_Fix1V\_FA} & $92.33$ & $95.00$ & $4.4232$ & $4.4834$ & $+4.3444$ & $0.1228$ & $0.1296$ & $+17.055$ \\
+ & \texttt{R2B\_Fix1V\_QG} & $92.33$ & $95.00$ & $4.4232$ & $4.4779$ & $+4.3495$ & $0.1229$ & $0.1291$ & $+17.075$ \\
+ & \texttt{R2B\_Fix1V\_Attn} & $92.33$ & $94.00$ & $4.4232$ & $4.4856$ & $+4.3451$ & $0.1228$ & $0.1298$ & $+17.058$ \\
+\midrule
+\multirow{10}{*}{\texttt{DINOv2-B}}
+ & \texttt{Frozen\_FA} & $96.33$ & $100.00$ & $4.4843$ & $4.5961$ & $+4.3384$ & $0.1209$ & $0.1334$ & $+17.032$ \\
+ & \texttt{QualityGate\_COIL} (zero-shot) & $96.33$ & $100.00$ & $4.4843$ & $4.5576$ & $+4.3656$ & $0.1217$ & $0.1299$ & $+17.138$ \\
+ & \texttt{LearnedAttn\_COIL} (zero-shot) & $93.33$ & $96.00$ & $4.3725$ & $4.5161$ & $+4.1423$ & $0.1184$ & $0.1348$ & $+16.262$ \\
+ & \texttt{QualityGate\_OBJ} & $96.33$ & $99.00$ & $4.4843$ & $4.5829$ & $+4.3369$ & $0.1209$ & $0.1319$ & $+17.026$ \\
+ & \texttt{LearnedAttn\_OBJ} & $95.00$ & $97.00$ & $4.4404$ & $4.5335$ & $+4.2966$ & $0.1210$ & $0.1314$ & $+16.867$ \\
+ & \texttt{R2A\_MVOnly} & $96.33$ & $98.00$ & $4.4843$ & $4.5514$ & $+4.4023$ & $0.1227$ & $0.1302$ & $+17.282$ \\
+ & \texttt{R2A\_AllView\_Matched} & $94.33$ & $98.00$ & $4.4333$ & $4.5517$ & $+4.2800$ & $0.1207$ & $0.1340$ & $+16.802$ \\
+ & \texttt{R2B\_Fix1V\_FA} & $94.33$ & $97.00$ & $4.4115$ & $4.5600$ & $+4.1767$ & $0.1183$ & $0.1352$ & $+16.397$ \\
+ & \texttt{R2B\_Fix1V\_QG} & $94.33$ & $98.00$ & $4.4115$ & $4.5505$ & $+4.2014$ & $0.1190$ & $0.1348$ & $+16.494$ \\
+ & \texttt{R2B\_Fix1V\_Attn} & $94.33$ & $94.00$ & $4.4115$ & $4.4926$ & $+4.3408$ & $0.1230$ & $0.1322$ & $+17.041$ \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}
+
+\begin{table*}[!t]
+\centering
+\caption{Appendix Table: Eight-Point Common Operating-Weight Grid on \texttt{OBJECTRON-DEV-CALIB} (\texttt{Objectron-L2}, $N=100$, $\Delta(\mathrm{Full}-\mathrm{Six})$ in $\mathrm{mnat}$ with Paired Bootstrap $95\%$ CIs; Strictly Development Evidence)}
+\label{tab:app_obj_common_w}
+\scriptsize
+\setlength{\tabcolsep}{3.0pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}crrrrrr@{}}
+\toprule
+\multirow{2}{*}{\textbf{Weight $w$}} & \multicolumn{3}{c}{\textbf{\texttt{VGGT-DINOv2-L} (\texttt{Objectron-L2} DEV)}} & \multicolumn{3}{c}{\textbf{\texttt{DINOv2-B} (\texttt{Objectron-L2} DEV)}} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}
+ & \textbf{R1 (\texttt{LA\_OBJ}$-$\texttt{QG\_OBJ})} & \textbf{R2A (\texttt{AllView}$-$\texttt{MVOnly})} & \textbf{ZS (\texttt{LA\_COIL}$-$\texttt{QG\_COIL})} & \textbf{R1 (\texttt{LA\_OBJ}$-$\texttt{QG\_OBJ})} & \textbf{R2A (\texttt{AllView}$-$\texttt{MVOnly})} & \textbf{ZS (\texttt{LA\_COIL}$-$\texttt{QG\_COIL})} \\
+\midrule
+$0.10$ & $0.000$ & $0.000$ & $0.000$ & $0.000$ & $0.000$ & $0.000$ \\
+$0.15$ & $+2.426\,[-3.77,+8.57]$ & $+4.620\,[+0.48,+8.58]$ & $-4.564$ & $0.000$ & $0.000$ & $0.000$ \\
+$0.18$ & $+3.294\,[+1.93,+4.75]$ & $\mathbf{+9.099\,[+7.75,+10.42]}$ & $-2.490$ & $+0.243\,[-4.82,+5.41]$ & $+0.021\,[-2.27,+2.29]$ & $-2.844$ \\
+$0.20$ & $+2.570\,[-1.54,+7.05]$ & $+7.764\,[+6.14,+9.50]$ & $-0.071$ & $+4.390\,[-0.37,+9.19]$ & $+4.049\,[-0.20,+8.29]$ & $-5.381$ \\
+$0.25$ & $0.000$ & $0.000$ & $0.000$ & $\mathbf{-1.092\,[-5.43,+3.13]}$ & $+3.693\,[+0.36,+7.00]$ & $+2.205$ \\
+$0.30$ & $0.000$ & $\mathbf{-0.741\,[-6.06,+4.77]}$ & $0.000$ & $0.000$ & $\mathbf{-0.492\,[-6.80,+5.86]}$ & $0.000$ \\
+$0.34$ & $0.000$ & $0.000$ & $0.000$ & $0.000$ & $0.000$ & $0.000$ \\
+$0.40$ & $0.000$ & $0.000$ & $0.000$ & $0.000$ & $0.000$ & $0.000$ \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}
+
+\begin{table*}[!t]
+\centering
+\caption{Appendix Table: Exact-Iso-1V (\texttt{2B}) Algebraic Perturbation Verification Against \texttt{R2B\_Fix1V\_FA} (\texttt{OBJECTRON-DEV-CALIB}, $N=100$; $\max|\Delta\mathrm{Acc}_1|=0.0$, $\max|\Delta u_1|=0.0$ Across All 8 Pairs)}
+\label{tab:app_r2b}
+\scriptsize
+\setlength{\tabcolsep}{3.0pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}llrrrrrrrr@{}}
+\toprule
+\textbf{Backbone / Regime} & \textbf{Arm vs.\ \texttt{Fix1V\_FA}} & \textbf{$\delta b$} & \textbf{$\delta c$} & \textbf{$\delta K_{\mathrm{obs}}$} & \textbf{$|\delta K_{\mathrm{err}}|$} & \textbf{$\delta W_{\mathrm{signed}}$} & \textbf{$|\delta W_{\mathrm{err}}|$} & \textbf{$\delta w_{\mathrm{mid}}$} & \textbf{$|\delta w_{\mathrm{mid,err}}|$} \\
+\midrule
+\texttt{VGGT-L / L2} & \texttt{R2B\_Fix1V\_QG} & $-0.0281$ & $+0.0112$ & $+0.0673$ & $0.0$ & $+0.00263$ & $2.34\times 10^{-17}$ & $-0.00001$ & $1.46\times 10^{-17}$ \\
+\texttt{VGGT-L / L2} & \texttt{R2B\_Fix1V\_Attn} & $-0.1129$ & $-0.0074$ & $+0.2184$ & $0.0$ & $+0.00853$ & $2.26\times 10^{-17}$ & $-0.01026$ & $6.94\times 10^{-18}$ \\
+\texttt{VGGT-L / Natural} & \texttt{R2B\_Fix1V\_QG} & $-0.0036$ & $-0.0020$ & $+0.0051$ & $0.0$ & $+0.00014$ & $1.08\times 10^{-19}$ & $-0.00048$ & $1.59\times 10^{-17}$ \\
+\texttt{VGGT-L / Natural} & \texttt{R2B\_Fix1V\_Attn} & $+0.0005$ & $+0.0017$ & $+0.0007$ & $0.0$ & $+0.00002$ & $6.22\times 10^{-18}$ & $+0.00027$ & $4.88\times 10^{-19}$ \\
+\texttt{DINOv2-B / L2} & \texttt{R2B\_Fix1V\_QG} & $+0.0008$ & $-0.0024$ & $-0.0039$ & $0.0$ & $-0.00021$ & $5.10\times 10^{-18}$ & $-0.00058$ & $1.99\times 10^{-17}$ \\
+\texttt{DINOv2-B / L2} & \texttt{R2B\_Fix1V\_Attn} & $-0.1675$ & $+0.0114$ & $+0.3463$ & $0.0$ & $+0.01880$ & $6.94\times 10^{-18}$ & $-0.01509$ & $5.20\times 10^{-18}$ \\
+\texttt{DINOv2-B / Natural} & \texttt{R2B\_Fix1V\_QG} & $-0.0114$ & $+0.0019$ & $+0.0246$ & $0.0$ & $+0.00070$ & $1.90\times 10^{-17}$ & $-0.00038$ & $8.57\times 10^{-18}$ \\
+\texttt{DINOv2-B / Natural} & \texttt{R2B\_Fix1V\_Attn} & $-0.0771$ & $+0.0098$ & $+0.1640$ & $0.0$ & $+0.00465$ & $9.54\times 10^{-18}$ & $-0.00298$ & $1.39\times 10^{-17}$ \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}
+
+\section{Reproducibility Manifest, Cryptographic SHA-256 Registry, and GPU Custody Ledger}
+\label{app:custody}
+
+Every numerical claim in this manuscript is auditable on CPU ($0.0\,\mathrm{GPU\text{-}min}$) directly from committed repository artifacts in branch \texttt{explore/semcom-lead-20261227}. Table~\ref{tab:app_registry} records the binding cryptographic SHA-256 digests and exact reconciled GPU ledger under authorization \texttt{C-R53-VERIFY-01} ($60.0000\,\mathrm{A800\ GPU\text{-}min}$ cap; prior rolling window \texttt{R1}--\texttt{R53} separately locked at $359.9268/360.0000\,\mathrm{GPU\text{-}min}$).
+
+\begin{table}[!t]
+\centering
+\caption{Cryptographic SHA-256 Custody Registry and Reconciled \texttt{C-R53-VERIFY-01} GPU Budget Ledger}
+\label{tab:app_registry}
+\scriptsize
+\setlength{\tabcolsep}{2.6pt}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}ll@{}}
+\toprule
+\textbf{Artifact / Budget Line Item} & \textbf{Verified SHA-256 Prefix / Value} \\
+\midrule
+\texttt{R54/R55 ALOI} frozen bundle & \texttt{94ad78f4dccbe270...47cdb} ($1/1$ confirmed) \\
+\texttt{R55} blind decoded manifest & \texttt{93527f2dc4a5ba07...48a71} ($7{,}200$ views) \\
+\texttt{R58 Objectron} frozen bundle & \texttt{121e828062eb3bde...a0402} (32 heads, 5 bb) \\
+\texttt{R58} preregistration (\texttt{v1.5}) & \texttt{44c83f42367b3542...289d4} \\
+\texttt{R58} public manifest (\texttt{v1.5}) & \texttt{0139f35182f389d5...be418} \\
+\texttt{R59} Attempt-1 abort receipt & \texttt{d3e9a8c76889ff3a...c988} ($0$ vid / $0$ inf) \\
+\texttt{R59} Attempt-2 abort receipt & \texttt{f76f8c42b96d25c1...bdf8} ($10$ dirs / $0$ inf) \\
+\texttt{R59} 90-JPEG Stage-2 manifest & \texttt{e8cfc0e2141bc63a...60f52} ($0$ GPU inf) \\
+\midrule
+\texttt{R54}--\texttt{R57} active GPU compute & $17.5874\,\mathrm{GPU\text{-}min}$ (\texttt{R55}: $1.7257$) \\
+\texttt{R58} DEV/freeze/rehearsal GPU & $10.2047\,\mathrm{GPU\text{-}min}$ (rehearsal $0.6958$) \\
+\texttt{R59} active GPU compute & $0.0000\,\mathrm{GPU\text{-}min}$ ($0$ kernels / $0$ inf) \\
+\textbf{Subtotal active GPU compute} & $\mathbf{27.7921 / 60.0000\,\mathrm{GPU\text{-}min}}$ \\
+Pre-\texttt{v1.4} idle-CUDA network aborts & $34.8334\,\mathrm{min}$ ($210+262+1618\,\mathrm{s}$) \\
+\textbf{Conservative full-wall total} & $\mathbf{62.6255 / 60.0000\,\mathrm{GPU\text{-}min}}$ (\texttt{NO-GO}) \\
+\texttt{OBJECTRON-BLIND-EVAL} status & \textbf{\texttt{NOT\_RUN}} ($0/1$ blind inf; \texttt{ATT3} absent) \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
