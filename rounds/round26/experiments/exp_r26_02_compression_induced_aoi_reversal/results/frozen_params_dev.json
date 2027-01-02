@@ -1,0 +1,127 @@
+{
+  "experiment_id": "EXP-R26-02",
+  "mode": "dev",
+  "protocol_constants_verified": {
+    "air_quality_val_episodes": 24,
+    "alpha_each_tail": "1/40",
+    "experiment_id": "EXP-R26-02",
+    "gait_val_episodes": 27,
+    "max_overdamped_control_reversal_pp": "2/1",
+    "min_autonomous_aoi_reversal_sesoi_pp": "3/1",
+    "min_autonomous_mix_gain_sesoi_pp": "3/2",
+    "min_clock_confound_absorption_fraction": "3/4",
+    "min_discordant_episodes": 8,
+    "min_encoder_entropy_bits": "1/5",
+    "min_raw_diurnal_reversal_pp": "5/1",
+    "min_single_slot_over_joint2slot_brier_pp": "1/4",
+    "min_single_slot_over_kb2_alt_sesoi_pp": "1/2",
+    "min_universal_all_suites_clock_immune_sesoi_pp": "2/1",
+    "n_bootstrap": 4000,
+    "n_perm_signflip": 20000,
+    "primary_horizon_d1_weight_q": "7/20",
+    "rate_sweep_bits_csv": "1,2,3,4",
+    "sml2010_val_episodes": 20,
+    "swapped_markov_eps": "1/10",
+    "swapped_markov_q_grid_csv": "1/10,1/5,1/3,2/5,4/9,1/2,3/5,4/5",
+    "wall_robot_val_episodes": 20
+  },
+  "provenance": {
+    "executed_git_head": "dc6074551fdf405f736874d56b60ef805bcbfa9b",
+    "num_family_locked_files": 6,
+    "watched_source_sha256": {
+      "experiments/exp_r26_01_hodge_curl_distributed_preference/run_exp_r26_01.py": "6be3ac68ae8bee51ba3393d6e7a64b45acd9b846462cde044ecc331b1ede1564",
+      "experiments/exp_r26_02_compression_induced_aoi_reversal/run_exp_r26_02.py": "76a2fc65684c9d5f56257160481f84506b9b9b59c24125227eb3511b05fa0a20",
+      "experiments/r26_exact_stats.py": "0b0af4cbc87a31185466d5a7175534007cde15c6ad030f43e7df374848b33560",
+      "rounds/round26/audits/R26_split_verification_report.json": "12fcefadd3f9817e712ebcdb706ea305b0526c7646d6f9147d496d57162eb7b5",
+      "rounds/round26/protocols/R26_S4_PREREGISTERED_PROTOCOL.md": "ea131e2d349bd9479aa65b90d9e718f33eb473e6c85b435054908f6ac983ff4d",
+      "scripts/prepare_and_verify_r26_datasets.py": "b088da1640302f206cd3d4bea2db462d00a481ca94362ddc3480c12e15b8ee50"
+    }
+  },
+  "seed_ledger": {
+    "call_events": [
+      {
+        "call_index": 0,
+        "call_site": "primary",
+        "child_index": null,
+        "child_label": null,
+        "endpoint": "track_a_mc",
+        "generator_type": "PCG64",
+        "paired_with": null,
+        "parent_endpoint": null,
+        "role": "swapped_markov_and_sheppard_mc",
+        "seed": 260201,
+        "stream_kind": "independent_primary"
+      },
+      {
+        "call_index": 1,
+        "call_site": "primary",
+        "child_index": null,
+        "child_label": null,
+        "endpoint": "stats_boot",
+        "generator_type": "PCG64",
+        "paired_with": null,
+        "parent_endpoint": null,
+        "role": "paired_bootstrap",
+        "seed": 260202,
+        "stream_kind": "independent_primary"
+      },
+      {
+        "call_index": 2,
+        "call_site": "primary",
+        "child_index": null,
+        "child_label": null,
+        "endpoint": "stats_sec_boot",
+        "generator_type": "PCG64",
+        "paired_with": null,
+        "parent_endpoint": null,
+        "role": "subject_trial_cluster_bootstrap",
+        "seed": 260203,
+        "stream_kind": "independent_primary"
+      },
+      {
+        "call_index": 3,
+        "call_site": "primary",
+        "child_index": null,
+        "child_label": null,
+        "endpoint": "stats_perm",
+        "generator_type": "PCG64",
+        "paired_with": null,
+        "parent_endpoint": null,
+        "role": "paired_sign_flip",
+        "seed": 260204,
+        "stream_kind": "independent_primary"
+      }
+    ],
+    "framing_version": "R26_CHILD_RNG_V1",
+    "num_actual_rng_calls": 4,
+    "num_derived_child_streams": 0,
+    "num_registered_primary_endpoints": 4,
+    "registered_spec": {
+      "stats_boot": {
+        "allow_children": true,
+        "paired_with": null,
+        "role": "paired_bootstrap",
+        "seed": 260202
+      },
+      "stats_perm": {
+        "allow_children": true,
+        "paired_with": null,
+        "role": "paired_sign_flip",
+        "seed": 260204
+      },
+      "stats_sec_boot": {
+        "allow_children": true,
+        "paired_with": null,
+        "role": "subject_trial_cluster_bootstrap",
+        "seed": 260203
+      },
+      "track_a_mc": {
+        "allow_children": false,
+        "paired_with": null,
+        "role": "swapped_markov_and_sheppard_mc",
+        "seed": 260201
+      }
+    },
+    "zero_unregistered_reuse": true
+  }
+}
