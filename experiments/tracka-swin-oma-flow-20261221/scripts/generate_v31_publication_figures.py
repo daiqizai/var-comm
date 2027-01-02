@@ -181,8 +181,9 @@ def axis(f, x, y, w, h, title="", xlabel="", ylabel=PSNR, box: bool = False):
 
 
 def save_stem(f, base: Path):
-    for ext in ["pdf", "svg", "png"]:
-        f.savefig(base.with_suffix("." + ext), dpi=600, facecolor="white")
+    f.savefig(base.with_suffix(".pdf"), dpi=600, facecolor="white", metadata={"CreationDate": None})
+    f.savefig(base.with_suffix(".svg"), dpi=600, facecolor="white", metadata={"Date": None})
+    f.savefig(base.with_suffix(".png"), dpi=600, facecolor="white", metadata={})
     plt.close(f)
 
 
@@ -270,7 +271,7 @@ def main_plot():
         trend(ax_a, x_awgn, curves_a[t], t)
     trend(ax_a, x_awgn, [row(f"AWGN{v}", O) for v in x_awgn], O, ribbon=False)
     ax_a.set_xticks(x_awgn)
-    ax_a.text(13.6, 24.15, "Digital leads\n≥13 dB SNR", fontsize=4.9, color=RED, fontweight="bold", ha="center",
+    ax_a.text(13.2, 24.15, "Digital leads\npiloted JSCC ≥13 dB", fontsize=4.65, color=RED, fontweight="bold", ha="center",
               bbox=dict(boxstyle="round,pad=0.14", fc="white", ec="none", alpha=0.88))
 
     # (b) Rapp PA across IBO
@@ -423,13 +424,19 @@ def fisher():
     cns_letter(f, "a", 0.008, 0.895)
     ax_a = axis(f, 0.066, 0.210, 0.246, 0.585, "Prop. 1 Bussgang gain MSE", "PA knee sharpness →", "LS gain MSE (12 dB)")
     mse_map = {}
+    n0_over_4 = (10.0 ** (-12.0 / 10.0)) / 4.0
+    v33_pmode = {"ZC_1Ring": "chu1", "CO_2Ring": "chu2", "Chu_CO_4Ring": "chu4"}
     for pkey, lbl, col, mk, ls in [
         ("ZC_1Ring", "1-Ring (Chu / ZC)", STEEL, "v", "-."),
         ("Gaussian_frame64", "Gaussian (frame)", GOLD, "^", ":"),
         ("CO_2Ring", "2-Ring 2D Chu (2+2)", TEAL, "s", "--"),
         ("Chu_CO_4Ring", "4-Ring 2D Chu", BLUE, "o", "-"),
     ]:
-        vals = [D32["n2_pa_theory"][f"{fam}_1"]["pilots"][pkey]["mse_12dB"] for fam in pa_keys]
+        if pkey in v33_pmode:
+            pm = v33_pmode[pkey]
+            vals = [D33["pilot_v33_waveforms"][pm]["pa_ibo1_bias_sq"][fam] + n0_over_4 for fam in pa_keys]
+        else:
+            vals = [D32["n2_pa_theory"][f"{fam}_1"]["pilots"][pkey]["mse_12dB"] for fam in pa_keys]
         mse_map[pkey] = vals
         ax_a.plot(xs, vals, color=col, marker=mk, ls=ls, ms=3.5,
                   mfc=col if pkey == "Chu_CO_4Ring" else "white",
@@ -505,7 +512,8 @@ def fisher():
             ax_c.axhspan(yp - 0.44, yp + 0.44, color="#F4F7FA", zorder=0)
         for dy_o, ckey, col, mk in [(0.14, "Chu4_minus_Chu1", BLUE, "o"), (-0.14, "Chu2_minus_Chu1", TEAL, "s")]:
             ent = cdict[ckey]
-            sig = ent.get("p_holm", ent["p_raw"]) < 0.05
+            assert "p_holm" in ent, f"Missing p_holm for {rlbl} {ckey}"
+            sig = ent["p_holm"] < 0.05
             ax_c.plot([ent["bca_lo"], ent["bca_hi"]], [yp + dy_o, yp + dy_o], color=col, lw=1.1, zorder=3)
             ax_c.scatter([ent["delta"]], [yp + dy_o], marker=mk, s=18,
                          facecolor=col if sig else "white", edgecolor=col, linewidth=0.85, zorder=5)
@@ -545,6 +553,15 @@ def plate():
     ax_a.set_yticks(y5, ch5_lbls, fontsize=6.15)
     ax_a.set_xlim(-0.03, 0.41)
     ax_a.set_ylim(-0.55, len(C) - 0.45)
+    ax_a.legend(
+        handles=[
+            Line2D([], [], color=BLUE, marker="o", ms=3.8, lw=1.1, label="Kodak24"),
+            Line2D([], [], color="#C55113", marker="s", ms=3.8, lw=1.1, label="ImageNet-Ext200"),
+        ],
+        loc="lower right",
+        fontsize=5.05,
+        handlelength=1.1,
+    )
     wc_e = D33["expB_mixture_and_worst_case"]["ImageNet_Ext200__Core5_C1_to_C5"]["worst_condition_degradation"]
     ax_a.text(0.97, 0.96,
               f"Worst fixed loss:\n"
@@ -556,7 +573,7 @@ def plate():
 
     # (b) Same-SNR (10 dB) 2x2 {TX PA} x {RX I/Q} Compound Impairment Test (ImageNet-Ext200)
     cns_letter(f, "b", 0.330, 0.905)
-    ax_b = axis(f, 0.376, 0.215, 0.240, 0.615, "10 dB 2×2 PA × RX-I/Q compound", "Impairment state (true = nom = 10 dB)", "ΔPSNR vs. Adaptive (dB)")
+    ax_b = axis(f, 0.376, 0.215, 0.240, 0.615, "10 dB 2×2 compound (ImageNet)", "Impairment state (true = nom = 10 dB)", "ΔPSNR vs. Adaptive (dB)")
     comp_conds = ["Comp10_Clean", "Comp10_PA", "Comp10_IQ", "Comp10_PA_IQ"]
     comp_lbls = ["Clean\nAWGN", "TX PA\nonly", "RX I/Q\nonly", "TX PA +\nRX I/Q"]
     ax_b.axhline(0.0, color=BLUE, lw=1.25, ls="-", zorder=3)
@@ -616,10 +633,9 @@ def plate():
     ax_c2.set_ylim(-0.08, 1.10)
     ax_c2.legend(loc="center right", fontsize=5.1, handlelength=1.0)
 
-    # Bottom shared legend (2x4 grid covering every plotted series including WL-DA (EB-Shrink))
+    # Bottom shared policy legend for panels (b)-(c) (dataset encoding is isolated inside panel (a))
     handles_all = [
-        Line2D([], [], color=BLUE, marker="o", ms=4.0, lw=1.5, label="Adaptive WL-DA (Kodak24)"),
-        Line2D([], [], color="#C55113", marker="s", ms=4.0, lw=1.2, label="ImageNet-Ext200"),
+        Line2D([], [], color=BLUE, marker="o", ms=3.8, lw=1.5, label="Adaptive WL-DA"),
         Line2D([], [], color=GRAY, marker="v", mfc="white", ms=3.6, ls="--", lw=1.1, label="Forced g = 0"),
         Line2D([], [], color=ORANGE, marker="s", mfc="white", ms=3.6, ls="-.", lw=1.1, label=f"Val g* = {g_star:.2f}"),
         Line2D([], [], color=RED, marker="D", mfc="white", ms=3.6, ls=":", lw=1.1, label="Forced g = 1"),
@@ -627,8 +643,8 @@ def plate():
         Line2D([], [], color=NAVY, marker="o", ms=3.4, lw=1.1, label="WL-DA (EB-Shrink)"),
         Line2D([], [], color=TEAL, marker="^", mfc="white", ms=3.6, ls="--", lw=1.1, label="Subband ICL"),
     ]
-    f.legend(handles=handles_all, loc="center", bbox_to_anchor=(0.50, 0.046), ncol=4,
-             fontsize=5.65, columnspacing=0.95, handletextpad=0.32, labelspacing=0.28)
+    f.legend(handles=handles_all, loc="center", bbox_to_anchor=(0.64, 0.042), ncol=4,
+             fontsize=5.55, columnspacing=0.85, handletextpad=0.30, labelspacing=0.26)
     save_cns_figure(f, 4)
 
 
@@ -803,7 +819,7 @@ def scaling():
            bbox=dict(boxstyle="round,pad=0.12", fc="white", ec="none", alpha=0.90), zorder=8)
     f.legend(
         handles=[
-            Line2D([], [], color=INK, ls="-", lw=1.25, label="Eager (WL-DA slower at N_d=252)"),
+            Line2D([], [], color=INK, ls="-", lw=1.25, label=r"Eager (WL-DA slower at $N_d=252$)"),
             Line2D([], [], color=INK, ls="--", lw=1.25, label="CUDA Graph replay"),
         ],
         loc="center", bbox_to_anchor=(0.70, 0.048), ncol=2, fontsize=6.15,

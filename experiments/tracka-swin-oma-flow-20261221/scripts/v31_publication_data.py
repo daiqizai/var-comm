@@ -20,8 +20,8 @@ PIN = {
     MD: "b7875bb26929ffe62393c1e1e069ab59c7bc79326dd76d95eb61e8f1dabaad74",
     JSON32: "d69b1a4d1680c1dad9c339bf223b9c79fb3f6bef74417a5f6f56e28d960f2ec8",
     MD32: "a8a7333a2971778cdeaa5886bff95c94b18f84655bc5352b31d3a2d011bba6a1",
-    JSON33: "16b8c118a1128cacd91aa5f682ba2964a1584e83eb3dfa1ee98834e826e8c7ff",
-    MD33: "0275df7d2e8bf6011d18bdbab0df4cdc80a382cbdc54e4d6c6c6833a1fbab317",
+    JSON33: "a95f9b0dc27a86a2eac713dcc56cb145cd36baab7e46d49cfcc49ea3c2464745",
+    MD33: "61eaf17296a1abcebc75afb0a153f3d871d8c8dcd9ac42f3c75e822b0227f6a5",
     JSON_OFF: "05cf77760d37068d82f7eeefa62562bb961aa8e0b5cb0ca27bd8c0d45a7b313d",
 }
 for path, digest in PIN.items():
@@ -110,7 +110,10 @@ def constellation():
     return z
 
 
-def gate_rates():
-    rates = [[D["gates"][ds][c][2][0] for c in C] for ds in (K, E, CO)]
-    assert all(r == [0, 0, 0, 1, 0] for r in rates)
+def gate_rates(saturated: bool = False):
+    """Return (max proper-channel rate, min I/Q-channel rate) across 3 datasets; index 1 = g>0 active, index 2 = g>=0.999 saturated."""
+    idx = 2 if saturated else 1
+    rates = [[D["gates"][ds][c][idx][0] for c in C] for ds in (K, E, CO)]
+    if saturated:
+        assert all(r == [0, 0, 0, 1, 0] for r in rates)
     return max(x for r in rates for i, x in enumerate(r) if i != 3), min(r[3] for r in rates)

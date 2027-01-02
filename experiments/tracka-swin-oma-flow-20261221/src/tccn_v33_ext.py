@@ -106,8 +106,41 @@ def pilots_v33(mode: str, r: int, device: torch.device) -> torch.Tensor:
 
 def pilot_v33_diagnostics() -> dict:
     """Waveform, Gram conditioning, peak power, and nonlinear radial-PA conjugate leakage diagnostics."""
-    u_gl, w_gl = roots_laguerre(256)
+    from scipy.integrate import quad
+
     pa_fams = ("Saleh", "Rapp_p1", "Rapp", "Rapp_p4", "SoftLimiter", "HardClipAM")
+    u_hinge = 0.85 * (10.0 ** 0.1)
+    u_clip = 10.0 ** 0.1
+
+    def exact_h_star(fam: str) -> complex:
+        intervals = (
+            [(0.0, u_hinge), (u_hinge, u_clip), (u_clip, np.inf)]
+            if fam in ("SoftLimiter", "HardClipAM")
+            else [(0.0, np.inf)]
+        )
+        re_sum, im_sum = 0.0, 0.0
+        for lo_u, hi_u in intervals:
+            re_seg, _ = quad(
+                lambda u: float(np.real(u * v32.pa_gain_v32(np.array([u]), fam, 1.0)[0]) * math.exp(-u)),
+                lo_u,
+                hi_u,
+                limit=200,
+                epsabs=1e-12,
+                epsrel=1e-12,
+            )
+            im_seg, _ = quad(
+                lambda u: float(np.imag(u * v32.pa_gain_v32(np.array([u]), fam, 1.0)[0]) * math.exp(-u)),
+                lo_u,
+                hi_u,
+                limit=200,
+                epsabs=1e-12,
+                epsrel=1e-12,
+            )
+            re_sum += re_seg
+            im_sum += im_seg
+        return complex(re_sum, im_sum)
+
+    h_star_map = {fam: exact_h_star(fam) for fam in pa_fams}
     rows = {}
     for mode in ("chu1", "chu2", "chu4", "zc1", "rand4", "ramp4"):
         p = pilots_v33(mode, 4, torch.device("cpu"))
@@ -128,8 +161,7 @@ def pilot_v33_diagnostics() -> dict:
         pa_leak = {}
         pa_bias_sq = {}
         for fam in pa_fams:
-            fu_gl = v32.pa_gain_v32(u_gl, fam, 1.0)
-            h_star = complex(w_gl @ (u_gl * fu_gl))
+            h_star = h_star_map[fam]
             fu_p = v32.pa_gain_v32(u_p, fam, 1.0)
             h_ls = np.mean(u_p * fu_p, axis=-1)
             h_conj_apparent = np.mean((p_np ** 2) * fu_p, axis=-1)

@@ -20,30 +20,48 @@ fi
 
 cd "$EXP_DIR"
 "$PY_BIN" scripts/run_phase12_train_and_eval.py --stage smoke
-# Avoid replacing the Step 3 paper panels with historical single-seed data.
-if [[ -f cache/v31/projection_1.npz && -f checkpoints/v31_chuco4ring_wlda_s20261234.pt ]]; then
-  if [[ -f cache/step3/plate.json ]]; then
-    "$PY_BIN" scripts/generate_v31_publication_figures.py --reuse-plate
-  else
-    "$PY_BIN" scripts/generate_v31_publication_figures.py
-  fi
+
+# All six quantitative main figures (Fig. 2-7 -> figA1..figA6) rebuild directly from pinned JSON releases.
+# Supplemental plates (Fig. S1-S3) and TikZ Fig. 1 (figA0) rebuild automatically when local caches/Tectonic are present.
+if [[ -f cache/v31/projection_1.npz && -f cache/step3/plate.json ]]; then
+  "$PY_BIN" scripts/generate_v31_publication_figures.py --only 1 2 3 4 5 6 --reuse-plate
 else
-  "$PY_BIN" scripts/generate_v31_publication_figures.py --only 1 2 5 6
-  echo "Preserving published panels 0, 3 and 4 without local Step 2 assets."
+  "$PY_BIN" scripts/generate_v31_publication_figures.py --only 1 2 3 4 5 6 --skip-supp
+  echo "Rebuilt all six release-driven quantitative figures (figA1..figA6); preserved tracked figA0 and figS1..figS3."
 fi
+
 "$PY_BIN" scripts/build_verified_guide_tables.py
 "$PY_BIN" scripts/build_chinese_report.py
 "$PY_BIN" scripts/verify_guide_numbers.py
 "$PY_BIN" scripts/build_ieee_latex_manuscript.py
 
+compile_tectonic() {
+  local tbin="$1"
+  (
+    cd paper_ieee
+    "$tbin" --only-cached --keep-logs --keep-intermediates swin_oma_flow_ieee_twc.tex || \
+      "$tbin" --keep-logs --keep-intermediates swin_oma_flow_ieee_twc.tex
+    "$tbin" --only-cached --keep-logs --keep-intermediates swin_oma_flow_ieee_tccn_supp.tex || \
+      "$tbin" --keep-logs --keep-intermediates swin_oma_flow_ieee_tccn_supp.tex
+  )
+}
+
 if [[ -n "${TECTONIC_BIN:-}" && -x "$TECTONIC_BIN" ]]; then
-  (cd paper_ieee && "$TECTONIC_BIN" --only-cached --keep-logs swin_oma_flow_ieee_twc.tex && "$TECTONIC_BIN" --only-cached --keep-logs swin_oma_flow_ieee_tccn_supp.tex)
+  compile_tectonic "$TECTONIC_BIN"
 elif [[ -x "${HOME}/.local/bin/tectonic" ]]; then
-  (cd paper_ieee && "${HOME}/.local/bin/tectonic" --only-cached --keep-logs swin_oma_flow_ieee_twc.tex && "${HOME}/.local/bin/tectonic" --only-cached --keep-logs swin_oma_flow_ieee_tccn_supp.tex)
+  compile_tectonic "${HOME}/.local/bin/tectonic"
 elif command -v tectonic >/dev/null 2>&1; then
-  (cd paper_ieee && tectonic --only-cached --keep-logs swin_oma_flow_ieee_twc.tex && tectonic --only-cached --keep-logs swin_oma_flow_ieee_tccn_supp.tex)
+  compile_tectonic "$(command -v tectonic)"
 elif command -v pdflatex >/dev/null 2>&1 && command -v bibtex >/dev/null 2>&1; then
-  (cd paper_ieee && pdflatex -interaction=nonstopmode swin_oma_flow_ieee_twc.tex && bibtex swin_oma_flow_ieee_twc && pdflatex -interaction=nonstopmode swin_oma_flow_ieee_twc.tex && pdflatex -interaction=nonstopmode swin_oma_flow_ieee_twc.tex && pdflatex -interaction=nonstopmode swin_oma_flow_ieee_tccn_supp.tex && pdflatex -interaction=nonstopmode swin_oma_flow_ieee_tccn_supp.tex)
+  (
+    cd paper_ieee
+    for doc in swin_oma_flow_ieee_twc swin_oma_flow_ieee_tccn_supp; do
+      pdflatex -halt-on-error -interaction=nonstopmode "${doc}.tex"
+      bibtex "$doc"
+      pdflatex -halt-on-error -interaction=nonstopmode "${doc}.tex"
+      pdflatex -halt-on-error -interaction=nonstopmode "${doc}.tex"
+    done
+  )
 else
   echo "[WARN] Neither tectonic nor pdflatex+bibtex found on PATH; skipping PDF TeX compile."
 fi

@@ -70,6 +70,92 @@ def ckpt_path(arm: str, i: int) -> Path:
     return ROOT / "checkpoints" / f"{arm}_s{v33.SEEDS_TRAIN[i]}.pt"
 
 
+@functools.lru_cache(None)
+def sha_path(p: Path) -> str:
+    return hashlib.sha256(p.read_bytes()).hexdigest()
+
+
+def resolve_ckpt_for_tag(tag: str, i: int) -> Path:
+    import run_step2_multiseed_suite as s2
+    import run_v32_round2_suite as r32
+    import wlda_bussgang_v3 as v
+    import wlda_v32_ext as v32
+    import tccn_v33_ext as v33
+
+    if tag in WLDA_POLICY_TAGS:
+        return resolve_ckpt_for_tag(v32.V31_CHU_SCRAM_WLDA, i)
+    if tag in s2.ARMS:
+        return Path(s2.checkpoint(tag, i))
+    if tag in v32.NEW_ARMS:
+        return Path(r32.ckpt_path(tag, i))
+    if tag in v33.NEW_ARMS_V33:
+        return ckpt_path(tag, i)
+    raise ValueError(f"Unknown model tag for checkpoint resolution: {tag}")
+
+
+EXPECTED_DATASET_SHAPES = {
+    "Kodak24": (5, 24),
+    "ImageNet_Ext200": (3, 200),
+    "COCO2017_Val200": (3, 200),
+}
+
+
+@functools.lru_cache(None)
+def eval_sources_digest() -> str:
+    src_files = [
+        ROOT / "src" / "tccn_v33_ext.py",
+        ROOT / "src" / "wlda_bussgang_v3.py",
+        ROOT / "src" / "wlda_v32_ext.py",
+        ROOT / "src" / "oma_v2_models.py",
+        ROOT / "scripts" / "step2_channels.py",
+        ROOT / "scripts" / "step2_eval.py",
+        ROOT / "scripts" / "run_v32_round2_suite.py",
+        Path(__file__).resolve(),
+    ]
+    joined = "|".join(f"{p.name}:{sha_path(p)}" for p in src_files)
+    return hashlib.sha256(joined.encode("utf-8")).hexdigest()
+
+
+def cell_fingerprint(cell: "V33Cell", g_star: float) -> str:
+    ckpt_sha = sha_path(resolve_ckpt_for_tag(cell.tag, cell.i))[:16]
+    src_sha = eval_sources_digest()[:16]
+    g_tok = f"{g_star:.6f}" if cell.tag == "WLDA_gval" else WLDA_POLICY_TAGS.get(cell.tag, "model")
+    return f"v33fp1|src={src_sha}|ckpt={ckpt_sha}|{cell.ds}|{cell.cond}|{cell.tag}|s={cell.i}|g={g_tok}"
+
+
+def is_verified_cache(zf, cell: "V33Cell", expected_fp: str) -> bool:
+    if "meta_fingerprint" not in zf or cell.ds not in EXPECTED_DATASET_SHAPES:
+        return False
+    fp_arr = zf["meta_fingerprint"]
+    stored_fp = str(fp_arr.item()) if getattr(fp_arr, "ndim", 0) == 0 else str(fp_arr)
+    exp_base = EXPECTED_DATASET_SHAPES[cell.ds]
+    exp_scores = (*exp_base, 6 if cell.full else 1)
+    if (
+        stored_fp != expected_fp
+        or "scores" not in zf
+        or "sym_mse" not in zf
+        or tuple(zf["scores"].shape) != exp_scores
+        or tuple(zf["sym_mse"].shape) != exp_base
+        or not bool(np.isfinite(zf["scores"]).all())
+        or not bool(np.isfinite(zf["sym_mse"]).all())
+    ):
+        return False
+    if cell.tag in WLDA_POLICY_TAGS and ("g_wl" not in zf or "smoothing" not in zf):
+        return False
+    for opt_k in ("pilot_ls_phase_rad", "pilot_ls_amp"):
+        if opt_k in zf and (tuple(zf[opt_k].shape) != exp_base or not bool(np.isfinite(zf[opt_k]).all())):
+            return False
+    for ex_k in ("g_wl", "g_wl_raw", "smoothing"):
+        if ex_k in zf and (
+            zf[ex_k].ndim != 3
+            or tuple(zf[ex_k].shape[:2]) != exp_base
+            or zf[ex_k].shape[2] < 1
+            or not bool(np.isfinite(zf[ex_k]).all())
+        ):
+            return False
+    return True
+
+
 def train_jobs(shard: int, num_shards: int = 2):
     import tccn_v33_ext as v33
 
@@ -445,7 +531,7 @@ def run_eval(shard: int, num_shards: int = 2):
                             extras[k_ex] = vals.new_empty((*shape, vals.shape[1]))
                         extras[k_ex][j, ix] = vals
 
-        cell_fp = f"{sha256_file(EXP_ROOT / 'src/tccn_v33_ext.py')[:16]}:{g_val_const:.6f}"
+        cell_fp = cell_fingerprint(cell, g_star)
         out_np = dict(
             scores=scores.cpu().numpy(),
             sym_mse=sym_mse.cpu().numpy(),
@@ -461,7 +547,6 @@ def run_eval(shard: int, num_shards: int = 2):
         tmp.replace(cell.path)
         return out_np
 
-    ext_fp_prefix = f"{sha256_file(EXP_ROOT / 'src/tccn_v33_ext.py')[:16]}:{g_val_const:.6f}"
     all_cells = list(build_eval_cells())
     assert len(set(all_cells)) == len(all_cells), "Duplicate V33Cell entries detected"
     work = [c for idx, c in enumerate(all_cells) if idx % num_shards == shard]
@@ -470,17 +555,10 @@ def run_eval(shard: int, num_shards: int = 2):
     datasets = {ds_name: ev.Dataset(ds_name, metric) for ds_name in needed_ds}
     with torch.no_grad():
         for idx, cell in enumerate(work, 1):
+            expected_fp = cell_fingerprint(cell, g_star)
             if cell.path.exists():
                 with np.load(cell.path) as zf:
-                    fp_ok = ("meta_fingerprint" not in zf) or (str(zf["meta_fingerprint"].item()) == ext_fp_prefix)
-                    if (
-                        fp_ok
-                        and "scores" in zf
-                        and "sym_mse" in zf
-                        and zf["scores"].shape[-1] == (6 if cell.full else 1)
-                        and np.isfinite(zf["scores"]).all()
-                        and np.isfinite(zf["sym_mse"]).all()
-                    ):
+                    if is_verified_cache(zf, cell, expected_fp):
                         continue
             t0 = time.monotonic()
             res = run_cell(cell, datasets[cell.ds])
@@ -530,7 +608,11 @@ def run_report():
     def load_cell_arrays(ds: str, cond: str, tag: str, n_seeds: int = 3):
         scores_l, sym_l, ph_l = [], [], []
         for i in range(n_seeds):
-            with np.load(CACHE / f"cell_{ds}_{cond}_{tag}_{i}.npz") as zf:
+            cell_obj = V33Cell(ds, cond, tag, i)
+            exp_fp = cell_fingerprint(cell_obj, g_star)
+            with np.load(cell_obj.path) as zf:
+                if not is_verified_cache(zf, cell_obj, exp_fp):
+                    raise RuntimeError(f"Unverified or stale V3.3 cache rejected during report: {cell_obj.path.name}")
                 scores_l.append(zf["scores"].astype(float).mean(0))  # [N, M]
                 sym_l.append(zf["sym_mse"].astype(float).mean(0))  # [N]
                 ph_l.append(zf["pilot_ls_phase_rad"].astype(float).mean(0))  # [N]
@@ -539,7 +621,11 @@ def run_report():
     def load_gate_v33(ds: str, cond: str, tag: str):
         gates, blends = [], []
         for i in range(3):
-            with np.load(CACHE / f"cell_{ds}_{cond}_{tag}_{i}.npz") as zf:
+            cell_obj = V33Cell(ds, cond, tag, i)
+            exp_fp = cell_fingerprint(cell_obj, g_star)
+            with np.load(cell_obj.path) as zf:
+                if not is_verified_cache(zf, cell_obj, exp_fp):
+                    raise RuntimeError(f"Unverified or stale V3.3 gate cache rejected: {cell_obj.path.name}")
                 gates.append(zf["g_wl"].astype(float))
                 blends.append(zf["smoothing"].astype(float))
         g_arr, b_arr = np.stack(gates), np.stack(blends)

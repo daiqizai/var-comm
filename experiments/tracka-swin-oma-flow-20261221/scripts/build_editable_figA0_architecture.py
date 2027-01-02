@@ -336,14 +336,13 @@ def draw_transceiver_platform(d: Drawing):
 
     cy = 180.0
 
-    # --- Stage A: Pretrained SwinJSCC Encoder E_phi (x = 126..198) ---
+    # --- Stage A: Jointly Tuned SwinJSCC Encoder E_phi (x = 126..198) ---
     d.group = "SwinJSCC encoder and rate mask"
     enc_pts = [(126, cy - 44), (198, cy - 31), (198, cy + 31), (126, cy + 44)]
     d.poly(enc_pts, fill="E7EEF6", stroke="6B85A0", lw=1.4)
-    d.lock_icon(190, cy - 29, scale=0.60, color=WIRE)
-    d.label(158, cy - 17, 62, "Pretrained", size=10.4, color=SUB)
-    d.label(159, cy + 1, 66, "SwinJSCC", size=12.2, bold=True, color=INK)
-    d.label(159, cy + 19, 66, "Encoder E_{φ}", size=11.4, tex=r"Encoder $E_\phi$", color=INK)
+    d.label(161, cy - 17, 64, "Tuned", size=10.4, color=SUB)
+    d.label(161, cy + 1, 66, "SwinJSCC", size=12.2, bold=True, color=INK)
+    d.label(161, cy + 19, 66, "Encoder E_{φ}", size=11.4, tex=r"Encoder $E_\phi$", color=INK)
 
     # Arrows from Source RGB and Nominal CQI into Encoder
     d.arrow((106, 148), (126, 148), color=WIRE, lw=1.6)
@@ -385,7 +384,7 @@ def draw_transceiver_platform(d: Drawing):
     d.label(334, 221, 32, "4 Chu", size=10.4, bold=True, color=BLUE)
     d.label(384, 221, 66, "252 QPSK", size=10.4, bold=True, color=INK)
     d.label(366, 242, 106, "1.56% fixed pilots", size=10.8, bold=True, color=BLUE)
-    d.label(366, 261, 106, "0 dB PAPR · QPSK", size=10.4, color=SUB)
+    d.label(366, 261, 106, "0 dB col. PAPR", size=10.4, color=SUB)
     d.badge(366, 287, 1, BLUE, r=9.8)
 
     # --- Stage D: Unknown RF Impairment Link (SC & 16-pt OFDM) (x = 434..574) ---
@@ -475,14 +474,13 @@ def draw_transceiver_platform(d: Drawing):
     d.solid(600, 273, 128, 20, "D6EFE7", r=3.5, stroke="429B86", lw=0.95)
     d.label(664, 283, 122, "64-Probe TF · O(B N_{d})", size=9.8, tex=r"64-Probe TF $\cdot$ $\mathcal{O}(B N_d)$", bold=True, color=TEAL)
 
-    # --- Stage F: Shared Locked SwinJSCC Decoder D_psi (no LoRA) (x = 750..822) ---
-    d.group = "Shared locked SwinJSCC decoder"
+    # --- Stage F: Arm-Matched SwinJSCC Decoder D_psi (no LoRA) (x = 750..822) ---
+    d.group = "Arm-matched SwinJSCC decoder"
     d.arrow((734, 128), (750, 156), color=PURPLE, lw=1.5)
     d.arrow((734, 244), (750, 204), color=TEAL, lw=1.5)
     dec_pts = [(750, cy - 36), (822, cy - 50), (822, cy + 50), (750, cy + 36)]
     d.poly(dec_pts, fill="E7EEF6", stroke="6B85A0", lw=1.45)
-    d.lock_icon(814, cy - 38, scale=0.62, color=WIRE)
-    d.label(785, cy - 17, 64, "Shared", size=10.8, color=SUB)
+    d.label(786, cy - 17, 68, "Per-Arm", size=10.6, color=SUB)
     d.label(786, cy + 1, 66, "SwinJSCC", size=11.8, bold=True, color=INK)
     d.label(786, cy + 18, 66, "Decoder D_{ψ}", size=11.0, tex=r"Decoder $D_\psi$", color=INK)
     d.solid(746, 245, 78, 42, WHITE, r=4.5, stroke="9DB2C7", lw=0.95)
@@ -511,6 +509,7 @@ def draw_rx_parallel_outputs(d: Drawing):
             "I. Subband ICL x̂_{ICL}",
             r"I.\ Subband ICL $\hat{\mathbf{x}}_{\mathrm{ICL}}$",
             "4-Ring + QPSK (testbed)",
+            "4-Ring + QPSK (testbed)",
             PURPLE,
             80.0,
         ),
@@ -518,14 +517,15 @@ def draw_rx_parallel_outputs(d: Drawing):
             "kodim08_det_a0",
             "II. Gated WL-DA x̂_{WL}",
             r"II.\ Gated WL-DA $\hat{\mathbf{x}}_{\mathrm{WL}}$",
-            "Intervenable gate · 6.6×",
+            "Graph: 6.6× at N_{d}=1020",
+            r"Graph: $6.6{\times}$ at $N_d{=}1020$",
             TEAL,
             192.0,
         ),
     ]
-    for stem, plain_t, tex_t, sub_t, col, y_top in branches:
+    for stem, plain_t, tex_t, sub_t, sub_tex, col, y_top in branches:
         d.label(928, y_top + 5, 168, plain_t, size=11.8, tex=tex_t, bold=True, color=col)
-        d.label(928, y_top + 20, 168, sub_t, size=10.2, color=SUB)
+        d.label(928, y_top + 20, 168, sub_t, size=10.0, tex=sub_tex, color=SUB)
 
         iy = y_top + 30.0
         dy = iy + 15.0
@@ -587,45 +587,47 @@ def draw_card1_pilots_and_qpsk(d: Drawing):
         d.circle(px, py, 4.1, fill=r_col, stroke=WHITE, lw=0.95)
     d.label(89, 556, 122, "v^{T} v = 0  (κ = 1)", size=11.2, tex=r"$v^\mathsf{T} v = 0\;\;(\kappa{=}1)$", bold=True, color=BLUE)
 
-    # Sub-panel 1B: 16-pt IFFT Envelope (0.0 dB flat Chu vs 12.0 dB ramp spike)
+    # Sub-panel 1B: Exact 16-pt Unitary IFFT Column Envelope (0.0 dB Chu vs 12.0 dB Ramp column)
     d.solid(162, 412, 164, 158, WHITE, r=5, stroke="B4CCE6", lw=1.05)
-    d.label(244, 425, 156, "16-pt IFFT Time Envelope", size=11.8, bold=True, color=INK)
+    d.label(244, 425, 156, "16-pt IFFT Column Envelope", size=11.5, bold=True, color=INK)
     px0, py_base, pw_plot, ph_plot = 174.0, 534.0, 140.0, 92.0
     y_knee = 483.0
     d.solid(px0, py_base - ph_plot, pw_plot, y_knee - (py_base - ph_plot), "FDECEF")
     d.path((px0, py_base - ph_plot), (px0, py_base), (px0 + pw_plot, py_base), color="7F95AC", lw=1.1)
     d.path((px0, y_knee), (px0 + pw_plot, y_knee), color=CRIMSON, lw=1.1, dash=True)
 
-    ramp_pts = []
-    peak_x = px0 + 4.0 + (2.4 / 15.0) * (pw_plot - 8.0)
-    peak_y = py_base - (4.0 / 4.3) * ph_plot
-    for i in range(61):
-        t = 0.25 + 14.5 * i / 60.0
-        dt = t - 2.4
-        amp = 4.0 if abs(dt) < 1e-4 else abs(math.sin(math.pi * dt) / (16.0 * math.sin(math.pi * dt / 16.0))) * 4.0
-        ramp_pts.append((px0 + 4.0 + (t / 15.0) * (pw_plot - 8.0), py_base - (amp / 4.3) * ph_plot))
-    d.path(*ramp_pts, color=CRIMSON, lw=1.65)
+    # Exact unit-RMS 16-pt unitary IFFT of Ramp column c_b = exp(-j*2*pi*2*b/16) (peak at n=2, 0 at n != 2)
+    # vs Chu column c_b = exp(-j*pi*b^2/16) (|IFFT[n]| == 1.0 for all n in 0..15; PAPR = 0.0 dB vs 12.04 dB)
+    ramp_discrete = [4.0 if n_s == 2 else 0.0 for n_s in range(16)]
+    ramp_pts = [
+        (px0 + 4.0 + (n_s / 15.0) * (pw_plot - 8.0), py_base - (amp / 4.3) * ph_plot)
+        for n_s, amp in enumerate(ramp_discrete)
+    ]
+    d.path(*ramp_pts, color=CRIMSON, lw=1.55)
+    for rx_p, ry_p in ramp_pts:
+        d.circle(rx_p, ry_p, 1.7, fill=CRIMSON)
+    peak_x, peak_y = ramp_pts[2]
 
-    y_chu = py_base - (1.18 / 4.3) * ph_plot
+    y_chu = py_base - (1.00 / 4.3) * ph_plot
     d.path((px0 + 4.0, y_chu), (px0 + pw_plot - 4.0, y_chu), color=BLUE, lw=2.15)
     for n_samp in range(16):
         d.circle(px0 + 4.0 + (n_samp / 15.0) * (pw_plot - 8.0), y_chu, 1.8, fill=BLUE)
 
     d.path((peak_x + 2, peak_y + 1), (214, 449.5), color=CRIMSON, lw=1.0)
     d.solid(214, 441, 97, 17, WHITE, r=3, stroke="E3A6B2", lw=0.85)
-    d.label(262.5, 449.5, 93, "12.0 dB ramp spike", size=10.2, bold=True, color=CRIMSON)
+    d.label(262.5, 449.5, 93, "12.0 dB ramp col.", size=10.2, bold=True, color=CRIMSON)
     d.solid(253, 465, 58, 15, WHITE, r=3, stroke="E3A6B2", lw=0.75)
     d.label(282, 472.5, 54, "PA knee", size=9.8, color=CRIMSON)
     d.solid(215, 489, 96, 16, WHITE, r=3, stroke="9BC0E6", lw=0.85)
     d.label(263, 497, 92, f"{D['pilots'][W]['max_column_papr_db']:.1f} dB flat Chu", size=10.4, bold=True, color=BLUE)
-    d.label(244, 556, 156, "Preserves radii after IFFT", size=10.8, color=SUB)
+    d.label(244, 556, 156, "Exact 16-pt unitary IFFT", size=10.8, color=SUB)
 
     # Sub-panel 1C: Closed-form Dual-Domain Outer-Product Strip
     radii_str = ", ".join(f"{abs(z):.3f}" for z in v_rings)
     d.solid(24, 578, 302, 86, "EAF3FC", r=5, stroke="88B2DF", lw=1.05)
     d.label(175, 594, 292, "P = c v^{T},   c_{b} = exp(-jπb^{2}/16)", size=12.4, tex=r"$P = c v^\mathsf{T},\quad c_b = \exp(-j\pi b^2/16)$", color=INK)
     d.label(175, 621, 292, f"4-Ring r = [{radii_str}]", size=11.8, tex=rf"4-Ring $r = [{radii_str}]$", bold=True, color=BLUE)
-    d.label(175, 648, 292, "1 / 2 / 4-Ring Chu: Σ|p|^{2}=4 · 0 dB PAPR · κ=1", size=11.2, tex=r"1/2/4-Ring Chu: $\sum|p|^2{=}4 \cdot 0\text{ dB PAPR} \cdot \kappa{=}1$", bold=True, color=INK)
+    d.label(175, 648, 292, "1 / 2 / 4-Ring Chu: Σ|p|^{2}=4 · 0 dB col. PAPR · κ=1", size=10.8, tex=r"1/2/4-Ring Chu: $\sum|p|^2{=}4 \cdot 0\text{ dB col.\ PAPR} \cdot \kappa{=}1$", bold=True, color=INK)
 
     # Sub-panel 1D: Complementary Unitary QPSK Payload Scrambling
     d.solid(24, 672, 302, 96, WHITE, r=5, stroke="B4CCE6", lw=1.05)
@@ -820,7 +822,7 @@ def draw_card3_intervenable_wlda(d: Drawing):
 
     d.label(763, 708, 238, "64-Probe Operator Residual + QPSK^{-1}", size=11.6, tex=r"64-Probe Operator Residual + $\text{QPSK}^{-1}$", bold=True, color=TEAL, align="left")
     d.label(763, 730, 238, "2 layers · d=128 · radial poly + gated MLP", size=10.8, tex=r"2 layers $\cdot$ $d{=}128$ $\cdot$ radial poly + gated MLP", color=INK, align="left")
-    d.label(763, 751, 238, "O((BR)^{2} + B N_{d})  ·  6.6× faster at N_{d}=1020", size=11.0, tex=r"$\mathcal{O}((BR)^2 + B N_d)$ $\cdot$ $6.6{\times}$ faster at $N_d{=}1020$", bold=True, color=TEAL, align="left")
+    d.label(763, 751, 238, "O((BR)^{2} + B N_{d}) · Graph: 6.6× at N_{d}=1020", size=10.5, tex=r"$\mathcal{O}((BR)^2 + B N_d)$ $\cdot$ Graph: $6.6{\times}$ at $N_d{=}1020$", bold=True, color=TEAL, align="left")
 
 
 def draw_protocol_footer(d: Drawing):
@@ -842,7 +844,7 @@ def draw_protocol_footer(d: Drawing):
         771,
         798,
         480,
-        "Pilot-Matched Training · 0 dB Pilot PAPR (SC & OFDM) · Parallel ICL & WL-DA",
+        "Pilot-Matched Training · 0 dB Col. PAPR (SC & OFDM) · Parallel ICL & WL-DA",
         size=11.2,
         bold=True,
         color=TEAL,
@@ -1092,7 +1094,9 @@ def build_all_figA0(extra_png_paths: list[Path] | None = None):
             if checker.is_file():
                 subprocess.run([sys.executable, str(checker), str(td / paths["tex"].name)], check=True)
         tectonic = str(TECTONIC_BIN if TECTONIC_BIN.is_file() else "tectonic")
-        subprocess.run([tectonic, "--only-cached", paths["tex"].name], cwd=td, check=True, env=env)
+        r_tec = subprocess.run([tectonic, "--only-cached", paths["tex"].name], cwd=td, env=env)
+        if r_tec.returncode != 0:
+            subprocess.run([tectonic, paths["tex"].name], cwd=td, check=True, env=env)
         desc = td / "scene.json"
         desc.write_text(json.dumps(scene), encoding="utf-8")
 

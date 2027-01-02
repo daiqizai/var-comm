@@ -118,7 +118,7 @@ def main_tables():
         return f"${v[0]:.2f}$" if ds_k != K else pm(v, 2)
 
     t1_specs = [
-        ("Tuned Known-Gain Linear", "Linear", "--", ("v31", "Tuned_genie"), True),
+        ("Tuned Known-Gain Linear", "1R-ZC*", "--", ("v31", "Tuned_genie"), True),
         ("SwinJSCC + LMMSE", "1-Ring ZC", "No", ("v31", L), False),
         ("BPG + 5G NR (EVM-CQI)", "Sounded", "--", ("v31", B), False),
         None,
@@ -150,7 +150,7 @@ def main_tables():
         rows.append([rlbl, plbl, slbl, *k_cells, *ext_cells])
     data["main"] = table(
         "main",
-        r"Primary PSNR (dB) benchmark at fixed frame length ($256$ symbols/subband, $k=32$, $R=4$; protected 10-bit gain header). Rows step from unscrambled Subband ICL across pilot banks to QPSK-scrambled Subband ICL and Gated WL-DA. Kodak24 cells show mean $\pm$ seed SD over three paired seeds; right four columns report external ImageNet-Ext200 and COCO-Val200 means on Rapp PA and I/Q imbalance (complete three-dataset five-link means are in Supplemental Table~S1).",
+        r"Primary PSNR (dB) benchmark at fixed frame length ($256$ symbols/subband, $k=32$, $R=4$; protected 10-bit gain header; *Tuned Known-Gain Linear transmits ZC pilots and uses oracle linear/WL subband channel gains). Rows step from unscrambled Subband ICL across pilot banks to QPSK-scrambled Subband ICL and Gated WL-DA. Kodak24 cells show mean $\pm$ seed SD over three paired seeds; right four columns report external ImageNet-Ext200 and COCO-Val200 means on Rapp PA and I/Q imbalance (complete three-dataset five-link means are in Supplemental Table~S1).",
         ["Receiver", "Pilot", "Scram.", "AWGN", "Rapp PA", "Impuls.", "I/Q Imb.", "Stale CQI",
          "ImgN PA", "ImgN I/Q", "COCO PA", "COCO I/Q"],
         rows, wide=True, compact=True, align="lllccccccccc",
@@ -236,9 +236,9 @@ def main_tables():
         ("SoftLimiter", "PA_SoftLimiter_ibo1", "Soft Envelope Limiter + AM/PM", True),
         ("HardClipAM", "PA_HardClipAM_ibo1", "Pure AM/AM Clipper (0 AM/PM)", True),
     ]
+    pw33 = D33["pilot_v33_waveforms"]
     rows = []
     for fkey, v33_k, flbl, has_ext in pa_rows_spec:
-        th = D32["n2_pa_theory"][f"{fkey}_1"]["pilots"]
         ak = ea_pa[K][v33_k]
         ck_41 = ak["primary_contrasts"]["Chu4_minus_Chu1"]
         ck_42 = ak["primary_contrasts"]["Chu4_minus_Chu2"]
@@ -253,9 +253,9 @@ def main_tables():
         w12 = D32["n2_pa_empirical"][fkey]["ibo1"]
         rows.append([
             flbl,
-            f"{th['ZC_1Ring']['bias_sq']:.4f}",
-            f"{th['CO_2Ring']['bias_sq']:.4f}",
-            f"{th['Chu_CO_4Ring']['bias_sq']:.4f}",
+            f"{pw33['chu1']['pa_ibo1_bias_sq'][fkey]:.4f}",
+            f"{pw33['chu2']['pa_ibo1_bias_sq'][fkey]:.4f}",
+            f"{pw33['chu4']['pa_ibo1_bias_sq'][fkey]:.4f}",
             f"${ak['arms']['Chu1_Raw_ICL']['psnr'][0]:.2f}$",
             f"${ak['arms']['Chu2_Raw_ICL']['psnr'][0]:.2f}$",
             f"${ak['arms']['Chu4_Raw_ICL']['psnr'][0]:.2f}$",
@@ -267,7 +267,7 @@ def main_tables():
         ])
     data["pa_laws"] = table(
         "pa_laws",
-        r"Proposition~1 Bussgang squared bias ($\mathrm{IBO}=1$~dB, 256-node Gauss--Laguerre quadrature) versus empirical multi-ring PSNR response across six PA laws at 12~dB SNR. Middle columns report unscrambled Subband ICL with matched 1-, 2-, and 4-ring 2D Chu pilots on Kodak24 and $\Delta_{4\text{R}-1\text{R}}^{\rm ImgN}$ on ImageNet-Ext200; right two columns show scrambled Gated WL-DA ($\text{4R-Chu}-\text{1R-ZC}$) and the privileged Bayes NL-Genie.",
+        r"Proposition~1 Bussgang squared bias ($\mathrm{IBO}=1$~dB, breakpoint-split adaptive quadrature) versus empirical multi-ring PSNR response across six PA laws at 12~dB SNR. Middle columns report unscrambled Subband ICL with matched 1-, 2-, and 4-ring 2D Chu pilots on Kodak24 and $\Delta_{4\text{R}-1\text{R}}^{\rm ImgN}$ on ImageNet-Ext200; right two columns show scrambled Gated WL-DA ($\text{4R-Chu}-\text{1R-ZC}$) and the privileged Bayes NL-Genie.",
         ["PA Family ($\\mathrm{IBO}=1$~dB)", "1R Bias$^2$", "2R Bias$^2$", "4R Bias$^2$",
          "ICL 1R", "ICL 2R", "ICL 4R", r"$\Delta_{4-1}^{\rm Kod}$", r"$\Delta_{4-2}^{\rm Kod}$",
          r"$\Delta_{4-1}^{\rm ImgN}$", r"$\Delta_{\rm WLDA}$", "NL-Genie"],
@@ -327,9 +327,9 @@ def main_tables():
         "",
         "",
         r"\textbf{Mean}",
-        r"\textbf{Min $g=0$}",
-        r"\textbf{Min $g=1$}",
-        r"\textbf{Min $g^\star$}",
+        r"\textbf{Loss $g{=}0$}",
+        r"\textbf{Loss $g{=}1$}",
+        r"\textbf{Loss $g^\star$}",
         "",
         "",
         r"\textbf{Mix $\Delta$ [95\% BCa]}",
@@ -358,7 +358,7 @@ def main_tables():
         ])
     data["expb_core"] = table(
         "expb_core",
-        r"Experiment~B: Zero-retraining causal gate intervention on frozen three-seed Gated WL-DA checkpoints ($\alpha=0$), overriding $g$ after~\eqref{eq:gate} and before subband smoothing ($g^\star=0.2100$ selected on `val[100:220]`, 120 validation images; No-Sm.\ locks $\lambda\equiv 0$). $p_{\rm Holm}$ adjusts over the prespecified 22-test Experiment~B family (10 core cells, IRR $20$--$32$~dB, and 8 compound cells in Table~\ref{tab:expb_comp}); $^\dagger$exploratory IRR 36~dB and equal-weight five-link mixtures report pointwise 95\% BCa intervals without familywise $p$-values.".replace("`", ""),
+        r"Experiment~B: Zero-retraining causal gate intervention on frozen three-seed Gated WL-DA checkpoints ($\alpha=0$), overriding $g$ after~\eqref{eq:gate} and before subband smoothing ($g^\star=0.2100$ selected on val[100:220], 120 validation images; No-Sm.\ locks $\lambda\equiv 0$). Bottom mixture rows report Adaptive five-link mean and each fixed policy's signed worst-link loss ($\text{fixed}-\text{Adaptive}$, dB). $p_{\rm Holm}$ adjusts over the prespecified 22-test Experiment~B family (10 core cells, IRR $20$--$32$~dB, and 8 compound cells in Table~\ref{tab:expb_comp}); $^\dagger$exploratory IRR 36~dB and mixtures report pointwise 95\% BCa intervals without familywise $p$-values.",
         ["Condition", r"$\bar g_{\rm WL}$ ($g>0$)", r"$\bar\lambda$", "Adaptive", "$g=0$", "$g=1$",
          r"$g^\star=0.21$", "No-Sm.", r"SymMSE (Ad/$g^\star$)", r"$\Delta(\text{Ad}-g^\star)$ [95\% BCa]", r"$p_{\rm Holm}$"],
         rows, wide=True, compact=True,
@@ -477,8 +477,8 @@ def main_tables():
         rows.append(None)
     data["timing"] = table(
         "timing",
-        r"Median synchronized NVIDIA A800 latency (ms). First two timing columns measure equalization; Full RX includes SwinJSCC decoding.",
-        [r"$N_d$", "Receiver", "Eager", "Graph", "Full RX"],
+        r"Median synchronized NVIDIA A800 latency (ms). First two timing columns measure equalization; Full RX measures CUDA Graph equalization plus SwinJSCC decoding.",
+        [r"$N_d$", "Receiver", "Eager", "Graph", "Full RX (Graph)"],
         rows[:-1], compact=True,
     )
     return data

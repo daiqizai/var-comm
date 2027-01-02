@@ -90,3 +90,36 @@ def test_v33_compound_10db_synchronized_draws():
     # Noise draw synchronization check: Comp10_Clean - tx equals the exact additive noise tensor
     noise_clean = outputs["Comp10_Clean"] - tx
     assert abs(float(noise_clean.abs().square().mean()) - 0.1) < 0.015
+
+
+def test_v33_converged_quadrature_and_strict_cache_provenance():
+    import run_tccn_v33_suite as suite
+
+    diag = v33.pilot_v33_diagnostics()
+    assert abs(diag["chu1"]["pa_ibo1_bias_sq"]["SoftLimiter"] - 0.18250036) < 1e-6
+    assert abs(diag["chu1"]["pa_ibo1_bias_sq"]["HardClipAM"] - 0.02959419) < 1e-6
+
+    cell = suite.V33Cell("Kodak24", "C4", "WLDA_gval", 0)
+    fake_unfingerprinted = {
+        "scores": np.ones((5, 24, 6), dtype=np.float32),
+        "sym_mse": np.ones((5, 24), dtype=np.float32),
+        "g_wl": np.ones((5, 24, 24), dtype=np.float32),
+        "smoothing": np.zeros((5, 24, 24), dtype=np.float32),
+    }
+    assert suite.is_verified_cache(fake_unfingerprinted, cell, "v33fp1|dummy") is False
+    fake_stale = {**fake_unfingerprinted, "meta_fingerprint": np.array("v33fp1|stale")}
+    assert suite.is_verified_cache(fake_stale, cell, "v33fp1|expected") is False
+    fake_ok = {**fake_unfingerprinted, "meta_fingerprint": np.array("v33fp1|expected")}
+    assert suite.is_verified_cache(fake_ok, cell, "v33fp1|expected") is True
+
+    # Malformed 1-image synthetic Kodak cache or missing WL-DA telemetry must be rejected even with matching fingerprint
+    fake_one_img = {
+        "scores": np.ones((5, 1, 6), dtype=np.float32),
+        "sym_mse": np.ones((5, 1), dtype=np.float32),
+        "g_wl": np.ones((5, 1, 24), dtype=np.float32),
+        "smoothing": np.zeros((5, 1, 24), dtype=np.float32),
+        "meta_fingerprint": np.array("v33fp1|expected"),
+    }
+    assert suite.is_verified_cache(fake_one_img, cell, "v33fp1|expected") is False
+    fake_missing_gwl = {k: val for k, val in fake_ok.items() if k != "g_wl"}
+    assert suite.is_verified_cache(fake_missing_gwl, cell, "v33fp1|expected") is False
