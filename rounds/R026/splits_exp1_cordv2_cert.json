@@ -1,0 +1,277 @@
+{
+  "dataset_id": "DS-060",
+  "dataset_identity_statement": "Communication benchmark derived by cropping, deduplicating, and 4-layer cluster-isolating L in {3,4,5} positive integer Rupiah amounts (100..99,999; 99,900-string vocabulary) from public CC-BY-4.0 naver-clova-ix/cord-v2 (1,000 raw receipts). Not newly photographed images.",
+  "source_url": "https://huggingface.co/datasets/naver-clova-ix/cord-v2",
+  "license": "CC-BY-4.0",
+  "raw_parquet_sha256": {
+    "test-00000-of-00001-9c204eb3f4e11791.parquet": "51c65f1788faff392abe2a0b55b023eb23e9be551c509138eaa3a832514224e7",
+    "train-00000-of-00004-b4aaeceff1d90ecb.parquet": "da3994eee1bf9bd3c57f0d53a72c3a6812c8696c5ba26245987949ddf73483cc",
+    "train-00001-of-00004-7dbbe248962764c5.parquet": "cce4def16a0d6a6c75f80be712f7494c56c318a8829b712f5c62650155c9e58e",
+    "train-00002-of-00004-688fe1305a55e5cc.parquet": "591e2db8fe8b1d364b054f46e8c375b7f00e72578914ba46a573b6858162cab2",
+    "train-00003-of-00004-2d0cd200555ed7fd.parquet": "1ffd9de8d6fbcee7630fd4cdfedff05b9b7fabc0fae4fc17557c5fe7cf178748",
+    "validation-00000-of-00001-cc3c5779fe22e8ca.parquet": "0d0f6dac11fdcc549de2746aa9f53136a3bc22a2a1aff2b0b847f7622ad60c15"
+  },
+  "historical_ds022_isolation": {
+    "ds022_usage_in_R005_EXP4": "Tabular JSON stress test on official validation 100 receipts (holdout test 100 untouched)",
+    "pinned_validation_touching_clusters_to_dev_fit": 85,
+    "n_amount_bearing_validation_receipts_in_dev_fit": 82,
+    "pinned_validation_touching_amounts_to_dev_fit": 1218,
+    "validation_receipts_outside_dev_fit": 0
+  },
+  "four_layer_leakage_graph_audit": {
+    "n_raw_receipt_rows": 1000,
+    "n_unique_bytes_sha256": 998,
+    "layer1_exact_duplicate_edges": 2,
+    "layer2_dhash256_le20_edges": 84,
+    "layer2_confirmed_same_physical_receipt_edges_purged": 80,
+    "n_canonical_nonduplicate_receipts": 920,
+    "n_amount_bearing_L3to5_canonical_receipts_in_splits": 863,
+    "n_canonical_receipts_without_eligible_L3to5_amounts_skipped": 57,
+    "layer3_store_menu_vocab_edges": 655,
+    "layer4_masked_layout_template_edges": 82,
+    "n_active_4layer_connected_clusters": 622,
+    "total_deduped_L3to5_amounts": 4644,
+    "max_single_cluster_amount_share_pct": 4.0913,
+    "N_confirmed_cross_split_edges": 0,
+    "cross_split_edges_by_layer": {
+      "layer1_exact": 0,
+      "layer2_dhash256_le20": 0,
+      "layer3_store_vocab": 0,
+      "layer4_masked_template": 0
+    }
+  },
+  "price_categories": [
+    "menu.price",
+    "menu.unitprice",
+    "menu.itemsubtotal",
+    "sub_total.subtotal_price",
+    "sub_total.tax_price",
+    "sub_total.service_price",
+    "sub_total.etc",
+    "total.total_price",
+    "total.cashprice",
+    "total.changeprice",
+    "total.creditcardprice"
+  ],
+  "splits": {
+    "dev_fit": {
+      "n_clusters": 268,
+      "n_unique_canonical_receipts": 414,
+      "n_amounts": 2134,
+      "mod1000_pct": 70.5717,
+      "mod500_pct": 78.1162,
+      "non_round500_pct": 21.8838,
+      "n_tax_and_service_amounts": 151,
+      "category_counts": {
+        "menu.price": 840,
+        "menu.unitprice": 184,
+        "sub_total.etc": 3,
+        "sub_total.service_price": 33,
+        "sub_total.subtotal_price": 189,
+        "sub_total.tax_price": 118,
+        "total.cashprice": 206,
+        "total.changeprice": 200,
+        "total.creditcardprice": 33,
+        "total.total_price": 328
+      },
+      "length_counts": {
+        "3": 14,
+        "4": 325,
+        "5": 1795
+      },
+      "orig_cord_split_receipt_counts": {
+        "test": 34,
+        "train": 298,
+        "validation": 82
+      },
+      "npz_sha256_pre_seal": "34b89dd9d1ec6e37721647854ed613d050762257b3d002ee42a7fea5a5ae1252",
+      "npz_bytes": 3821023,
+      "mode_octal": "0o600"
+    },
+    "dev_cal": {
+      "n_clusters": 95,
+      "n_unique_canonical_receipts": 130,
+      "n_amounts": 744,
+      "mod1000_pct": 58.4677,
+      "mod500_pct": 63.5753,
+      "non_round500_pct": 36.4247,
+      "n_tax_and_service_amounts": 99,
+      "category_counts": {
+        "menu.price": 292,
+        "menu.unitprice": 71,
+        "sub_total.etc": 19,
+        "sub_total.service_price": 29,
+        "sub_total.subtotal_price": 65,
+        "sub_total.tax_price": 70,
+        "total.cashprice": 53,
+        "total.changeprice": 48,
+        "total.creditcardprice": 8,
+        "total.total_price": 89
+      },
+      "length_counts": {
+        "3": 3,
+        "4": 111,
+        "5": 630
+      },
+      "orig_cord_split_receipt_counts": {
+        "test": 9,
+        "train": 121
+      },
+      "npz_sha256_pre_seal": "399ffd460624db0207f5b8ed94908adda9211d56690af54f00b3651dda096036",
+      "npz_bytes": 1303027,
+      "mode_octal": "0o600"
+    },
+    "dev_conformal": {
+      "n_clusters": 86,
+      "n_unique_canonical_receipts": 102,
+      "n_amounts": 558,
+      "mod1000_pct": 59.8566,
+      "mod500_pct": 64.6953,
+      "non_round500_pct": 35.3047,
+      "n_tax_and_service_amounts": 77,
+      "category_counts": {
+        "menu.price": 207,
+        "menu.unitprice": 47,
+        "sub_total.etc": 5,
+        "sub_total.service_price": 17,
+        "sub_total.subtotal_price": 59,
+        "sub_total.tax_price": 60,
+        "total.cashprice": 40,
+        "total.changeprice": 42,
+        "total.creditcardprice": 10,
+        "total.total_price": 71
+      },
+      "length_counts": {
+        "3": 7,
+        "4": 97,
+        "5": 454
+      },
+      "orig_cord_split_receipt_counts": {
+        "test": 10,
+        "train": 92
+      },
+      "npz_sha256_pre_seal": "214fdf1b6971cf42784ad3a5b76b5fc6df5a87736f07800d4b666aabf19bb895",
+      "npz_bytes": 999984,
+      "mode_octal": "0o600"
+    },
+    "dev_eval": {
+      "n_clusters": 81,
+      "n_unique_canonical_receipts": 103,
+      "n_amounts": 604,
+      "mod1000_pct": 55.4636,
+      "mod500_pct": 61.755,
+      "non_round500_pct": 38.245,
+      "n_tax_and_service_amounts": 72,
+      "category_counts": {
+        "menu.itemsubtotal": 1,
+        "menu.price": 221,
+        "menu.unitprice": 71,
+        "sub_total.etc": 3,
+        "sub_total.service_price": 11,
+        "sub_total.subtotal_price": 60,
+        "sub_total.tax_price": 61,
+        "total.cashprice": 45,
+        "total.changeprice": 51,
+        "total.creditcardprice": 7,
+        "total.total_price": 73
+      },
+      "length_counts": {
+        "3": 7,
+        "4": 105,
+        "5": 492
+      },
+      "orig_cord_split_receipt_counts": {
+        "test": 16,
+        "train": 87
+      },
+      "npz_sha256_pre_seal": "69ef1640fe29a561e9912159e78b98b9336b02c128b981e871545c28515f02e6",
+      "npz_bytes": 1080908,
+      "mode_octal": "0o600"
+    },
+    "holdout_locked": {
+      "n_clusters": 92,
+      "n_unique_canonical_receipts": 114,
+      "n_amounts": 604,
+      "mod1000_pct": 61.2583,
+      "mod500_pct": 67.5497,
+      "non_round500_pct": 32.4503,
+      "n_tax_and_service_amounts": 80,
+      "category_counts": {
+        "menu.price": 242,
+        "menu.unitprice": 47,
+        "sub_total.etc": 6,
+        "sub_total.service_price": 18,
+        "sub_total.subtotal_price": 58,
+        "sub_total.tax_price": 62,
+        "total.cashprice": 41,
+        "total.changeprice": 44,
+        "total.creditcardprice": 10,
+        "total.total_price": 76
+      },
+      "length_counts": {
+        "3": 2,
+        "4": 104,
+        "5": 498
+      },
+      "orig_cord_split_receipt_counts": {
+        "test": 9,
+        "train": 105
+      },
+      "npz_sha256_pre_seal": "6977183eb26f0f06a6eed935852922346fd5f04c8cbbd94a7df40b90b2012e42",
+      "npz_bytes": 1087167,
+      "mode_octal": "0o400"
+    }
+  },
+  "pairwise_10_split_intersections": {
+    "dev_fit__vs__dev_cal": {
+      "cluster_id_overlap": 0,
+      "receipt_sha256_overlap": 0,
+      "crop_sha256_overlap": 0
+    },
+    "dev_fit__vs__dev_conformal": {
+      "cluster_id_overlap": 0,
+      "receipt_sha256_overlap": 0,
+      "crop_sha256_overlap": 0
+    },
+    "dev_fit__vs__dev_eval": {
+      "cluster_id_overlap": 0,
+      "receipt_sha256_overlap": 0,
+      "crop_sha256_overlap": 0
+    },
+    "dev_fit__vs__holdout_locked": {
+      "cluster_id_overlap": 0,
+      "receipt_sha256_overlap": 0,
+      "crop_sha256_overlap": 0
+    },
+    "dev_cal__vs__dev_conformal": {
+      "cluster_id_overlap": 0,
+      "receipt_sha256_overlap": 0,
+      "crop_sha256_overlap": 0
+    },
+    "dev_cal__vs__dev_eval": {
+      "cluster_id_overlap": 0,
+      "receipt_sha256_overlap": 0,
+      "crop_sha256_overlap": 0
+    },
+    "dev_cal__vs__holdout_locked": {
+      "cluster_id_overlap": 0,
+      "receipt_sha256_overlap": 0,
+      "crop_sha256_overlap": 0
+    },
+    "dev_conformal__vs__dev_eval": {
+      "cluster_id_overlap": 0,
+      "receipt_sha256_overlap": 0,
+      "crop_sha256_overlap": 0
+    },
+    "dev_conformal__vs__holdout_locked": {
+      "cluster_id_overlap": 0,
+      "receipt_sha256_overlap": 0,
+      "crop_sha256_overlap": 0
+    },
+    "dev_eval__vs__holdout_locked": {
+      "cluster_id_overlap": 0,
+      "receipt_sha256_overlap": 0,
+      "crop_sha256_overlap": 0
+    }
+  }
+}
